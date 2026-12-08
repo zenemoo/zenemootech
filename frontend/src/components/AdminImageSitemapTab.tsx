@@ -564,6 +564,19 @@ export const AdminImageSitemapTab: React.FC<AdminImageSitemapTabProps> = ({
             </button>
 
             <a
+              href="https://www.zenemoo.in/images"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-purple-500/20 to-indigo-500/20 hover:from-purple-500/30 hover:to-indigo-500/30 border border-purple-500/40 text-purple-200 font-mono text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-lg shadow-purple-950/20 cursor-pointer"
+              title="Open https://www.zenemoo.in/images in new tab"
+            >
+              <Globe className="w-4 h-4 shrink-0 text-purple-300" />
+              <span className="hidden sm:inline">Open Images Page</span>
+              <span className="sm:hidden">Images</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+
+            <a
               href="/image-sitemap.xml"
               target="_blank"
               rel="noopener noreferrer"
