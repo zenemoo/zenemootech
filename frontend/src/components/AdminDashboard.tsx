@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles, Users, Key, Database, Cloud, Activity, CheckCircle, ShieldAlert, ArrowLeft, Save, Plus, Edit, Trash2, Upload, RefreshCw, Eye, Lock, X, Mail, MessageSquare, Phone, Building, ArrowUp, ArrowDown, Search, Filter, EyeOff, Hash, FileText, Handshake, Globe, ExternalLink, Briefcase, FileCheck, Linkedin, FileSpreadsheet, HelpCircle, CheckSquare, PlusCircle, UserCheck, UserX, LogOut, Menu, ChevronLeft, ChevronRight, Bell, User, ShieldCheck, Clock, Monitor, Smartphone, KeyRound, History, Zap, Check, AlertTriangle, Download, Send, Inbox, CheckCircle2, XCircle, AlertCircle, Info, Sliders, ArrowUpDown, ChevronDown, ChevronUp, Layers, Radio, Terminal, Image, Power, Copy, Bot, LifeBuoy, Star, Calendar, CreditCard, Link2, Vote, QrCode, IdCard } from 'lucide-react';
+import { Sparkles, Users, Key, Database, Cloud, Activity, CheckCircle, ShieldAlert, ArrowLeft, Save, Plus, Edit, Trash2, Upload, RefreshCw, Eye, Lock, X, Mail, MessageSquare, Phone, Building, ArrowUp, ArrowDown, Search, Filter, EyeOff, Hash, FileText, Handshake, Globe, ExternalLink, Briefcase, FileCheck, Linkedin, FileSpreadsheet, HelpCircle, CheckSquare, PlusCircle, UserCheck, UserX, LogOut, Menu, ChevronLeft, ChevronRight, Bell, User, ShieldCheck, Clock, Monitor, Smartphone, KeyRound, History, Zap, Check, AlertTriangle, Download, Send, Inbox, CheckCircle2, XCircle, AlertCircle, Info, Sliders, ArrowUpDown, ChevronDown, ChevronUp, Layers, Radio, Terminal, Image, Power, Copy, Bot, LifeBuoy, Star, Calendar, CreditCard, Link2, Vote, QrCode, IdCard, Share2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TeamMember, getStoredTeamMembers, saveTeamMemberToApi, deleteTeamMemberFromApi, reorderTeamMemberInApi } from '../lib/teamStore';
 import { PartnerCompany, getStoredPartners, savePartnerToApi, deletePartnerFromApi, reorderPartnerInApi } from '../lib/partnerStore';
-import { OpportunityProgram, CustomQuestion, getStoredOpportunities, getAllOpportunitiesForAdmin, saveOpportunityToApi, deleteOpportunityFromApi, reorderOpportunityInApi, isTempId } from '../lib/opportunityStore';
+import { OpportunityProgram, CustomQuestion, getStoredOpportunities, getAllOpportunitiesForAdmin, getPaginatedOpportunitiesForAdmin, getAdminOpportunityById, saveOpportunityToApi, deleteOpportunityFromApi, reorderOpportunityInApi, isTempId } from '../lib/opportunityStore';
 import { CandidateApplication, getStoredCandidateApplications, updateCandidateApplicationStatus, deleteCandidateApplication, resyncSingleCandidateApplication, resyncOpportunityApplicationsBulk, resendCandidateAcceptanceEmail } from '../lib/opportunityApplicationStore';
 import { SiteConfig, TelemetryConfig, ContactInquiry, AuthorizedEmailAccount, MessageHistoryRecord, getSiteConfig, saveSiteConfig, getTelemetryConfig, saveTelemetryConfig, uploadImageToCloudinary, getContactInquiries, updateContactInquiry, getStoredAuthorizedEmails, saveAuthorizedEmailToSupabase, updateAuthorizedEmailInSupabase, deleteAuthorizedEmailFromSupabase, getStoredMessageHistoryRecords, getStoredAdminPhoto } from '../lib/adminStore';
 import { api, clearInFlightGetCache, contactApi, subscriberApi, authApi, emailApi, scheduledEmailApi, userManagementApi, notificationApi, pendingProfileUpdatesApi, supportApi, bookingApi } from '../services/api';
@@ -224,7 +224,7 @@ export const parseAdminJwt = (token: string): DecodedAdminJwt | null => {
       );
       return JSON.parse(jsonPayload);
     }
-  } catch (_) {}
+  } catch (_) { }
   return null;
 };
 
@@ -260,7 +260,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   // Enterprise Toast System & Confirmation Dialog State
   const [toasts, setToasts] = useState<Array<{ id: string; title: string; message?: string; type: 'success' | 'error' | 'warning' | 'info'; timestamp: number }>>([]);
   const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; title: string; message: string; confirmText?: string; cancelText?: string; intent?: 'danger' | 'warning' | 'info'; onConfirm: () => void } | null>(null);
-  
+
   // Global Loading & Cloudinary Upload Progress State
   const [isGlobalLoading, setIsGlobalLoading] = useState(false);
   const [globalLoadingText, setGlobalLoadingText] = useState('Processing request...');
@@ -275,7 +275,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [notifCategoryTab, setNotifCategoryTab] = useState<'all' | 'unread' | 'security' | 'system' | 'applications' | 'partners' | 'newsletter' | 'contacts' | 'audit'>('all');
-  
+
   const [sessionStartTime, setSessionStartTime] = useState<number>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -289,7 +289,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
           const expMs = parseInt(expiry, 10);
           if (!isNaN(expMs)) return expMs - 30 * 60 * 1000;
         }
-      } catch (_) {}
+      } catch (_) { }
     }
     return Date.now();
   });
@@ -304,7 +304,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
             return Math.max(0, Math.floor((Date.now() - parsed) / 1000));
           }
         }
-      } catch (_) {}
+      } catch (_) { }
     }
     return 0;
   });
@@ -319,13 +319,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
             return Math.max(0, Math.ceil((expiryMs - Date.now()) / 1000));
           }
         }
-      } catch (_) {}
+      } catch (_) { }
     }
     return 1800;
   });
 
   const [isRefreshingSession, setIsRefreshingSession] = useState(false);
-  
+
   const [readNotifications, setReadNotifications] = useState<string[]>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -496,7 +496,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         if (storedTab && isValidAdminTab(storedTab)) {
           return storedTab;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return (initialTab && isValidAdminTab(initialTab) ? initialTab : 'team') as AdminTabType;
   });
@@ -537,7 +537,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         if (currentFullUrl !== cleanUrl || window.location.hash) {
           window.history.replaceState(null, '', cleanUrl);
         }
-      } catch (e) {}
+      } catch (e) { }
     }
   }, [activeTab, isAuthenticated]);
 
@@ -554,12 +554,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         if (res.data.user) setAdminProfile(res.data.user);
         if (res.data.connection) setAdminConnection(res.data.connection);
       }
-    }).catch(() => {});
+    }).catch(() => { });
     authApi.getAuditLogs().then((res) => {
       if (res.data?.success && Array.isArray(res.data.logs)) {
         setRecentLogs(res.data.logs);
       }
-    }).catch(() => {});
+    }).catch(() => { });
   };
 
   const handleRefreshAdminSession = async () => {
@@ -763,7 +763,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       } else if (Array.isArray(data?.payments)) {
         setSupportContributionsCount(data.payments.filter((p: any) => p.status === 'SUCCESS').length);
       }
-    } catch (err) {}
+    } catch (err) { }
   };
 
   const loadRbacUsers = async () => {
@@ -784,7 +784,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         localStorage.setItem('zenemoo_rbac_users', JSON.stringify(sorted));
         return;
       }
-    } catch (err) {}
+    } catch (err) { }
 
     // Fallback: use localStorage but still deduplicate by team_member_id
     try {
@@ -801,7 +801,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         const sorted = sortRbacUsers(deduped);
         setRbacUsers(sorted);
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const handleSearchRoster = async (query: string) => {
@@ -923,7 +923,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       if (res.data && res.data.success && Array.isArray(res.data.data)) {
         setPendingApprovals(res.data.data);
       }
-    } catch (err) {}
+    } catch (err) { }
   };
 
   const handleApproveProfileUpdate = async (id: string, name: string) => {
@@ -955,7 +955,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
     // Remove access from DB
     try {
       await userManagementApi.deleteAccess(userId);
-    } catch (err: any) {}
+    } catch (err: any) { }
     showStatus(`Portal access revoked for ${userName}.`);
     setRbacUsers((prev) => {
       const updated = prev.filter((u) => u.id !== userId && u.team_member_id !== teamMemberId && u.id !== teamMemberId);
@@ -1041,6 +1041,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
 
   // Opportunities & Candidate Applications State
   const [opportunitiesList, setOpportunitiesList] = useState<OpportunityProgram[]>([]);
+  const [oppPageItems, setOppPageItems] = useState<OpportunityProgram[]>([]);
+  const [oppCurrentPage, setOppCurrentPage] = useState(1);
+  const [oppPageSize, setOppPageSize] = useState(3);
+  const [oppTotalCount, setOppTotalCount] = useState(0);
+  const [oppActiveCount, setOppActiveCount] = useState(0);
+  const [oppPosterCount, setOppPosterCount] = useState(0);
+  const [oppFilteredTotal, setOppFilteredTotal] = useState(0);
+  const [oppTotalPages, setOppTotalPages] = useState(1);
+  const [isOppLoading, setIsOppLoading] = useState(false);
+  const [appliedOppSearch, setAppliedOppSearch] = useState('');
+  const [loadingEditOppId, setLoadingEditOppId] = useState<string | null>(null);
+  const [sharedOppId, setSharedOppId] = useState<string | null>(null);
   const [editingOpportunity, setEditingOpportunity] = useState<OpportunityProgram | null>(null);
   const [featuresInput, setFeaturesInput] = useState('');
   const [requirementsInput, setRequirementsInput] = useState('');
@@ -1189,12 +1201,63 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
     setPartnersList(partners);
   };
 
+  const loadOpportunitiesPage = async (pageOverride?: number, sizeOverride?: number, searchOverride?: string) => {
+    setIsOppLoading(true);
+    try {
+      const pageToFetch = pageOverride !== undefined ? pageOverride : oppCurrentPage;
+      const sizeToFetch = sizeOverride !== undefined ? sizeOverride : oppPageSize;
+      const searchToFetch = searchOverride !== undefined ? searchOverride : appliedOppSearch;
+
+      const res = await getPaginatedOpportunitiesForAdmin({
+        page: pageToFetch,
+        pageSize: sizeToFetch,
+        search: searchToFetch || undefined,
+      });
+
+      setOppPageItems(res.items);
+      setOppCurrentPage(res.page);
+      setOppPageSize(res.pageSize);
+      setOppFilteredTotal(res.total);
+      setOppTotalPages(res.totalPages);
+      setOppTotalCount(res.totalCount);
+      setOppActiveCount(res.activeCount);
+      setOppPosterCount(res.posterCount);
+    } catch (e) {
+      console.warn('Failed to load paginated opportunities:', e);
+    } finally {
+      setIsOppLoading(false);
+    }
+  };
+
   const loadOpportunitiesData = async () => {
-    const ops = await getAllOpportunitiesForAdmin();
-    setOpportunitiesList(ops);
+    await loadOpportunitiesPage(1, oppPageSize, '');
+    if (activeTab === 'image-sitemap') {
+      const ops = await getAllOpportunitiesForAdmin(true);
+      setOpportunitiesList(ops);
+    }
     const apps = await getStoredCandidateApplications();
     setAllCandidateApps(apps);
   };
+
+  useEffect(() => {
+    if (!isAuthenticated || activeTab !== 'opportunities') return;
+    const timer = setTimeout(() => {
+      const trimmed = searchQuery.trim();
+      if (trimmed !== appliedOppSearch) {
+        setAppliedOppSearch(trimmed);
+        setOppCurrentPage(1);
+        loadOpportunitiesPage(1, oppPageSize, trimmed);
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery, activeTab, isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    if (activeTab === 'image-sitemap' && opportunitiesList.length === 0) {
+      getAllOpportunitiesForAdmin().then((ops) => setOpportunitiesList(ops)).catch(() => {});
+    }
+  }, [activeTab, isAuthenticated]);
 
   const loadAdminReviewsData = async () => {
     try {
@@ -1223,7 +1286,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         channel.postMessage({ type: 'ADMIN_LOGOUT', reason });
         channel.close();
       }
-    } catch (_) {}
+    } catch (_) { }
   };
 
   // Session validation, Google OAuth callback, and restoration hook on mount
@@ -1306,7 +1369,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
               channel.postMessage({ type: 'ADMIN_LOGIN_SUCCESS', email: verifiedUser?.email || googleRes.data.user?.email });
               channel.close();
             }
-          } catch (_) {}
+          } catch (_) { }
 
           setIsCheckingSession(false);
           return true;
@@ -1329,7 +1392,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         console.warn('Google Admin login authorization failed:', err);
         try {
           await supabase.auth.signOut();
-        } catch (_) {}
+        } catch (_) { }
 
         if (!isMounted) return false;
 
@@ -1393,7 +1456,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
             console.log('[Google OAuth] callback detected');
           }
         }
-      } catch (_) {}
+      } catch (_) { }
 
       if (errorDesc) {
         console.log('[Google OAuth] session established: false');
@@ -1418,7 +1481,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
           if (!error && data?.session?.access_token) {
             sbToken = data.session.access_token;
           }
-        } catch (e) {}
+        } catch (e) { }
       } else if (accessToken) {
         try {
           const { data, error } = await supabase.auth.setSession({
@@ -1428,7 +1491,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
           if (!error && data?.session?.access_token) {
             sbToken = data.session.access_token;
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       // If sbToken is still not extracted and this was an OAuth callback, check getSession()
@@ -1438,7 +1501,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
           if (data?.session?.access_token) {
             sbToken = data.session.access_token;
           }
-        } catch (_) {}
+        } catch (_) { }
       }
 
       if (isOAuthCallback) {
@@ -1630,7 +1693,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
           }
         };
       }
-    } catch (_) {}
+    } catch (_) { }
 
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === 'zenemoo_jwt_token' && !e.newValue) {
@@ -1702,14 +1765,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       try {
         const revs = await getAllReviewsForAdmin();
         setAdminReviews(revs);
-      } catch (e) {}
+      } catch (e) { }
 
       try {
         const resB = await bookingApi.getAdminBookings();
         if (resB.data?.actionableCount !== undefined) {
           setCallBookingsActionableCount(resB.data.actionableCount);
         }
-      } catch (e) {}
+      } catch (e) { }
 
       // Fetch scheduled emails count (zero-payload count query for sidebar badge)
       try {
@@ -1717,7 +1780,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         if (resScheduled.data && typeof resScheduled.data.scheduled_count === 'number') {
           setScheduledEmailCount(resScheduled.data.scheduled_count);
         }
-      } catch (e) {}
+      } catch (e) { }
 
       // Fetch authenticated user profile and connection metadata
       try {
@@ -1781,7 +1844,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
           setScheduledEmailCount(resSched.data.scheduled_count);
         }
         await loadSupportTickets();
-      } catch (err) {}
+      } catch (err) { }
     };
 
     // Realtime channel with debounced table-specific updates
@@ -1824,7 +1887,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
             if (isMounted && resB.data?.actionableCount !== undefined) {
               setCallBookingsActionableCount(resB.data.actionableCount);
             }
-          } catch (e) {}
+          } catch (e) { }
         });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'scheduled_emails' }, () => {
@@ -1834,7 +1897,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
             if (isMounted && resSched.data && typeof resSched.data.scheduled_count === 'number') {
               setScheduledEmailCount(resSched.data.scheduled_count);
             }
-          } catch (e) {}
+          } catch (e) { }
         });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_audit_logs' }, () => {
@@ -1844,7 +1907,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
             if (isMounted && resLogs.data && resLogs.data.success) {
               setRecentLogs(resLogs.data.logs || []);
             }
-          } catch (err) {}
+          } catch (err) { }
         });
       })
       .subscribe();
@@ -1955,20 +2018,100 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
     ]);
   };
 
-  const handleEditOpportunityClick = (op: OpportunityProgram) => {
-    setEditingOpportunity(op);
-    const initialReqs = (op.requirements && op.requirements.length > 0)
-      ? op.requirements
-      : (op.eligibility_criteria || []);
-    setRequirementsInput(initialReqs.join('\n'));
-    setLanguageSkillsInput(op.language_skills?.join('\n') || '');
-    setEligibilityInput(initialReqs.join('\n'));
-    setLinkedinPostUrl(op.linkedin_post_url || '');
-    setPdfLink(op.pdf_link || '');
-    setContactPerson(op.contact_details?.contact_person || '');
-    setContactEmail(op.contact_details?.email || '');
-    setContactPhone(op.contact_details?.phone || '');
-    setCustomQuestionsList(op.custom_questions || []);
+  const handleEditOpportunityClick = async (op: OpportunityProgram) => {
+    setLoadingEditOppId(op.id);
+    try {
+      const fullOp = await getAdminOpportunityById(op.id);
+      const targetOp = fullOp || op;
+      setEditingOpportunity(targetOp);
+      const initialReqs = (targetOp.requirements && targetOp.requirements.length > 0)
+        ? targetOp.requirements
+        : (targetOp.eligibility_criteria || []);
+      setRequirementsInput(initialReqs.join('\n'));
+      setLanguageSkillsInput(targetOp.language_skills?.join('\n') || '');
+      setEligibilityInput(initialReqs.join('\n'));
+      setLinkedinPostUrl(targetOp.linkedin_post_url || '');
+      setPdfLink(targetOp.pdf_link || '');
+      setContactPerson(targetOp.contact_details?.contact_person || '');
+      setContactEmail(targetOp.contact_details?.email || '');
+      setContactPhone(targetOp.contact_details?.phone || '');
+      setCustomQuestionsList(targetOp.custom_questions || []);
+    } finally {
+      setLoadingEditOppId(null);
+    }
+  };
+
+  const handleShareOpportunityCard = async (op: OpportunityProgram) => {
+    const pageUrl = `https://www.zenemoo.in/opportunity/${op.id}`;
+    const projectCode = op.project_code || op.public_id || '';
+    const codeTag = projectCode ? ` [${projectCode}]` : '';
+    const shareTitle = `ZENEMOO Opportunity: ${op.title}${codeTag}`;
+    const shareText = `🚀 ZENEMOO Program Opportunity:${codeTag}
+📌 ${op.title} (Partner: ${op.partner_name || 'Zenemoo'})
+💼 Work Mode: ${op.work_mode || 'Remote WFH'}
+${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on Zenemoo: ${pageUrl}`;
+
+    const cleanId = op.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const shareCardUrl = `https://res.cloudinary.com/rwoe0mm9/image/upload/zenemoo/og-previews/zenemoo_opp_card_${cleanId}.png`;
+
+    if (navigator.share) {
+      try {
+        let fileShared = false;
+        try {
+          const imgRes = await fetch(shareCardUrl);
+          if (imgRes.ok) {
+            const blob = await imgRes.blob();
+            const file = new File([blob], `${(projectCode || 'zenemoo_opportunity').toLowerCase()}.png`, { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                files: [file],
+                title: shareTitle,
+                text: shareText,
+              });
+              fileShared = true;
+            }
+          }
+        } catch (fileErr) {
+          console.warn('[Admin Share with image note]:', fileErr);
+        }
+
+        if (!fileShared) {
+          await navigator.share({
+            title: shareTitle,
+            text: shareText,
+          });
+        }
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(shareText);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = shareText;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setSharedOppId(op.id);
+      addToast('Share Text Copied', `Public share details for "${op.title}" copied to clipboard.`, 'success');
+      setTimeout(() => setSharedOppId((prev) => (prev === op.id ? null : prev)), 2000);
+    } catch (e) {
+      console.warn('Share copy failed:', e);
+    }
+  };
+
+  const formatOpportunityPreviewText = (rawText?: string) => {
+    if (!rawText) return 'No description provided.';
+    return rawText
+      .replace(/\r\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
   };
 
   const handleSaveOpportunity = async (e: React.FormEvent) => {
@@ -1997,7 +2140,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       };
 
       const updated = await saveOpportunityToApi(payload);
-      setOpportunitiesList(updated);
+      if (opportunitiesList.length > 0) setOpportunitiesList(updated);
+      await loadOpportunitiesPage(oppCurrentPage, oppPageSize, appliedOppSearch);
       setEditingOpportunity(null);
       showStatus(`Saved program opportunity "${payload.title}" with custom form questions!`);
     } catch (err: any) {
@@ -2012,7 +2156,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       async () => {
         try {
           const updated = await deleteOpportunityFromApi(id);
-          setOpportunitiesList(updated);
+          if (opportunitiesList.length > 0) setOpportunitiesList(updated);
+          const nextPage = oppPageItems.length <= 1 && oppCurrentPage > 1 ? oppCurrentPage - 1 : oppCurrentPage;
+          await loadOpportunitiesPage(nextPage, oppPageSize, appliedOppSearch);
           showStatus(`Deleted opportunity program "${title}"!`);
         } catch (err: any) {
           showStatus('Error deleting opportunity: ' + (err.message || 'Server error'));
@@ -2024,19 +2170,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
 
   const handleOpportunityPositionChange = async (op: OpportunityProgram, newPosStr: string) => {
     const newPos = parseInt(newPosStr, 10);
-    if (isNaN(newPos) || newPos < 1 || newPos > opportunitiesList.length) return;
+    const maxPos = Math.max(oppTotalCount, oppPageItems.length);
+    if (isNaN(newPos) || newPos < 1 || newPos > maxPos) return;
     try {
-      // Optimistic instant reorder
-      const currentIdx = opportunitiesList.findIndex((p) => p.id === op.id);
-      if (currentIdx !== -1) {
-        const copy = [...opportunitiesList];
-        const [moved] = copy.splice(currentIdx, 1);
-        copy.splice(newPos - 1, 0, moved);
-        const reindexed = copy.map((item, idx) => ({ ...item, position: idx + 1 }));
-        setOpportunitiesList(reindexed);
-      }
       const updated = await reorderOpportunityInApi(op.id, newPos);
-      setOpportunitiesList(updated);
+      if (opportunitiesList.length > 0) setOpportunitiesList(updated);
+      await loadOpportunitiesPage(oppCurrentPage, oppPageSize, appliedOppSearch);
       showStatus(`Reordered "${op.title}" to position #${newPos}`);
     } catch (err: any) {
       alert('Error reordering opportunity: ' + (err.message || 'Server error'));
@@ -2398,7 +2537,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                 channel.postMessage({ type: 'ADMIN_LOGIN_SUCCESS', email: verifiedUser?.email || cleanEmail });
                 channel.close();
               }
-            } catch (_) {}
+            } catch (_) { }
           } else {
             throw new Error(profileRes.data?.message || 'Failed to retrieve authenticated administrator profile.');
           }
@@ -2461,7 +2600,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
     }
     try {
       await supabase.auth.signOut();
-    } catch (_) {}
+    } catch (_) { }
     handleLogoutWithReason('Logged out successfully.');
   };
 
@@ -2769,20 +2908,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       const past = new Date(isoString);
       const diffMs = now.getTime() - past.getTime();
       if (isNaN(diffMs)) return 'Just now';
-      
+
       const diffSec = Math.floor(diffMs / 1000);
       if (diffSec < 60) return 'Just now';
-      
+
       const diffMin = Math.floor(diffSec / 60);
       if (diffMin < 60) return `${diffMin}m ago`;
-      
+
       const diffHrs = Math.floor(diffMin / 60);
       if (diffHrs < 24) return `${diffHrs}h ago`;
-      
+
       const diffDays = Math.floor(diffHrs / 24);
       if (diffDays === 1) return 'Yesterday';
       if (diffDays < 7) return `${diffDays} days ago`;
-      
+
       return past.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     } catch (e) {
       return 'Just now';
@@ -2994,7 +3133,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       items: [
         { id: 'call-bookings', name: 'Call Bookings', icon: Calendar, count: callBookingsActionableCount },
         { id: 'partners', name: 'Enterprise Partners', icon: Handshake, count: partnersList.length },
-        { id: 'opportunities', name: 'Program Opportunities', icon: Briefcase, count: opportunitiesList.filter((o) => o.status === 'active' || (o.status as string) === 'open').length },
+        { id: 'opportunities', name: 'Program Opportunities', icon: Briefcase, count: oppActiveCount || opportunitiesList.filter((o) => o.status === 'active' || (o.status as string) === 'open').length },
         { id: 'referrals', name: 'Talent Referrals', icon: UserCheck },
         { id: 'shortener', name: 'URL Shortener', icon: Link2 },
         { id: 'qr-studio', name: 'QR Code Studio', icon: QrCode },
@@ -3017,7 +3156,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         { id: 'announcements', name: 'Announcements', icon: Megaphone },
         { id: 'telemetry', name: 'Site Settings & Branding', icon: Globe, count: hasCustomLogo ? 'Y' : 'N' },
         { id: 'portfolio', name: 'Company Portfolio', icon: FileText },
-        { id: 'image-sitemap', name: 'Image Sitemap & CDN', icon: Image, count: opportunitiesList.filter((o) => !!o.poster_url).length + teamList.filter((m) => !!m.image_url || !!(m as any).image).length },
+        { id: 'image-sitemap', name: 'Image Sitemap & CDN', icon: Image, count: (oppPosterCount || opportunitiesList.filter((o) => !!o.poster_url).length) + teamList.filter((m) => !!m.image_url || !!(m as any).image).length },
       ],
     },
   ];
@@ -3056,10 +3195,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
               <img src="/assets/logo.png" alt="Logo" className="w-full h-full object-cover rounded-lg bg-[#0a0b10] p-0.5" />
             </div>
           )}
-          
+
           {/* Collapse Button */}
           {!isSidebarCollapsed && (
-            <button 
+            <button
               onClick={() => setIsSidebarCollapsed(true)}
               className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer"
               title="Collapse Sidebar"
@@ -3068,7 +3207,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
             </button>
           )}
           {isSidebarCollapsed && (
-            <button 
+            <button
               onClick={() => setIsSidebarCollapsed(false)}
               className="absolute left-16 top-4 p-1 rounded-lg bg-[#0a0b10] border border-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer z-50 shadow-md"
               title="Expand Sidebar"
@@ -3138,11 +3277,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                         <button
                           key={item.id}
                           onClick={() => setActiveTab(item.id as any)}
-                          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-mono text-xs transition-all cursor-pointer group relative ${
-                            isActive
-                              ? 'bg-cyan-500/10 text-cyan-300 font-bold border-l-2 border-cyan-400 shadow-sm shadow-cyan-500/10'
-                              : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
-                          }`}
+                          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-mono text-xs transition-all cursor-pointer group relative ${isActive
+                            ? 'bg-cyan-500/10 text-cyan-300 font-bold border-l-2 border-cyan-400 shadow-sm shadow-cyan-500/10'
+                            : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
+                            }`}
                           title={isSidebarCollapsed ? item.name : undefined}
                         >
                           <Icon className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />
@@ -3151,13 +3289,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                           )}
                           {!isSidebarCollapsed && item.count !== undefined && (
                             <span
-                              className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold transition-colors ${
-                                item.id === 'reviews' && typeof item.count === 'number' && item.count > 0
-                                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30 shadow-sm shadow-amber-500/10'
-                                  : isActive
+                              className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold transition-colors ${item.id === 'reviews' && typeof item.count === 'number' && item.count > 0
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30 shadow-sm shadow-amber-500/10'
+                                : isActive
                                   ? 'bg-cyan-500/20 text-cyan-300'
                                   : 'bg-white/5 text-slate-500'
-                              }`}
+                                }`}
                             >
                               {item.count}
                             </span>
@@ -3178,7 +3315,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
 
         {/* SECTION 3: FIXED BOTTOM USER PROFILE CARD */}
         {!isSidebarCollapsed ? (
-          <div 
+          <div
             onClick={handleOpenProfileDrawer}
             className="h-20 shrink-0 border-t border-white/10 bg-gradient-to-b from-[#06070b]/90 to-black/60 hover:bg-white/[0.04] transition-all cursor-pointer group p-3 flex items-center"
           >
@@ -3214,7 +3351,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
             </div>
           </div>
         ) : (
-          <div 
+          <div
             onClick={handleOpenProfileDrawer}
             className="h-20 shrink-0 border-t border-white/10 bg-black/[0.15] hover:bg-white/[0.05] flex items-center justify-center cursor-pointer transition-colors relative group"
             title="Open Administrator Profile"
@@ -3236,14 +3373,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       {/* 2. MOBILE DRAWER SIDEBAR PANEL */}
       <AnimatePresence>
         {isMobileMenuOpen && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setIsMobileMenuOpen(false)}
             className="fixed inset-0 z-[100] md:hidden bg-black/60 backdrop-blur-sm flex justify-start"
           >
-            <motion.aside 
+            <motion.aside
               initial={{ translateX: '-100%' }}
               animate={{ translateX: 0 }}
               exit={{ translateX: '-100%' }}
@@ -3320,23 +3457,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                                     setActiveTab(item.id as any);
                                     setIsMobileMenuOpen(false);
                                   }}
-                                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-mono text-xs transition-all cursor-pointer ${
-                                    isActive
-                                      ? 'bg-cyan-500/10 text-cyan-400 border-l-2 border-cyan-400 font-bold'
-                                      : 'text-slate-400 hover:text-white hover:bg-white/[0.02]'
-                                  }`}
+                                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-mono text-xs transition-all cursor-pointer ${isActive
+                                    ? 'bg-cyan-500/10 text-cyan-400 border-l-2 border-cyan-400 font-bold'
+                                    : 'text-slate-400 hover:text-white hover:bg-white/[0.02]'
+                                    }`}
                                 >
                                   <Icon className="w-4 h-4 shrink-0" />
                                   <span className="flex-1 text-left truncate">{item.name}</span>
                                   {item.count !== undefined && (
                                     <span
-                                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold transition-colors ${
-                                        item.id === 'reviews' && typeof item.count === 'number' && item.count > 0
-                                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                                          : isActive
+                                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold transition-colors ${item.id === 'reviews' && typeof item.count === 'number' && item.count > 0
+                                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                        : isActive
                                           ? 'bg-cyan-500/20 text-cyan-300'
                                           : 'bg-white/5 text-slate-500'
-                                      }`}
+                                        }`}
                                     >
                                       {item.count}
                                     </span>
@@ -3351,7 +3486,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                 </nav>
               </div>
 
-              <div 
+              <div
                 onClick={() => {
                   setIsMobileMenuOpen(false);
                   handleOpenProfileDrawer();
@@ -3417,7 +3552,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         <header className="sticky top-0 z-40 glass-header px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             {/* Mobile Hamburger menu toggle */}
-            <button 
+            <button
               onClick={() => setIsMobileMenuOpen(true)}
               className="p-1.5 rounded-lg border border-white/5 hover:bg-white/5 text-slate-400 hover:text-white md:hidden cursor-pointer"
             >
@@ -3555,15 +3690,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                                     setIsNotificationsOpen(false);
                                   }
                                 }}
-                                className={`p-3 rounded-xl border text-xs transition-all hover:bg-white/[0.04] cursor-pointer flex gap-3 relative ${
-                                  isRead ? 'border-white/5 opacity-60 bg-white/[0.01]' : 'border-cyan-500/20 bg-cyan-500/[0.03] text-white shadow-sm'
-                                }`}
+                                className={`p-3 rounded-xl border text-xs transition-all hover:bg-white/[0.04] cursor-pointer flex gap-3 relative ${isRead ? 'border-white/5 opacity-60 bg-white/[0.01]' : 'border-cyan-500/20 bg-cyan-500/[0.03] text-white shadow-sm'
+                                  }`}
                               >
                                 {/* Left Unread indicator dot */}
                                 {!isRead && (
                                   <span className="absolute top-3.5 right-3 w-2 h-2 rounded-full bg-cyan-400 shadow-sm shadow-cyan-400/50 animate-pulse" />
                                 )}
-                                
+
                                 <div className="text-base shrink-0 mt-0.5 p-2 rounded-lg bg-white/5 border border-white/5">
                                   {notif.type === 'inquiry' && '📩'}
                                   {notif.type === 'subscriber' && '📬'}
@@ -3604,7 +3738,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                 )}
               </AnimatePresence>
             </div>
-            
+
             <button
               onClick={handleLogoutClick}
               className="px-3.5 py-1.8 rounded-xl bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 text-[11px] font-mono text-red-400 flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -3612,7 +3746,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
             >
               <LogOut className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Logout</span>
             </button>
-            
+
             <button
               onClick={onExit}
               className="px-3.5 py-1.8 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-[11px] font-mono text-slate-300 flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -3626,1968 +3760,2680 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         {/* 4. MAIN DYNAMIC DISPLAY PANEL */}
         <main className="flex-1 p-6 space-y-8 max-w-7xl mx-auto w-full">
 
-        {/* TAB: DATASETS & MEDIA MANAGEMENT */}
-        {(activeTab === 'datasets' || activeTab === 'data-upload' || activeTab === 'data-folders') && (
-          <AdminDataPortfolioTab addToast={addToast} showConfirm={showConfirm} />
-        )}
+          {/* TAB: DATASETS & MEDIA MANAGEMENT */}
+          {(activeTab === 'datasets' || activeTab === 'data-upload' || activeTab === 'data-folders') && (
+            <AdminDataPortfolioTab addToast={addToast} showConfirm={showConfirm} />
+          )}
 
-        {/* TAB: USER ACCESS & ROLE-BASED ACCESS CONTROL (RBAC) */}
-        {activeTab === 'rbac' && (
-          <div className="space-y-8 font-mono text-xs">
-            {/* Top Bar: Stats & Grant Access Button */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Total Active Login Accounts</span>
-                  <span className="text-3xl font-extrabold text-white block">{rbacUsers.length}</span>
-                  <span className="text-[10px] text-cyan-400 block">Single-Source Team Roster Links</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                  <UserCheck className="w-5 h-5" />
-                </div>
-              </div>
-
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">HR Portal Members</span>
-                  <span className="text-3xl font-extrabold text-purple-300 block">
-                    {rbacUsers.filter((u) => u.role === 'hr').length}
-                  </span>
-                  <span className="text-[10px] text-purple-400 block">
-                    {rbacUsers.filter((u) => u.role === 'hr' && u.email_access).length} with email access
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                  <Briefcase className="w-5 h-5" />
-                </div>
-              </div>
-
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Create Portal Credentials</span>
-                  <span className="text-xs text-slate-300 block">Search existing Team Roster</span>
-                  <span className="text-[10px] text-emerald-400 block">No duplicate records created</span>
-                </div>
-                <button
-                  onClick={() => {
-                    setIsRbacModalOpen(true);
-                    setSelectedRosterMember(null);
-                    setRosterSearchQuery('');
-                    setRosterSearchResults([]);
-                  }}
-                  className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-black font-bold text-xs shadow-lg flex items-center gap-1.5 shrink-0 cursor-pointer"
-                >
-                  <Plus className="w-4 h-4 text-black" /> Create Login Access
-                </button>
-              </div>
-            </div>
-
-            {/* Modal: Grant Access via Team Roster Search */}
-            {/* ── Delete Confirmation Modal ── */}
-            {deleteConfirm && (
-              <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/70 backdrop-blur-sm">
-                <div className="w-full max-w-sm mx-4 glass-panel rounded-3xl border border-red-500/40 p-8 space-y-5 shadow-2xl shadow-red-500/10 animate-in fade-in zoom-in-95 duration-200">
-                  <div className="flex flex-col items-center text-center space-y-3">
-                    <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-center">
-                      <Trash2 className="w-7 h-7 text-red-400" />
-                    </div>
-                    <h3 className="text-lg font-bold font-display text-white">Revoke Portal Access?</h3>
-                    <p className="text-sm text-slate-300">
-                      Are you sure you want to remove portal access for{' '}
-                      <span className="font-bold text-white">{deleteConfirm.userName}</span>?
-                    </p>
-                    <p className="text-xs text-slate-500 font-mono">
-                      Their employee record in the Team Roster will remain untouched. They will no longer be able to log in.
-                    </p>
+          {/* TAB: USER ACCESS & ROLE-BASED ACCESS CONTROL (RBAC) */}
+          {activeTab === 'rbac' && (
+            <div className="space-y-8 font-mono text-xs">
+              {/* Top Bar: Stats & Grant Access Button */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Total Active Login Accounts</span>
+                    <span className="text-3xl font-extrabold text-white block">{rbacUsers.length}</span>
+                    <span className="text-[10px] text-cyan-400 block">Single-Source Team Roster Links</span>
                   </div>
-                  <div className="flex gap-3">
-                    <button
-                      onClick={() => setDeleteConfirm(null)}
-                      className="flex-1 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-sm font-bold text-slate-300 cursor-pointer transition-all"
-                    >
-                      No, Keep Access
-                    </button>
-                    <button
-                      onClick={() => handleRevokeUserAccess(deleteConfirm.userId, deleteConfirm.userName, deleteConfirm.teamMemberId)}
-                      className="flex-1 py-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-sm font-bold text-red-300 cursor-pointer transition-all"
-                    >
-                      Yes, Revoke Access
-                    </button>
+                  <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                    <UserCheck className="w-5 h-5" />
                   </div>
                 </div>
-              </div>
-            )}
 
-            {isRbacModalOpen && (
-              <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-cyan-500/40 space-y-6 bg-black/90 relative z-50">
-                <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                  <div>
-                    <h3 className="text-lg font-bold font-display text-white">Create Portal Login Access</h3>
-                    <p className="text-xs text-slate-400">
-                      Search an employee from the existing Team Roster to populate their profile automatically.
-                    </p>
-                  </div>
-                  <button onClick={() => setIsRbacModalOpen(false)} className="text-slate-400 hover:text-white">
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                <form onSubmit={handleGrantPortalAccess} className="space-y-6">
-                  {/* Team Roster Employee Selection */}
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-xs font-bold text-cyan-300 mb-1.5">
-                        1. Select Employee from Existing Team Roster ({teamList.length} Available) *
-                      </label>
-                      <select
-                        value={selectedRosterMember?.id || ''}
-                        onChange={(e) => {
-                          const selected = teamList.find((m) => m.id === e.target.value);
-                          if (selected) {
-                            setSelectedRosterMember({
-                              ...selected,
-                              designation: selected.designation || selected.role || 'Specialist',
-                              department: selected.category || selected.department || 'Engineering',
-                              employee_id: selected.employee_id || `EMP-${String(selected.position || 1).padStart(3, '0')}`,
-                              image_url: selected.image_url || selected.image || '/assets/executive.png',
-                            });
-                            setRosterSearchQuery(selected.name);
-                          }
-                        }}
-                        className="w-full px-4 py-3 rounded-xl bg-[#0d0e15] border border-cyan-500/40 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
-                      >
-                        <option value="">-- Click to Select Employee (Prem, Sangita, Chandan, Madhushmita, etc.) --</option>
-                        {teamList.map((m) => (
-                          <option key={m.id} value={m.id} className="bg-slate-900 text-white py-1">
-                            {m.name} — {m.designation || m.role || 'Specialist'} ({m.category || m.department || 'Engineering'})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="relative">
-                      <label className="block text-[11px] font-mono text-slate-400 mb-1">
-                        Or Type to Filter by Name, Employee ID, or Designation:
-                      </label>
-                      <div className="relative">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                        <input
-                          type="text"
-                          placeholder="Type to filter e.g. Chandan, Sangita, Prem, EMP-001..."
-                          value={rosterSearchQuery}
-                          onChange={(e) => {
-                            const q = e.target.value;
-                            setRosterSearchQuery(q);
-                            handleSearchRoster(q);
-                          }}
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 text-xs font-mono"
-                        />
-                      </div>
-
-                      {/* Instant Live Client-Side + API Search Filter Results */}
-                      {rosterSearchQuery.trim().length > 0 && (
-                        <div className="mt-1 max-h-52 overflow-y-auto rounded-2xl bg-[#090d16] border border-cyan-500/40 shadow-2xl z-50 divide-y divide-white/5 font-mono text-xs">
-                          {teamList
-                            .filter((m) => {
-                              const q = rosterSearchQuery.toLowerCase();
-                              return (
-                                m.name.toLowerCase().includes(q) ||
-                                (m.designation || m.role || '').toLowerCase().includes(q) ||
-                                (m.category || m.department || '').toLowerCase().includes(q) ||
-                                (m.email || '').toLowerCase().includes(q) ||
-                                (m.employee_id || `EMP-${String(m.position || 1).padStart(3, '0')}`).toLowerCase().includes(q)
-                              );
-                            })
-                            .map((m) => (
-                              <div
-                                key={m.id}
-                                onClick={() => {
-                                  setSelectedRosterMember({
-                                    ...m,
-                                    designation: m.designation || m.role || 'Specialist',
-                                    department: m.category || m.department || 'Engineering',
-                                    employee_id: m.employee_id || `EMP-${String(m.position || 1).padStart(3, '0')}`,
-                                    image_url: m.image_url || m.image || '/assets/executive.png',
-                                  });
-                                  setRosterSearchQuery(m.name);
-                                }}
-                                className={`p-3 hover:bg-cyan-500/20 cursor-pointer flex items-center justify-between transition-all ${
-                                  selectedRosterMember?.id === m.id ? 'bg-cyan-500/30 text-cyan-300 font-bold border-l-2 border-cyan-400' : 'text-slate-200'
-                                }`}
-                              >
-                                <div className="flex items-center gap-3">
-                                  <img
-                                    src={m.image_url || m.image || '/assets/executive.png'}
-                                    alt={m.name}
-                                    className="w-8 h-8 rounded-full object-cover border border-white/10"
-                                  />
-                                  <div>
-                                    <div className="text-xs font-bold text-white">{m.name}</div>
-                                    <div className="text-[10px] text-slate-400">{m.designation || m.role} &bull; {m.category || m.department}</div>
-                                  </div>
-                                </div>
-
-                                <div className="text-right">
-                                  <span className="text-[10px] font-mono text-cyan-400 block">
-                                    {m.employee_id || `EMP-${String(m.position || 1).padStart(3, '0')}`}
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Auto-Populated Read-Only Employee Card */}
-                  {selectedRosterMember && (
-                    <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center gap-4">
-                      <img
-                        src={selectedRosterMember.image_url}
-                        alt={selectedRosterMember.name}
-                        className="w-12 h-12 rounded-xl object-cover border-2 border-cyan-400 shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-bold text-white truncate">{selectedRosterMember.name}</div>
-                        <div className="text-xs text-slate-300 truncate">
-                          {selectedRosterMember.designation} &bull; <span className="text-cyan-400">{selectedRosterMember.department}</span>
-                        </div>
-                        <div className="text-[11px] text-slate-400 pt-0.5">
-                          ID: <strong className="text-white">{selectedRosterMember.employee_id}</strong> &bull; Email:{' '}
-                          <strong className="text-white">{selectedRosterMember.email || 'N/A'}</strong>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Portal Configuration Settings */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-white/10 pt-4">
-                    <div>
-                      <label className="block text-slate-300 font-bold mb-1.5">Portal Role Assignment *</label>
-                      <select
-                        value={grantRole}
-                        onChange={(e) => setGrantRole(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white focus:outline-none focus:border-cyan-400"
-                      >
-                        <option value="team_member">Team Member (/team-login)</option>
-                        <option value="hr">HR Manager (/hr-login)</option>
-                        <option value="project_manager">Project Manager (/team-login)</option>
-                        <option value="marketing_lead">Marketing Lead (/team-login)</option>
-                        <option value="tech_lead">Tech Lead (/team-login)</option>
-                        <option value="ai_specialist">Data &amp; AI Specialist (/team-login)</option>
-                        <option value="qa_lead">QA Lead (/team-login)</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-slate-300 font-bold mb-1.5">Initial Default Password</label>
-                      <input
-                        type="text"
-                        value={grantPassword}
-                        onChange={(e) => setGrantPassword(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white font-bold"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-6 pt-2">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={grantEmailAccess}
-                        onChange={(e) => setGrantEmailAccess(e.target.checked)}
-                        className="rounded border-white/20 bg-white/5 text-cyan-500 focus:ring-cyan-400"
-                      />
-                      <span className="text-slate-300 font-bold">Grant Company Email Access (email_access=true)</span>
-                    </label>
-                  </div>
-
-                  <div className="flex justify-end gap-3 pt-4 border-t border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setIsRbacModalOpen(false)}
-                      className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-bold"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isGrantingAccess || !selectedRosterMember}
-                      className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 text-black font-bold flex items-center gap-2 cursor-pointer shadow-lg"
-                    >
-                      {isGrantingAccess ? <RefreshCw className="w-4 h-4 animate-spin text-black" /> : <UserCheck className="w-4 h-4 text-black" />} Grant Access Credentials
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
-
-            {/* Active User Accounts Table */}
-            <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-4">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-cyan-400" /> Active User Accounts &amp; Permissions Registry
-                </h3>
-                <div className="flex items-center gap-3">
-                  <ExportButton
-                    sectionId="users-rbac"
-                    dataset={rbacUsers}
-                    showToast={(msg, type) => addToast(msg, type)}
-                  />
-                  <button onClick={loadRbacUsers} className="text-cyan-400 hover:underline flex items-center gap-1">
-                    <RefreshCw className="w-3.5 h-3.5" /> Refresh List
-                  </button>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-white/10 text-[10px] text-slate-400 uppercase">
-                      <th className="py-3 px-4">Employee Member</th>
-                      <th className="py-3 px-4">Designation &amp; Dept</th>
-                      <th className="py-3 px-4">Assigned Role</th>
-                      <th className="py-3 px-4">Account Status</th>
-                      <th className="py-3 px-4">Email Permission</th>
-                      <th className="py-3 px-4 text-right">Admin Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {rbacUsers.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="py-8 text-center text-slate-500">
-                          No portal user accounts created yet. Click 'Create Login Access' to assign credentials from Team Roster.
-                        </td>
-                      </tr>
-                    ) : (
-                      rbacUsers.map((user) => (
-                        <tr key={user.team_member_id || user.id} className="hover:bg-white/[0.02] transition-colors">
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-3">
-                              <img
-                                src={user.image_url || '/assets/executive.png'}
-                                alt={user.name}
-                                className="w-8 h-8 rounded-full object-cover border border-cyan-400/40"
-                              />
-                              <div>
-                                <div className="font-bold text-white text-xs">{user.name}</div>
-                                <div className="text-[10px] text-slate-400 font-mono">{user.email}</div>
-                              </div>
-                            </div>
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            <div className="text-xs text-white">{user.designation}</div>
-                            <div className="text-[10px] text-cyan-400 font-mono">
-                              {user.department} &bull; <span className="text-cyan-300 font-bold">{user.employee_id}</span>
-                            </div>
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            <select
-                              value={user.role || 'team_member'}
-                              onChange={(e) => handleUpdateUserRole(user, e.target.value)}
-                              className={`px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase border bg-black/80 cursor-pointer outline-none transition-all ${
-                                user.role === 'marketing_lead' || user.role === 'marketing'
-                                  ? 'text-pink-300 border-pink-500/50 bg-pink-500/20'
-                                  : user.role === 'project_manager' || user.role === 'pm'
-                                  ? 'text-amber-300 border-amber-500/50 bg-amber-500/20'
-                                  : user.role === 'tech_lead'
-                                  ? 'text-blue-300 border-blue-500/50 bg-blue-500/20'
-                                  : user.role === 'ai_specialist'
-                                  ? 'text-purple-300 border-purple-500/50 bg-purple-500/20'
-                                  : user.role === 'hr'
-                                  ? 'text-cyan-300 border-cyan-500/50 bg-cyan-500/20'
-                                  : user.role === 'qa_lead'
-                                  ? 'text-yellow-300 border-yellow-500/50 bg-yellow-500/20'
-                                  : 'text-emerald-300 border-emerald-500/50 bg-emerald-500/20'
-                              }`}
-                              title="Click to upgrade/change role without altering password or personal data"
-                            >
-                              <option value="team_member" className="bg-slate-900 text-emerald-300">Team Member</option>
-                              <option value="hr" className="bg-slate-900 text-cyan-300">HR Manager</option>
-                              <option value="project_manager" className="bg-slate-900 text-amber-300">Project Manager</option>
-                              <option value="marketing_lead" className="bg-slate-900 text-pink-300">Marketing Lead</option>
-                              <option value="tech_lead" className="bg-slate-900 text-blue-300">Tech Lead</option>
-                              <option value="ai_specialist" className="bg-slate-900 text-purple-300">Data &amp; AI Specialist</option>
-                              <option value="qa_lead" className="bg-slate-900 text-yellow-300">QA Lead</option>
-                            </select>
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            <button
-                              onClick={() => handleToggleUserStatus(user)}
-                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold cursor-pointer transition-all ${
-                                user.status === 'active'
-                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                                  : 'bg-red-500/20 text-red-400 border border-red-500/30'
-                              }`}
-                            >
-                              ● {user.status.toUpperCase()}
-                            </button>
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            <button
-                              onClick={() => handleToggleEmailAccess(user)}
-                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold cursor-pointer transition-all ${
-                                user.email_access
-                                  ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
-                                  : 'bg-white/5 text-slate-400 border border-white/10'
-                              }`}
-                            >
-                              {user.email_access ? '✓ Email Allowed' : '✕ No Email'}
-                            </button>
-                          </td>
-
-                          <td className="py-3.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                onClick={() => setEditingUser(user)}
-                                className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold cursor-pointer transition-all flex items-center gap-1"
-                                title="Edit Role & Permissions"
-                              >
-                                <Edit className="w-3 h-3" /> Edit
-                              </button>
-                              <button
-                                onClick={() => handleResetUserPassword(user.id, user.name)}
-                                className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold cursor-pointer"
-                                title="Reset password to Team@123"
-                              >
-                                Reset Pass
-                              </button>
-                              <button
-                                onClick={() => setDeleteConfirm({ userId: user.id, userName: user.name, teamMemberId: user.team_member_id })}
-                                className="p-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 cursor-pointer transition-all"
-                                title="Revoke login access"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* EDIT MEMBER ACCESS & PERMISSIONS MODAL */}
-            {editingUser && (
-              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 font-mono text-xs">
-                <div className="w-full max-w-md bg-[#0c0d12] border border-cyan-500/40 rounded-3xl p-6 space-y-5 shadow-2xl relative">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                    <div className="flex items-center gap-3">
-                      <img src={editingUser.image_url || '/assets/executive.png'} alt={editingUser.name} className="w-9 h-9 rounded-full object-cover border border-cyan-400" />
-                      <div>
-                        <h3 className="text-sm font-bold text-white">Edit Access: {editingUser.name}</h3>
-                        <p className="text-[10px] text-slate-400">{editingUser.email} &bull; {editingUser.employee_id}</p>
-                      </div>
-                    </div>
-                    <button onClick={() => setEditingUser(null)} className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer">
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="space-y-4">
-                    {/* Role Selector */}
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-bold text-slate-300 block">Assigned Enterprise Role</label>
-                      <select
-                        value={editingUser.role || 'team_member'}
-                        onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value })}
-                        className="w-full px-3 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-white font-bold outline-none focus:border-cyan-400 cursor-pointer"
-                      >
-                        <option value="team_member" className="bg-slate-900 text-emerald-300">Team Member</option>
-                        <option value="hr" className="bg-slate-900 text-cyan-300">HR Manager</option>
-                        <option value="project_manager" className="bg-slate-900 text-amber-300">Project Manager</option>
-                        <option value="marketing_lead" className="bg-slate-900 text-pink-300">Marketing Lead</option>
-                        <option value="tech_lead" className="bg-slate-900 text-blue-300">Tech Lead</option>
-                        <option value="ai_specialist" className="bg-slate-900 text-purple-300">Data &amp; AI Specialist</option>
-                        <option value="qa_lead" className="bg-slate-900 text-yellow-300">QA Lead</option>
-                      </select>
-                    </div>
-
-                    {/* Account Status */}
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-bold text-slate-300 block">Account Status</label>
-                      <select
-                        value={editingUser.status || 'active'}
-                        onChange={(e) => setEditingUser({ ...editingUser, status: e.target.value })}
-                        className="w-full px-3 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-white font-bold outline-none focus:border-cyan-400 cursor-pointer"
-                      >
-                        <option value="active" className="bg-slate-900 text-emerald-300">ACTIVE (Login Allowed)</option>
-                        <option value="disabled" className="bg-slate-900 text-red-400">DISABLED (Login Blocked)</option>
-                      </select>
-                    </div>
-
-                    {/* Email Access Permission Toggle */}
-                    <div className="flex items-center justify-between p-3 rounded-2xl bg-white/[0.03] border border-white/10">
-                      <div>
-                        <div className="font-bold text-white text-xs">Company Email Access</div>
-                        <div className="text-[10px] text-slate-400">Allows sending emails from portal composer</div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setEditingUser({ ...editingUser, email_access: !editingUser.email_access })}
-                        className={`px-3 py-1 rounded-xl text-[10px] font-bold cursor-pointer transition-all ${
-                          editingUser.email_access ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40' : 'bg-white/5 text-slate-400 border border-white/10'
-                        }`}
-                      >
-                        {editingUser.email_access ? '✓ Granted' : '✕ Disabled'}
-                      </button>
-                    </div>
-
-                    {/* Custom Allowed Sender Emails Input (Shown when email_access is enabled) */}
-                    {editingUser.email_access && (
-                      <div className="space-y-1.5 p-3 rounded-2xl bg-purple-500/5 border border-purple-500/20">
-                        <label className="text-[11px] font-bold text-purple-300 block">Allowed Sender Email Aliases (comma-separated)</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. hr@zenemoo.in, sangita@zenemoo.in"
-                          value={editingUser.allowed_senders || ''}
-                          onChange={(e) => setEditingUser({ ...editingUser, allowed_senders: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-xs outline-none focus:border-purple-400 placeholder:text-slate-500"
-                        />
-                        <p className="text-[9.5px] text-slate-400">Assign specific company sender email addresses for this user to dispatch emails from.</p>
-                      </div>
-                    )}
-
-                    <div className="p-3 rounded-2xl bg-cyan-500/5 border border-cyan-500/20 text-[10px] text-cyan-300 flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 shrink-0 text-cyan-400" />
-                      <span>Updates access permissions instantly. Passwords and personal roster details remain unchanged.</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
-                    <button
-                      onClick={() => setEditingUser(null)}
-                      className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-bold cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={async () => {
-                        try {
-                          const res = await userManagementApi.updateUser(editingUser.id, {
-                            role: editingUser.role,
-                            status: editingUser.status,
-                            email_access: editingUser.email_access,
-                            allowed_senders: editingUser.allowed_senders || '',
-                          });
-                          if (res.data && res.data.success) {
-                            showStatus(`Updated user access permissions for ${editingUser.name} successfully!`);
-                            await loadRbacUsers();
-                            setEditingUser(null);
-                          }
-                        } catch (err: any) {
-                          alert('Failed to update user permissions.');
-                        }
-                      }}
-                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold cursor-pointer flex items-center gap-1.5 shadow-lg"
-                    >
-                      <Save className="w-4 h-4" /> Save Changes
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Pending Profile Updates Approval Queue */}
-            {pendingApprovals.length > 0 && (
-              <div className="glass-panel p-6 rounded-3xl border border-amber-500/40 space-y-4 bg-amber-500/5">
-                <div className="flex items-center justify-between border-b border-amber-500/30 pb-3">
-                  <h3 className="text-sm font-bold text-amber-300 flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-amber-400" /> Pending Profile Update Requests ({pendingApprovals.length})
-                  </h3>
-                  <span className="text-[11px] font-mono text-slate-400">Review employee edits before publishing to live website</span>
-                </div>
-
-                <div className="space-y-3">
-                  {pendingApprovals.map((req) => (
-                    <div key={req.id} className="p-4 rounded-2xl bg-black/60 border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-white text-xs">{req.employee_name}</span>
-                          <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-mono">{req.employee_id}</span>
-                        </div>
-                        <div className="text-[11px] font-mono text-slate-300">
-                          Requested changes: {Object.keys(req.requested_changes || {}).join(', ')}
-                        </div>
-                        {req.requested_changes?.image_url && (
-                          <div className="flex items-center gap-2 pt-1">
-                            <span className="text-[10px] text-slate-400">New Profile Picture:</span>
-                            <img src={req.requested_changes.image_url} alt="New Preview" className="w-8 h-8 rounded-full object-cover border border-cyan-400" />
-                          </div>
-                        )}
-                        {req.requested_changes?.bio && (
-                          <p className="text-xs text-slate-400 italic">"{req.requested_changes.bio}"</p>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          onClick={() => handleApproveProfileUpdate(req.id, req.employee_name)}
-                          className="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Check className="w-4 h-4 text-emerald-400" /> Approve &amp; Publish
-                        </button>
-                        <button
-                          onClick={() => handleRejectProfileUpdate(req.id, req.employee_name)}
-                          className="px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <X className="w-4 h-4 text-red-400" /> Reject
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB: ENTERPRISE TEAM DIRECTORY */}
-        {activeTab === 'directory' && (
-          <EnterpriseTeamDirectory userRole="admin" showToast={(msg, type) => addToast(msg, type)} />
-        )}
-
-        {/* TAB: CALL BOOKINGS */}
-        {activeTab === 'call-bookings' && (
-          <AdminBookingsTab addToast={addToast} showConfirm={showConfirm} onActionableCountChange={(count) => setCallBookingsActionableCount(count)} />
-        )}
-
-        {/* TAB: EMAIL INBOX */}
-        {activeTab === 'email-inbox' && (
-          <AdminEmailInboxTab
-            addToast={addToast}
-            showConfirm={showConfirm}
-            onUnreadCountChange={(count) => setEmailInboxUnreadCount(count)}
-          />
-        )}
-
-        {/* TAB: DEDICATED NOTIFICATIONS CENTER */}
-        {activeTab === 'notifications' && (
-          <AdminNotificationCenterTab
-            onNavigateTab={handleNavigateToTab}
-            addToast={addToast}
-            showConfirm={showConfirm}
-          />
-        )}
-
-        {/* TAB: NOTIFICATION DISPATCHER */}
-        {activeTab === 'notifications-admin' && (
-          <div className="space-y-8 font-mono text-xs">
-            <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-cyan-500/30 space-y-6">
-              <div className="border-b border-white/10 pb-4">
-                <h2 className="text-lg font-bold font-display text-white flex items-center gap-2">
-                  <Bell className="w-5 h-5 text-cyan-400" /> Admin Notification Broadcast Dispatcher
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Send real-time individual or broadcast notifications directly to Team Member &amp; HR portals.
-                </p>
-              </div>
-
-              <form onSubmit={handleDispatchNotification} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-slate-300 font-bold mb-1.5">Notification Type</label>
-                    <select
-                      value={notifType}
-                      onChange={(e) => setNotifType(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white"
-                    >
-                      <option value="info">Info (Blue)</option>
-                      <option value="success">Success (Green)</option>
-                      <option value="warning">Warning (Amber)</option>
-                      <option value="error">Error (Red)</option>
-                      <option value="payment">Payment Released (Emerald)</option>
-                      <option value="meeting">Meeting Today (Purple)</option>
-                      <option value="project">New Project (Cyan)</option>
-                      <option value="system">System (Slate)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-300 font-bold mb-1.5">Target Audience</label>
-                    <select
-                      value={notifTargetType}
-                      onChange={(e) => setNotifTargetType(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white"
-                    >
-                      <option value="broadcast">Broadcast (All Users)</option>
-                      <option value="role">Role Target (e.g. HR, Team Member)</option>
-                      <option value="individual">Individual Specific User</option>
-                    </select>
-                  </div>
-
-                  {notifTargetType === 'role' && (
-                    <div>
-                      <label className="block text-slate-300 font-bold mb-1.5">Select Target Role</label>
-                      <select
-                        value={notifTargetRole}
-                        onChange={(e) => setNotifTargetRole(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white"
-                      >
-                        <option value="team_member">Team Members</option>
-                        <option value="hr">HR Members</option>
-                      </select>
-                    </div>
-                  )}
-
-                  {notifTargetType === 'individual' && (
-                    <div>
-                      <label className="block text-slate-300 font-bold mb-1.5">Select Specific User</label>
-                      <select
-                        value={notifTargetUserId}
-                        onChange={(e) => setNotifTargetUserId(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white"
-                      >
-                        <option value="">Select User...</option>
-                        {rbacUsers.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.name} ({u.email})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1.5">Notification Title *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Weekly All-Hands Meeting Today at 4 PM"
-                    value={notifTitle}
-                    onChange={(e) => setNotifTitle(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1.5">Notification Message Body *</label>
-                  <textarea
-                    rows={3}
-                    required
-                    placeholder="Enter detailed message contents..."
-                    value={notifMessage}
-                    onChange={(e) => setNotifMessage(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white font-sans text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-bold mb-1.5">Notification Link (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="https://www.zenemoo.in/opportunities"
-                    value={notifUrl}
-                    onChange={(e) => setNotifUrl(e.target.value)}
-                    className={`w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border text-white font-mono text-xs focus:outline-none transition-colors ${
-                      notifUrl && !isNotifUrlValid
-                        ? 'border-red-500/80 focus:border-red-400'
-                        : 'border-white/10 focus:border-cyan-400'
-                    }`}
-                  />
-                  <p className="text-[11px] font-mono text-slate-400 mt-1">
-                    Optional — tapping the notification will open this page.
-                  </p>
-
-                  {/* Inline Validation Warning */}
-                  {notifUrl && !isNotifUrlValid && (
-                    <p className="text-xs font-mono font-bold text-red-400 mt-1.5 flex items-center gap-1">
-                      ⚠️ Please enter a valid Zenemoo URL.
-                    </p>
-                  )}
-
-                  {/* Link Preview */}
-                  {notifUrl && isNotifUrlValid && formattedNotifPreviewDomain && (
-                    <div className="mt-2 px-3 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono inline-flex items-center gap-1.5">
-                      <span>🔗 Opens:</span>
-                      <span className="font-bold">{formattedNotifPreviewDomain}</span>
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isDispatchingNotif || (Boolean(notifUrl) && !isNotifUrlValid)}
-                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 text-black font-bold flex items-center gap-2 cursor-pointer shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isDispatchingNotif ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Dispatch Notification Now
-                </button>
-              </form>
-            </div>
-
-            {/* Dispatched Notifications History Log (Live Database Fetch & Sync) */}
-            <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-6">
-              {/* Section Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-bold font-display text-white flex items-center gap-2">
-                      <History className="w-5 h-5 text-cyan-400" /> Dispatched Notifications History
-                    </h3>
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono text-[10px] font-bold">
-                      ● Live DB Sync
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] text-slate-400 uppercase tracking-wider block">HR Portal Members</span>
+                    <span className="text-3xl font-extrabold text-purple-300 block">
+                      {rbacUsers.filter((u) => u.role === 'hr').length}
+                    </span>
+                    <span className="text-[10px] text-purple-400 block">
+                      {rbacUsers.filter((u) => u.role === 'hr' && u.email_access).length} with email access
                     </span>
                   </div>
-                  <p className="text-xs font-mono text-slate-400">
-                    Real-time database entries queried directly from the Supabase notifications table.
-                  </p>
+                  <div className="p-3.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                    <Briefcase className="w-5 h-5" />
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={loadAdminNotifications}
-                  disabled={isLoadingAdminNotifs}
-                  className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono font-bold text-slate-300 hover:text-white flex items-center gap-1.5 cursor-pointer transition-all self-start sm:self-auto shrink-0"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isLoadingAdminNotifs ? 'animate-spin' : ''}`} /> Refresh Database
-                </button>
-              </div>
-
-              {/* Search & Filter Controls Bar */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
-                {/* Search Input */}
-                <div className="relative sm:col-span-1 lg:col-span-1">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Search history by title, body, sender..."
-                    value={adminNotifSearchQuery}
-                    onChange={(e) => setAdminNotifSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 text-xs font-mono"
-                  />
-                </div>
-
-                {/* Type Filter */}
-                <div>
-                  <select
-                    value={adminNotifTypeFilter}
-                    onChange={(e) => setAdminNotifTypeFilter(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
-                  >
-                    <option value="all" className="bg-[#090d16]">All Notification Types</option>
-                    <option value="info" className="bg-[#090d16]">Info</option>
-                    <option value="meeting" className="bg-[#090d16]">Meeting</option>
-                    <option value="system" className="bg-[#090d16]">System</option>
-                    <option value="warning" className="bg-[#090d16]">Warning</option>
-                    <option value="error" className="bg-[#090d16]">Error</option>
-                    <option value="success" className="bg-[#090d16]">Success</option>
-                    <option value="project" className="bg-[#090d16]">Project</option>
-                    <option value="payment" className="bg-[#090d16]">Payment</option>
-                  </select>
-                </div>
-
-                {/* Target Audience Filter */}
-                <div>
-                  <select
-                    value={adminNotifTargetFilter}
-                    onChange={(e) => setAdminNotifTargetFilter(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
-                  >
-                    <option value="all" className="bg-[#090d16]">All Target Audiences</option>
-                    <option value="broadcast" className="bg-[#090d16]">Broadcast (All Users)</option>
-                    <option value="team_member" className="bg-[#090d16]">Team Member Portal</option>
-                    <option value="hr" className="bg-[#090d16]">HR Portal</option>
-                    <option value="individual" className="bg-[#090d16]">Individual User</option>
-                  </select>
-                </div>
-
-                {/* Date Filter */}
-                <div>
-                  <select
-                    value={adminNotifDateFilter}
-                    onChange={(e) => setAdminNotifDateFilter(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
-                  >
-                    <option value="all" className="bg-[#090d16]">All Time</option>
-                    <option value="today" className="bg-[#090d16]">Today</option>
-                    <option value="yesterday" className="bg-[#090d16]">Yesterday</option>
-                    <option value="last7days" className="bg-[#090d16]">Last 7 Days</option>
-                    <option value="thismonth" className="bg-[#090d16]">This Month</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Error Alert Fallback */}
-              {adminNotifFetchError && (
-                <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-mono flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
-                    <span>Failed to query notifications table: <strong>{adminNotifFetchError}</strong></span>
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Create Portal Credentials</span>
+                    <span className="text-xs text-slate-300 block">Search existing Team Roster</span>
+                    <span className="text-[10px] text-emerald-400 block">No duplicate records created</span>
                   </div>
                   <button
-                    onClick={loadAdminNotifications}
-                    className="px-3 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/40 text-[11px] font-bold cursor-pointer shrink-0"
+                    onClick={() => {
+                      setIsRbacModalOpen(true);
+                      setSelectedRosterMember(null);
+                      setRosterSearchQuery('');
+                      setRosterSearchResults([]);
+                    }}
+                    className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-black font-bold text-xs shadow-lg flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
-                    Retry Fetch
+                    <Plus className="w-4 h-4 text-black" /> Create Login Access
                   </button>
+                </div>
+              </div>
+
+              {/* Modal: Grant Access via Team Roster Search */}
+              {/* ── Delete Confirmation Modal ── */}
+              {deleteConfirm && (
+                <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/70 backdrop-blur-sm">
+                  <div className="w-full max-w-sm mx-4 glass-panel rounded-3xl border border-red-500/40 p-8 space-y-5 shadow-2xl shadow-red-500/10 animate-in fade-in zoom-in-95 duration-200">
+                    <div className="flex flex-col items-center text-center space-y-3">
+                      <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-center">
+                        <Trash2 className="w-7 h-7 text-red-400" />
+                      </div>
+                      <h3 className="text-lg font-bold font-display text-white">Revoke Portal Access?</h3>
+                      <p className="text-sm text-slate-300">
+                        Are you sure you want to remove portal access for{' '}
+                        <span className="font-bold text-white">{deleteConfirm.userName}</span>?
+                      </p>
+                      <p className="text-xs text-slate-500 font-mono">
+                        Their employee record in the Team Roster will remain untouched. They will no longer be able to log in.
+                      </p>
+                    </div>
+                    <div className="flex gap-3">
+                      <button
+                        onClick={() => setDeleteConfirm(null)}
+                        className="flex-1 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-sm font-bold text-slate-300 cursor-pointer transition-all"
+                      >
+                        No, Keep Access
+                      </button>
+                      <button
+                        onClick={() => handleRevokeUserAccess(deleteConfirm.userId, deleteConfirm.userName, deleteConfirm.teamMemberId)}
+                        className="flex-1 py-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-sm font-bold text-red-300 cursor-pointer transition-all"
+                      >
+                        Yes, Revoke Access
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
 
-              {/* Skeleton Loading State */}
-              {isLoadingAdminNotifs ? (
-                <div className="space-y-3">
-                  {[1, 2, 3].map((idx) => (
-                    <div key={idx} className="p-5 rounded-2xl bg-white/[0.02] border border-white/5 animate-pulse space-y-3">
-                      <div className="h-4 bg-white/10 rounded w-1/3" />
-                      <div className="h-3 bg-white/5 rounded w-2/3" />
-                      <div className="h-3 bg-white/5 rounded w-1/4" />
+              {isRbacModalOpen && (
+                <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-cyan-500/40 space-y-6 bg-black/90 relative z-50">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                    <div>
+                      <h3 className="text-lg font-bold font-display text-white">Create Portal Login Access</h3>
+                      <p className="text-xs text-slate-400">
+                        Search an employee from the existing Team Roster to populate their profile automatically.
+                      </p>
+                    </div>
+                    <button onClick={() => setIsRbacModalOpen(false)} className="text-slate-400 hover:text-white">
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleGrantPortalAccess} className="space-y-6">
+                    {/* Team Roster Employee Selection */}
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-bold text-cyan-300 mb-1.5">
+                          1. Select Employee from Existing Team Roster ({teamList.length} Available) *
+                        </label>
+                        <select
+                          value={selectedRosterMember?.id || ''}
+                          onChange={(e) => {
+                            const selected = teamList.find((m) => m.id === e.target.value);
+                            if (selected) {
+                              setSelectedRosterMember({
+                                ...selected,
+                                designation: selected.designation || selected.role || 'Specialist',
+                                department: selected.category || selected.department || 'Engineering',
+                                employee_id: selected.employee_id || `EMP-${String(selected.position || 1).padStart(3, '0')}`,
+                                image_url: selected.image_url || selected.image || '/assets/executive.png',
+                              });
+                              setRosterSearchQuery(selected.name);
+                            }
+                          }}
+                          className="w-full px-4 py-3 rounded-xl bg-[#0d0e15] border border-cyan-500/40 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
+                        >
+                          <option value="">-- Click to Select Employee (Prem, Sangita, Chandan, Madhushmita, etc.) --</option>
+                          {teamList.map((m) => (
+                            <option key={m.id} value={m.id} className="bg-slate-900 text-white py-1">
+                              {m.name} — {m.designation || m.role || 'Specialist'} ({m.category || m.department || 'Engineering'})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="relative">
+                        <label className="block text-[11px] font-mono text-slate-400 mb-1">
+                          Or Type to Filter by Name, Employee ID, or Designation:
+                        </label>
+                        <div className="relative">
+                          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                          <input
+                            type="text"
+                            placeholder="Type to filter e.g. Chandan, Sangita, Prem, EMP-001..."
+                            value={rosterSearchQuery}
+                            onChange={(e) => {
+                              const q = e.target.value;
+                              setRosterSearchQuery(q);
+                              handleSearchRoster(q);
+                            }}
+                            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 text-xs font-mono"
+                          />
+                        </div>
+
+                        {/* Instant Live Client-Side + API Search Filter Results */}
+                        {rosterSearchQuery.trim().length > 0 && (
+                          <div className="mt-1 max-h-52 overflow-y-auto rounded-2xl bg-[#090d16] border border-cyan-500/40 shadow-2xl z-50 divide-y divide-white/5 font-mono text-xs">
+                            {teamList
+                              .filter((m) => {
+                                const q = rosterSearchQuery.toLowerCase();
+                                return (
+                                  m.name.toLowerCase().includes(q) ||
+                                  (m.designation || m.role || '').toLowerCase().includes(q) ||
+                                  (m.category || m.department || '').toLowerCase().includes(q) ||
+                                  (m.email || '').toLowerCase().includes(q) ||
+                                  (m.employee_id || `EMP-${String(m.position || 1).padStart(3, '0')}`).toLowerCase().includes(q)
+                                );
+                              })
+                              .map((m) => (
+                                <div
+                                  key={m.id}
+                                  onClick={() => {
+                                    setSelectedRosterMember({
+                                      ...m,
+                                      designation: m.designation || m.role || 'Specialist',
+                                      department: m.category || m.department || 'Engineering',
+                                      employee_id: m.employee_id || `EMP-${String(m.position || 1).padStart(3, '0')}`,
+                                      image_url: m.image_url || m.image || '/assets/executive.png',
+                                    });
+                                    setRosterSearchQuery(m.name);
+                                  }}
+                                  className={`p-3 hover:bg-cyan-500/20 cursor-pointer flex items-center justify-between transition-all ${selectedRosterMember?.id === m.id ? 'bg-cyan-500/30 text-cyan-300 font-bold border-l-2 border-cyan-400' : 'text-slate-200'
+                                    }`}
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <img
+                                      src={m.image_url || m.image || '/assets/executive.png'}
+                                      alt={m.name}
+                                      className="w-8 h-8 rounded-full object-cover border border-white/10"
+                                    />
+                                    <div>
+                                      <div className="text-xs font-bold text-white">{m.name}</div>
+                                      <div className="text-[10px] text-slate-400">{m.designation || m.role} &bull; {m.category || m.department}</div>
+                                    </div>
+                                  </div>
+
+                                  <div className="text-right">
+                                    <span className="text-[10px] font-mono text-cyan-400 block">
+                                      {m.employee_id || `EMP-${String(m.position || 1).padStart(3, '0')}`}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Auto-Populated Read-Only Employee Card */}
+                    {selectedRosterMember && (
+                      <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center gap-4">
+                        <img
+                          src={selectedRosterMember.image_url}
+                          alt={selectedRosterMember.name}
+                          className="w-12 h-12 rounded-xl object-cover border-2 border-cyan-400 shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-bold text-white truncate">{selectedRosterMember.name}</div>
+                          <div className="text-xs text-slate-300 truncate">
+                            {selectedRosterMember.designation} &bull; <span className="text-cyan-400">{selectedRosterMember.department}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 pt-0.5">
+                            ID: <strong className="text-white">{selectedRosterMember.employee_id}</strong> &bull; Email:{' '}
+                            <strong className="text-white">{selectedRosterMember.email || 'N/A'}</strong>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Portal Configuration Settings */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-white/10 pt-4">
+                      <div>
+                        <label className="block text-slate-300 font-bold mb-1.5">Portal Role Assignment *</label>
+                        <select
+                          value={grantRole}
+                          onChange={(e) => setGrantRole(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white focus:outline-none focus:border-cyan-400"
+                        >
+                          <option value="team_member">Team Member (/team-login)</option>
+                          <option value="hr">HR Manager (/hr-login)</option>
+                          <option value="project_manager">Project Manager (/team-login)</option>
+                          <option value="marketing_lead">Marketing Lead (/team-login)</option>
+                          <option value="tech_lead">Tech Lead (/team-login)</option>
+                          <option value="ai_specialist">Data &amp; AI Specialist (/team-login)</option>
+                          <option value="qa_lead">QA Lead (/team-login)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-slate-300 font-bold mb-1.5">Initial Default Password</label>
+                        <input
+                          type="text"
+                          value={grantPassword}
+                          onChange={(e) => setGrantPassword(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white font-bold"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-6 pt-2">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={grantEmailAccess}
+                          onChange={(e) => setGrantEmailAccess(e.target.checked)}
+                          className="rounded border-white/20 bg-white/5 text-cyan-500 focus:ring-cyan-400"
+                        />
+                        <span className="text-slate-300 font-bold">Grant Company Email Access (email_access=true)</span>
+                      </label>
+                    </div>
+
+                    <div className="flex justify-end gap-3 pt-4 border-t border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => setIsRbacModalOpen(false)}
+                        className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-bold"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isGrantingAccess || !selectedRosterMember}
+                        className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 text-black font-bold flex items-center gap-2 cursor-pointer shadow-lg"
+                      >
+                        {isGrantingAccess ? <RefreshCw className="w-4 h-4 animate-spin text-black" /> : <UserCheck className="w-4 h-4 text-black" />} Grant Access Credentials
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* Active User Accounts Table */}
+              <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-4">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-cyan-400" /> Active User Accounts &amp; Permissions Registry
+                  </h3>
+                  <div className="flex items-center gap-3">
+                    <ExportButton
+                      sectionId="users-rbac"
+                      dataset={rbacUsers}
+                      showToast={(msg, type) => addToast(msg, type)}
+                    />
+                    <button onClick={loadRbacUsers} className="text-cyan-400 hover:underline flex items-center gap-1">
+                      <RefreshCw className="w-3.5 h-3.5" /> Refresh List
+                    </button>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-white/10 text-[10px] text-slate-400 uppercase">
+                        <th className="py-3 px-4">Employee Member</th>
+                        <th className="py-3 px-4">Designation &amp; Dept</th>
+                        <th className="py-3 px-4">Assigned Role</th>
+                        <th className="py-3 px-4">Account Status</th>
+                        <th className="py-3 px-4">Email Permission</th>
+                        <th className="py-3 px-4 text-right">Admin Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {rbacUsers.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="py-8 text-center text-slate-500">
+                            No portal user accounts created yet. Click 'Create Login Access' to assign credentials from Team Roster.
+                          </td>
+                        </tr>
+                      ) : (
+                        rbacUsers.map((user) => (
+                          <tr key={user.team_member_id || user.id} className="hover:bg-white/[0.02] transition-colors">
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-center gap-3">
+                                <img
+                                  src={user.image_url || '/assets/executive.png'}
+                                  alt={user.name}
+                                  className="w-8 h-8 rounded-full object-cover border border-cyan-400/40"
+                                />
+                                <div>
+                                  <div className="font-bold text-white text-xs">{user.name}</div>
+                                  <div className="text-[10px] text-slate-400 font-mono">{user.email}</div>
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4">
+                              <div className="text-xs text-white">{user.designation}</div>
+                              <div className="text-[10px] text-cyan-400 font-mono">
+                                {user.department} &bull; <span className="text-cyan-300 font-bold">{user.employee_id}</span>
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4">
+                              <select
+                                value={user.role || 'team_member'}
+                                onChange={(e) => handleUpdateUserRole(user, e.target.value)}
+                                className={`px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase border bg-black/80 cursor-pointer outline-none transition-all ${user.role === 'marketing_lead' || user.role === 'marketing'
+                                  ? 'text-pink-300 border-pink-500/50 bg-pink-500/20'
+                                  : user.role === 'project_manager' || user.role === 'pm'
+                                    ? 'text-amber-300 border-amber-500/50 bg-amber-500/20'
+                                    : user.role === 'tech_lead'
+                                      ? 'text-blue-300 border-blue-500/50 bg-blue-500/20'
+                                      : user.role === 'ai_specialist'
+                                        ? 'text-purple-300 border-purple-500/50 bg-purple-500/20'
+                                        : user.role === 'hr'
+                                          ? 'text-cyan-300 border-cyan-500/50 bg-cyan-500/20'
+                                          : user.role === 'qa_lead'
+                                            ? 'text-yellow-300 border-yellow-500/50 bg-yellow-500/20'
+                                            : 'text-emerald-300 border-emerald-500/50 bg-emerald-500/20'
+                                  }`}
+                                title="Click to upgrade/change role without altering password or personal data"
+                              >
+                                <option value="team_member" className="bg-slate-900 text-emerald-300">Team Member</option>
+                                <option value="hr" className="bg-slate-900 text-cyan-300">HR Manager</option>
+                                <option value="project_manager" className="bg-slate-900 text-amber-300">Project Manager</option>
+                                <option value="marketing_lead" className="bg-slate-900 text-pink-300">Marketing Lead</option>
+                                <option value="tech_lead" className="bg-slate-900 text-blue-300">Tech Lead</option>
+                                <option value="ai_specialist" className="bg-slate-900 text-purple-300">Data &amp; AI Specialist</option>
+                                <option value="qa_lead" className="bg-slate-900 text-yellow-300">QA Lead</option>
+                              </select>
+                            </td>
+
+                            <td className="py-3.5 px-4">
+                              <button
+                                onClick={() => handleToggleUserStatus(user)}
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold cursor-pointer transition-all ${user.status === 'active'
+                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                  : 'bg-red-500/20 text-red-400 border border-red-500/30'
+                                  }`}
+                              >
+                                ● {user.status.toUpperCase()}
+                              </button>
+                            </td>
+
+                            <td className="py-3.5 px-4">
+                              <button
+                                onClick={() => handleToggleEmailAccess(user)}
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold cursor-pointer transition-all ${user.email_access
+                                  ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                                  : 'bg-white/5 text-slate-400 border border-white/10'
+                                  }`}
+                              >
+                                {user.email_access ? '✓ Email Allowed' : '✕ No Email'}
+                              </button>
+                            </td>
+
+                            <td className="py-3.5 px-4 text-right">
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  onClick={() => setEditingUser(user)}
+                                  className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold cursor-pointer transition-all flex items-center gap-1"
+                                  title="Edit Role & Permissions"
+                                >
+                                  <Edit className="w-3 h-3" /> Edit
+                                </button>
+                                <button
+                                  onClick={() => handleResetUserPassword(user.id, user.name)}
+                                  className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold cursor-pointer"
+                                  title="Reset password to Team@123"
+                                >
+                                  Reset Pass
+                                </button>
+                                <button
+                                  onClick={() => setDeleteConfirm({ userId: user.id, userName: user.name, teamMemberId: user.team_member_id })}
+                                  className="p-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 cursor-pointer transition-all"
+                                  title="Revoke login access"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* EDIT MEMBER ACCESS & PERMISSIONS MODAL */}
+              {editingUser && (
+                <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 font-mono text-xs">
+                  <div className="w-full max-w-md bg-[#0c0d12] border border-cyan-500/40 rounded-3xl p-6 space-y-5 shadow-2xl relative">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                      <div className="flex items-center gap-3">
+                        <img src={editingUser.image_url || '/assets/executive.png'} alt={editingUser.name} className="w-9 h-9 rounded-full object-cover border border-cyan-400" />
+                        <div>
+                          <h3 className="text-sm font-bold text-white">Edit Access: {editingUser.name}</h3>
+                          <p className="text-[10px] text-slate-400">{editingUser.email} &bull; {editingUser.employee_id}</p>
+                        </div>
+                      </div>
+                      <button onClick={() => setEditingUser(null)} className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="space-y-4">
+                      {/* Role Selector */}
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold text-slate-300 block">Assigned Enterprise Role</label>
+                        <select
+                          value={editingUser.role || 'team_member'}
+                          onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value })}
+                          className="w-full px-3 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-white font-bold outline-none focus:border-cyan-400 cursor-pointer"
+                        >
+                          <option value="team_member" className="bg-slate-900 text-emerald-300">Team Member</option>
+                          <option value="hr" className="bg-slate-900 text-cyan-300">HR Manager</option>
+                          <option value="project_manager" className="bg-slate-900 text-amber-300">Project Manager</option>
+                          <option value="marketing_lead" className="bg-slate-900 text-pink-300">Marketing Lead</option>
+                          <option value="tech_lead" className="bg-slate-900 text-blue-300">Tech Lead</option>
+                          <option value="ai_specialist" className="bg-slate-900 text-purple-300">Data &amp; AI Specialist</option>
+                          <option value="qa_lead" className="bg-slate-900 text-yellow-300">QA Lead</option>
+                        </select>
+                      </div>
+
+                      {/* Account Status */}
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold text-slate-300 block">Account Status</label>
+                        <select
+                          value={editingUser.status || 'active'}
+                          onChange={(e) => setEditingUser({ ...editingUser, status: e.target.value })}
+                          className="w-full px-3 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-white font-bold outline-none focus:border-cyan-400 cursor-pointer"
+                        >
+                          <option value="active" className="bg-slate-900 text-emerald-300">ACTIVE (Login Allowed)</option>
+                          <option value="disabled" className="bg-slate-900 text-red-400">DISABLED (Login Blocked)</option>
+                        </select>
+                      </div>
+
+                      {/* Email Access Permission Toggle */}
+                      <div className="flex items-center justify-between p-3 rounded-2xl bg-white/[0.03] border border-white/10">
+                        <div>
+                          <div className="font-bold text-white text-xs">Company Email Access</div>
+                          <div className="text-[10px] text-slate-400">Allows sending emails from portal composer</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setEditingUser({ ...editingUser, email_access: !editingUser.email_access })}
+                          className={`px-3 py-1 rounded-xl text-[10px] font-bold cursor-pointer transition-all ${editingUser.email_access ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40' : 'bg-white/5 text-slate-400 border border-white/10'
+                            }`}
+                        >
+                          {editingUser.email_access ? '✓ Granted' : '✕ Disabled'}
+                        </button>
+                      </div>
+
+                      {/* Custom Allowed Sender Emails Input (Shown when email_access is enabled) */}
+                      {editingUser.email_access && (
+                        <div className="space-y-1.5 p-3 rounded-2xl bg-purple-500/5 border border-purple-500/20">
+                          <label className="text-[11px] font-bold text-purple-300 block">Allowed Sender Email Aliases (comma-separated)</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. hr@zenemoo.in, sangita@zenemoo.in"
+                            value={editingUser.allowed_senders || ''}
+                            onChange={(e) => setEditingUser({ ...editingUser, allowed_senders: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-xs outline-none focus:border-purple-400 placeholder:text-slate-500"
+                          />
+                          <p className="text-[9.5px] text-slate-400">Assign specific company sender email addresses for this user to dispatch emails from.</p>
+                        </div>
+                      )}
+
+                      <div className="p-3 rounded-2xl bg-cyan-500/5 border border-cyan-500/20 text-[10px] text-cyan-300 flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 shrink-0 text-cyan-400" />
+                        <span>Updates access permissions instantly. Passwords and personal roster details remain unchanged.</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
+                      <button
+                        onClick={() => setEditingUser(null)}
+                        className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-bold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={async () => {
+                          try {
+                            const res = await userManagementApi.updateUser(editingUser.id, {
+                              role: editingUser.role,
+                              status: editingUser.status,
+                              email_access: editingUser.email_access,
+                              allowed_senders: editingUser.allowed_senders || '',
+                            });
+                            if (res.data && res.data.success) {
+                              showStatus(`Updated user access permissions for ${editingUser.name} successfully!`);
+                              await loadRbacUsers();
+                              setEditingUser(null);
+                            }
+                          } catch (err: any) {
+                            alert('Failed to update user permissions.');
+                          }
+                        }}
+                        className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold cursor-pointer flex items-center gap-1.5 shadow-lg"
+                      >
+                        <Save className="w-4 h-4" /> Save Changes
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Pending Profile Updates Approval Queue */}
+              {pendingApprovals.length > 0 && (
+                <div className="glass-panel p-6 rounded-3xl border border-amber-500/40 space-y-4 bg-amber-500/5">
+                  <div className="flex items-center justify-between border-b border-amber-500/30 pb-3">
+                    <h3 className="text-sm font-bold text-amber-300 flex items-center gap-2">
+                      <Zap className="w-4 h-4 text-amber-400" /> Pending Profile Update Requests ({pendingApprovals.length})
+                    </h3>
+                    <span className="text-[11px] font-mono text-slate-400">Review employee edits before publishing to live website</span>
+                  </div>
+
+                  <div className="space-y-3">
+                    {pendingApprovals.map((req) => (
+                      <div key={req.id} className="p-4 rounded-2xl bg-black/60 border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-white text-xs">{req.employee_name}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-mono">{req.employee_id}</span>
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-300">
+                            Requested changes: {Object.keys(req.requested_changes || {}).join(', ')}
+                          </div>
+                          {req.requested_changes?.image_url && (
+                            <div className="flex items-center gap-2 pt-1">
+                              <span className="text-[10px] text-slate-400">New Profile Picture:</span>
+                              <img src={req.requested_changes.image_url} alt="New Preview" className="w-8 h-8 rounded-full object-cover border border-cyan-400" />
+                            </div>
+                          )}
+                          {req.requested_changes?.bio && (
+                            <p className="text-xs text-slate-400 italic">"{req.requested_changes.bio}"</p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={() => handleApproveProfileUpdate(req.id, req.employee_name)}
+                            className="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Check className="w-4 h-4 text-emerald-400" /> Approve &amp; Publish
+                          </button>
+                          <button
+                            onClick={() => handleRejectProfileUpdate(req.id, req.employee_name)}
+                            className="px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <X className="w-4 h-4 text-red-400" /> Reject
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB: ENTERPRISE TEAM DIRECTORY */}
+          {activeTab === 'directory' && (
+            <EnterpriseTeamDirectory userRole="admin" showToast={(msg, type) => addToast(msg, type)} />
+          )}
+
+          {/* TAB: CALL BOOKINGS */}
+          {activeTab === 'call-bookings' && (
+            <AdminBookingsTab addToast={addToast} showConfirm={showConfirm} onActionableCountChange={(count) => setCallBookingsActionableCount(count)} />
+          )}
+
+          {/* TAB: EMAIL INBOX */}
+          {activeTab === 'email-inbox' && (
+            <AdminEmailInboxTab
+              addToast={addToast}
+              showConfirm={showConfirm}
+              onUnreadCountChange={(count) => setEmailInboxUnreadCount(count)}
+            />
+          )}
+
+          {/* TAB: DEDICATED NOTIFICATIONS CENTER */}
+          {activeTab === 'notifications' && (
+            <AdminNotificationCenterTab
+              onNavigateTab={handleNavigateToTab}
+              addToast={addToast}
+              showConfirm={showConfirm}
+            />
+          )}
+
+          {/* TAB: NOTIFICATION DISPATCHER */}
+          {activeTab === 'notifications-admin' && (
+            <div className="space-y-8 font-mono text-xs">
+              <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-cyan-500/30 space-y-6">
+                <div className="border-b border-white/10 pb-4">
+                  <h2 className="text-lg font-bold font-display text-white flex items-center gap-2">
+                    <Bell className="w-5 h-5 text-cyan-400" /> Admin Notification Broadcast Dispatcher
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Send real-time individual or broadcast notifications directly to Team Member &amp; HR portals.
+                  </p>
+                </div>
+
+                <form onSubmit={handleDispatchNotification} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-slate-300 font-bold mb-1.5">Notification Type</label>
+                      <select
+                        value={notifType}
+                        onChange={(e) => setNotifType(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white"
+                      >
+                        <option value="info">Info (Blue)</option>
+                        <option value="success">Success (Green)</option>
+                        <option value="warning">Warning (Amber)</option>
+                        <option value="error">Error (Red)</option>
+                        <option value="payment">Payment Released (Emerald)</option>
+                        <option value="meeting">Meeting Today (Purple)</option>
+                        <option value="project">New Project (Cyan)</option>
+                        <option value="system">System (Slate)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-300 font-bold mb-1.5">Target Audience</label>
+                      <select
+                        value={notifTargetType}
+                        onChange={(e) => setNotifTargetType(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white"
+                      >
+                        <option value="broadcast">Broadcast (All Users)</option>
+                        <option value="role">Role Target (e.g. HR, Team Member)</option>
+                        <option value="individual">Individual Specific User</option>
+                      </select>
+                    </div>
+
+                    {notifTargetType === 'role' && (
+                      <div>
+                        <label className="block text-slate-300 font-bold mb-1.5">Select Target Role</label>
+                        <select
+                          value={notifTargetRole}
+                          onChange={(e) => setNotifTargetRole(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white"
+                        >
+                          <option value="team_member">Team Members</option>
+                          <option value="hr">HR Members</option>
+                        </select>
+                      </div>
+                    )}
+
+                    {notifTargetType === 'individual' && (
+                      <div>
+                        <label className="block text-slate-300 font-bold mb-1.5">Select Specific User</label>
+                        <select
+                          value={notifTargetUserId}
+                          onChange={(e) => setNotifTargetUserId(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white"
+                        >
+                          <option value="">Select User...</option>
+                          {rbacUsers.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.name} ({u.email})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-bold mb-1.5">Notification Title *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Weekly All-Hands Meeting Today at 4 PM"
+                      value={notifTitle}
+                      onChange={(e) => setNotifTitle(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-bold mb-1.5">Notification Message Body *</label>
+                    <textarea
+                      rows={3}
+                      required
+                      placeholder="Enter detailed message contents..."
+                      value={notifMessage}
+                      onChange={(e) => setNotifMessage(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white font-sans text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-bold mb-1.5">Notification Link (Optional)</label>
+                    <input
+                      type="text"
+                      placeholder="https://www.zenemoo.in/opportunities"
+                      value={notifUrl}
+                      onChange={(e) => setNotifUrl(e.target.value)}
+                      className={`w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border text-white font-mono text-xs focus:outline-none transition-colors ${notifUrl && !isNotifUrlValid
+                        ? 'border-red-500/80 focus:border-red-400'
+                        : 'border-white/10 focus:border-cyan-400'
+                        }`}
+                    />
+                    <p className="text-[11px] font-mono text-slate-400 mt-1">
+                      Optional — tapping the notification will open this page.
+                    </p>
+
+                    {/* Inline Validation Warning */}
+                    {notifUrl && !isNotifUrlValid && (
+                      <p className="text-xs font-mono font-bold text-red-400 mt-1.5 flex items-center gap-1">
+                        ⚠️ Please enter a valid Zenemoo URL.
+                      </p>
+                    )}
+
+                    {/* Link Preview */}
+                    {notifUrl && isNotifUrlValid && formattedNotifPreviewDomain && (
+                      <div className="mt-2 px-3 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono inline-flex items-center gap-1.5">
+                        <span>🔗 Opens:</span>
+                        <span className="font-bold">{formattedNotifPreviewDomain}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isDispatchingNotif || (Boolean(notifUrl) && !isNotifUrlValid)}
+                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 text-black font-bold flex items-center gap-2 cursor-pointer shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isDispatchingNotif ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Dispatch Notification Now
+                  </button>
+                </form>
+              </div>
+
+              {/* Dispatched Notifications History Log (Live Database Fetch & Sync) */}
+              <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-6">
+                {/* Section Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-base font-bold font-display text-white flex items-center gap-2">
+                        <History className="w-5 h-5 text-cyan-400" /> Dispatched Notifications History
+                      </h3>
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono text-[10px] font-bold">
+                        ● Live DB Sync
+                      </span>
+                    </div>
+                    <p className="text-xs font-mono text-slate-400">
+                      Real-time database entries queried directly from the Supabase notifications table.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={loadAdminNotifications}
+                    disabled={isLoadingAdminNotifs}
+                    className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-mono font-bold text-slate-300 hover:text-white flex items-center gap-1.5 cursor-pointer transition-all self-start sm:self-auto shrink-0"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isLoadingAdminNotifs ? 'animate-spin' : ''}`} /> Refresh Database
+                  </button>
+                </div>
+
+                {/* Search & Filter Controls Bar */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
+                  {/* Search Input */}
+                  <div className="relative sm:col-span-1 lg:col-span-1">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Search history by title, body, sender..."
+                      value={adminNotifSearchQuery}
+                      onChange={(e) => setAdminNotifSearchQuery(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 text-xs font-mono"
+                    />
+                  </div>
+
+                  {/* Type Filter */}
+                  <div>
+                    <select
+                      value={adminNotifTypeFilter}
+                      onChange={(e) => setAdminNotifTypeFilter(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
+                    >
+                      <option value="all" className="bg-[#090d16]">All Notification Types</option>
+                      <option value="info" className="bg-[#090d16]">Info</option>
+                      <option value="meeting" className="bg-[#090d16]">Meeting</option>
+                      <option value="system" className="bg-[#090d16]">System</option>
+                      <option value="warning" className="bg-[#090d16]">Warning</option>
+                      <option value="error" className="bg-[#090d16]">Error</option>
+                      <option value="success" className="bg-[#090d16]">Success</option>
+                      <option value="project" className="bg-[#090d16]">Project</option>
+                      <option value="payment" className="bg-[#090d16]">Payment</option>
+                    </select>
+                  </div>
+
+                  {/* Target Audience Filter */}
+                  <div>
+                    <select
+                      value={adminNotifTargetFilter}
+                      onChange={(e) => setAdminNotifTargetFilter(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
+                    >
+                      <option value="all" className="bg-[#090d16]">All Target Audiences</option>
+                      <option value="broadcast" className="bg-[#090d16]">Broadcast (All Users)</option>
+                      <option value="team_member" className="bg-[#090d16]">Team Member Portal</option>
+                      <option value="hr" className="bg-[#090d16]">HR Portal</option>
+                      <option value="individual" className="bg-[#090d16]">Individual User</option>
+                    </select>
+                  </div>
+
+                  {/* Date Filter */}
+                  <div>
+                    <select
+                      value={adminNotifDateFilter}
+                      onChange={(e) => setAdminNotifDateFilter(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
+                    >
+                      <option value="all" className="bg-[#090d16]">All Time</option>
+                      <option value="today" className="bg-[#090d16]">Today</option>
+                      <option value="yesterday" className="bg-[#090d16]">Yesterday</option>
+                      <option value="last7days" className="bg-[#090d16]">Last 7 Days</option>
+                      <option value="thismonth" className="bg-[#090d16]">This Month</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Error Alert Fallback */}
+                {adminNotifFetchError && (
+                  <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-mono flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+                      <span>Failed to query notifications table: <strong>{adminNotifFetchError}</strong></span>
+                    </div>
+                    <button
+                      onClick={loadAdminNotifications}
+                      className="px-3 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/40 text-[11px] font-bold cursor-pointer shrink-0"
+                    >
+                      Retry Fetch
+                    </button>
+                  </div>
+                )}
+
+                {/* Skeleton Loading State */}
+                {isLoadingAdminNotifs ? (
+                  <div className="space-y-3">
+                    {[1, 2, 3].map((idx) => (
+                      <div key={idx} className="p-5 rounded-2xl bg-white/[0.02] border border-white/5 animate-pulse space-y-3">
+                        <div className="h-4 bg-white/10 rounded w-1/3" />
+                        <div className="h-3 bg-white/5 rounded w-2/3" />
+                        <div className="h-3 bg-white/5 rounded w-1/4" />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  /* History Records List */
+                  <div className="space-y-3">
+                    {(() => {
+                      const filtered = adminNotifList.filter((n) => {
+                        // 1. Search Query Filter
+                        const q = adminNotifSearchQuery.trim().toLowerCase();
+                        if (q) {
+                          const titleMatch = (n.title || '').toLowerCase().includes(q);
+                          const msgMatch = (n.message || '').toLowerCase().includes(q);
+                          const senderMatch = (n.sender_email || '').toLowerCase().includes(q);
+                          const typeMatch = (n.type || '').toLowerCase().includes(q);
+                          const targetMatch = (n.target_type || '').toLowerCase().includes(q);
+                          if (!titleMatch && !msgMatch && !senderMatch && !typeMatch && !targetMatch) return false;
+                        }
+
+                        // 2. Type Filter
+                        if (adminNotifTypeFilter !== 'all' && (n.type || '').toLowerCase() !== adminNotifTypeFilter) {
+                          return false;
+                        }
+
+                        // 3. Target Audience Filter
+                        if (adminNotifTargetFilter !== 'all') {
+                          const targetType = (n.target_type || 'broadcast').toLowerCase();
+                          const targetRole = (n.target_role || '').toLowerCase();
+                          if (adminNotifTargetFilter === 'broadcast' && targetType !== 'broadcast') return false;
+                          if (adminNotifTargetFilter === 'individual' && targetType !== 'individual') return false;
+                          if (adminNotifTargetFilter === 'team_member' && targetRole !== 'team_member') return false;
+                          if (adminNotifTargetFilter === 'hr' && targetRole !== 'hr') return false;
+                        }
+
+                        // 4. Date Range Filter
+                        if (adminNotifDateFilter !== 'all' && n.created_at) {
+                          const notifDate = new Date(n.created_at);
+                          const now = new Date();
+                          const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+                          const notifTime = notifDate.getTime();
+
+                          if (adminNotifDateFilter === 'today' && notifTime < todayStart) return false;
+                          if (adminNotifDateFilter === 'yesterday') {
+                            const yesterdayStart = todayStart - 86400000;
+                            if (notifTime < yesterdayStart || notifTime >= todayStart) return false;
+                          }
+                          if (adminNotifDateFilter === 'last7days' && notifTime < todayStart - 7 * 86400000) return false;
+                          if (adminNotifDateFilter === 'thismonth') {
+                            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+                            if (notifTime < monthStart) return false;
+                          }
+                        }
+
+                        return true;
+                      });
+
+                      if (filtered.length === 0) {
+                        return (
+                          <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3 font-mono">
+                            <Inbox className="w-10 h-10 text-slate-500 mx-auto" />
+                            <h4 className="text-base font-bold text-white">No notifications have been dispatched yet</h4>
+                            <p className="text-xs text-slate-400">
+                              {adminNotifList.length === 0
+                                ? 'Notifications dispatched via the form above will be logged here directly from the database.'
+                                : 'No notification records match your current search and filter criteria.'}
+                            </p>
+                            {(adminNotifSearchQuery || adminNotifTypeFilter !== 'all' || adminNotifTargetFilter !== 'all' || adminNotifDateFilter !== 'all') && (
+                              <button
+                                onClick={() => {
+                                  setAdminNotifSearchQuery('');
+                                  setAdminNotifTypeFilter('all');
+                                  setAdminNotifTargetFilter('all');
+                                  setAdminNotifDateFilter('all');
+                                }}
+                                className="px-3.5 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-bold cursor-pointer inline-block"
+                              >
+                                Reset Search &amp; Filters
+                              </button>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      return filtered.map((n) => {
+                        const typeLower = (n.type || 'info').toLowerCase();
+                        const targetTypeLower = (n.target_type || 'broadcast').toLowerCase();
+                        const isLongMsg = (n.message || '').length > 140;
+                        const isExpanded = expandedNotifIds[n.id] || false;
+
+                        // Type Badge Styling & Icon
+                        let typeBadgeClass = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
+                        let TypeIcon = Info;
+                        if (typeLower === 'meeting') {
+                          typeBadgeClass = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
+                          TypeIcon = Clock;
+                        } else if (typeLower === 'system') {
+                          typeBadgeClass = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+                          TypeIcon = Zap;
+                        } else if (typeLower === 'warning') {
+                          typeBadgeClass = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+                          TypeIcon = AlertTriangle;
+                        } else if (typeLower === 'error') {
+                          typeBadgeClass = 'bg-red-500/20 text-red-300 border-red-500/40';
+                          TypeIcon = XCircle;
+                        } else if (typeLower === 'success') {
+                          typeBadgeClass = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+                          TypeIcon = CheckCircle2;
+                        }
+
+                        // Target Audience Badge
+                        let targetLabel = 'BROADCAST (ALL USERS)';
+                        let targetBadgeClass = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+                        if (targetTypeLower === 'role') {
+                          const roleStr = (n.target_role || 'team_member').toUpperCase();
+                          targetLabel = `ROLE: ${roleStr}`;
+                          targetBadgeClass = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30';
+                        } else if (targetTypeLower === 'individual') {
+                          targetLabel = `INDIVIDUAL: ${n.target_user_id || 'USER'}`;
+                          targetBadgeClass = 'bg-purple-500/20 text-purple-300 border-purple-500/30';
+                        }
+
+                        // Relative Time String calculation
+                        const timeStr = n.created_at ? new Date(n.created_at).toLocaleString() : 'Just now';
+                        let relTime = 'Just now';
+                        if (n.created_at) {
+                          const diffMs = Date.now() - new Date(n.created_at).getTime();
+                          const diffMins = Math.floor(diffMs / 60000);
+                          if (diffMins < 1) relTime = 'Just now';
+                          else if (diffMins < 60) relTime = `${diffMins}m ago`;
+                          else if (diffMins < 1440) relTime = `${Math.floor(diffMins / 60)}h ago`;
+                          else relTime = `${Math.floor(diffMins / 1440)}d ago`;
+                        }
+
+                        return (
+                          <div
+                            key={n.id}
+                            className="glass-panel p-5 rounded-2xl border border-white/10 space-y-3 hover:border-cyan-500/30 transition-all font-mono text-xs relative overflow-hidden"
+                          >
+                            <div className="flex items-start justify-between gap-4">
+                              <div className="space-y-1.5 min-w-0 flex-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border flex items-center gap-1 ${typeBadgeClass}`}>
+                                    <TypeIcon className="w-3 h-3" /> {n.type || 'INFO'}
+                                  </span>
+
+                                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${targetBadgeClass}`}>
+                                    {targetLabel}
+                                  </span>
+
+                                  <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-bold">
+                                    ✓ DISPATCHED
+                                  </span>
+
+                                  {n.read_count !== undefined && n.read_count > 0 && (
+                                    <span className="px-2 py-0.5 rounded bg-blue-500/10 border border-blue-500/20 text-blue-300 text-[10px] font-bold">
+                                      👁 Read by {n.read_count} user(s)
+                                    </span>
+                                  )}
+                                </div>
+
+                                <h4 className="text-sm font-bold text-white font-display pt-0.5">{n.title}</h4>
+                              </div>
+
+                              {/* Delete Action Button */}
+                              <button
+                                onClick={() => handleDeleteAdminNotif(n.id, n.title)}
+                                className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer transition-all shrink-0"
+                                title="Delete notification record from database"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+
+                            {/* Message Body Content */}
+                            <div className="text-slate-300 font-sans text-xs bg-white/[0.02] p-3.5 rounded-xl border border-white/5 leading-relaxed">
+                              <p className={!isExpanded && isLongMsg ? 'line-clamp-2' : ''}>{n.message}</p>
+                              {isLongMsg && (
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedNotifIds((prev) => ({ ...prev, [n.id]: !isExpanded }))}
+                                  className="text-cyan-400 hover:underline font-mono text-[11px] font-bold pt-1.5 block cursor-pointer"
+                                >
+                                  {isExpanded ? 'Show Less ▲' : 'Read Full Message ▼'}
+                                </button>
+                              )}
+                            </div>
+
+                            {/* Card Footer Meta Info */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 pt-1 border-t border-white/5">
+                              <div className="flex items-center gap-2">
+                                <span>Sender: <strong className="text-slate-200">{n.sender_email || 'Administrator'}</strong></span>
+                                <span>&bull;</span>
+                                <span>ID: <code className="text-cyan-400">{n.id}</code></span>
+                              </div>
+
+                              <div className="flex items-center gap-2">
+                                <span className="text-slate-300 font-bold">{relTime}</span>
+                                <span>({timeStr})</span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 1: TEAM MEMBERS MANAGEMENT WITH AUTOMATIC REORDERING ENGINE */}
+          {activeTab === 'team' && (
+            <div className="space-y-8">
+              {/* Top Bar: Stats Metrics & Add Team Member */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Current Team Members</span>
+                    <span className="text-3xl font-extrabold text-white block">{teamList.length}</span>
+                    <span className="text-[10px] font-mono text-cyan-400 block">Ordered 1..{teamList.length} (0 Gaps)</span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                    <Users className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Next Available Position</span>
+                    <span className="text-3xl font-extrabold text-white block">#{teamList.length + 1}</span>
+                    <span className="text-[10px] font-mono text-purple-400 block">Auto-assigned on new upload</span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                    <PlusCircle className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Sequential Engine</span>
+                    <span className="text-sm font-bold text-white block font-mono">1..N Auto-Shift Active</span>
+                    <span className="text-[10px] font-mono text-emerald-400 block">Positions reordered instantly</span>
+                  </div>
+                  <button
+                    onClick={handleCreateMember}
+                    className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                  >
+                    <Plus className="w-4 h-4" /> Add Member
+                  </button>
+                </div>
+              </div>
+
+              {/* Search Bar & Category/Status Filters */}
+              <div className="glass-panel p-4 rounded-2xl border border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 font-mono text-xs">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <input
+                    type="text"
+                    placeholder="Search by name, designation, or email..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 text-xs font-mono"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <Filter className="w-3.5 h-3.5 text-cyan-400" />
+                    <span className="text-slate-400">Status:</span>
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value as any)}
+                      className="px-3 py-2 rounded-xl bg-[#0d0e15] border border-white/10 text-white focus:outline-none focus:border-cyan-400"
+                    >
+                      <option value="all">All Status</option>
+                      <option value="active">Active Only</option>
+                      <option value="inactive">Inactive Only</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-slate-400">Category:</span>
+                    <select
+                      value={categoryFilter}
+                      onChange={(e) => setCategoryFilter(e.target.value)}
+                      className="px-3 py-2 rounded-xl bg-[#0d0e15] border border-white/10 text-white focus:outline-none focus:border-cyan-400"
+                    >
+                      <option value="all">All Categories</option>
+                      <option value="Leadership">Leadership</option>
+                      <option value="Engineering">Engineering</option>
+                      <option value="Marketing">Marketing</option>
+                      <option value="Quality">Quality Control</option>
+                    </select>
+                  </div>
+
+                  <ExportButton
+                    sectionId="team-roster"
+                    dataset={teamList}
+                    filteredDataset={filteredTeam}
+                    showToast={(msg, type) => addToast(msg, type)}
+                  />
+
+                  <button
+                    onClick={loadTeamData}
+                    className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 flex items-center gap-1.5"
+                    title="Refresh Team List"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-cyan-400" /> Refresh
+                  </button>
+                </div>
+              </div>
+
+              {/* Editing Member Modal Form */}
+              {editingMember && (
+                <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-cyan-500/30 space-y-6 bg-black/80">
+                  <div className="flex items-center justify-between pb-4 border-b border-white/10">
+                    <h4 className="text-lg font-bold font-display text-white">
+                      {editingMember.id && !editingMember.id.startsWith('temp_') ? 'Edit Team Member' : `Add New Team Member (Auto Position #${teamList.length + 1})`}
+                    </h4>
+                    <button onClick={() => setEditingMember(null)} className="text-slate-400 hover:text-white">
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleSaveMember} className="space-y-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5">Full Name *</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Chandan Biswal"
+                          value={editingMember.name}
+                          onChange={(e) => setEditingMember({ ...editingMember, name: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5">Designation *</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Data Annotation Specialist"
+                          value={editingMember.designation || editingMember.role}
+                          onChange={(e) => setEditingMember({ ...editingMember, designation: e.target.value, role: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5">Category</label>
+                        <select
+                          value={editingMember.category || 'Engineering'}
+                          onChange={(e) => setEditingMember({ ...editingMember, category: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
+                        >
+                          <option value="Leadership">Leadership</option>
+                          <option value="Engineering">Engineering</option>
+                          <option value="Marketing">Marketing</option>
+                          <option value="Quality">Quality Control</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5">Badge Title</label>
+                        <select
+                          value={editingMember.badge}
+                          onChange={(e) => setEditingMember({ ...editingMember, badge: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
+                        >
+                          <option>Founder</option>
+                          <option>Senior Annotator</option>
+                          <option>Specialist</option>
+                          <option>Annotator</option>
+                          <option>QC Lead</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5">Visibility Status</label>
+                        <select
+                          value={editingMember.status || 'active'}
+                          onChange={(e) => setEditingMember({ ...editingMember, status: e.target.value as any })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
+                        >
+                          <option value="active">Active (Visible on Site)</option>
+                          <option value="inactive">Inactive (Hidden)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-mono text-slate-300 mb-1.5">Skills (Comma-separated)</label>
+                      <input
+                        type="text"
+                        placeholder="Transcription, Annotation, Quality Focus"
+                        value={skillsInput}
+                        onChange={(e) => setSkillsInput(e.target.value)}
+                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
+                      />
+                    </div>
+
+                    {/* Branded CDN & Cloudinary Image Upload */}
+                    <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-mono text-cyan-300 font-bold flex items-center gap-2">
+                          <Cloud className="w-4 h-4" /> Team Portrait (Folder: zenemoo/team)
+                        </label>
+                        {(editingMember.image_url || editingMember.image) && (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                            ✓ In image-sitemap.xml
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-start gap-4">
+                        <div className="w-16 h-16 rounded-2xl bg-slate-900 border border-white/10 overflow-hidden shrink-0 shadow-md">
+                          {editingMember.image_url || editingMember.image ? (
+                            <img
+                              src={toBrandedCdnUrl(editingMember.image_url || editingMember.image)}
+                              alt="Preview"
+                              onError={(e) => {
+                                e.currentTarget.src = toCloudinaryDirectUrl(editingMember.image_url || editingMember.image) || '/assets/executive.png';
+                              }}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-xs text-slate-500 font-mono">No Image</div>
+                          )}
+                        </div>
+                        <div className="flex-1 space-y-2">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="url"
+                              placeholder="Paste https://res.cloudinary.com/... or https://www.zenemoo.in/cdn/..."
+                              value={editingMember.image_url || editingMember.image}
+                              onChange={(e) => {
+                                const val = e.target.value.trim();
+                                const converted = val.includes('cloudinary.com') ? toBrandedCdnUrl(val) : val;
+                                setEditingMember({ ...editingMember, image_url: converted, image: converted });
+                              }}
+                              className="flex-1 px-4 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs font-mono focus:outline-none focus:border-cyan-400"
+                            />
+                            {(editingMember.image_url || editingMember.image) && (
+                              <button
+                                type="button"
+                                onClick={() => setEditingMember({ ...editingMember, image_url: '', image: '' })}
+                                className="px-2.5 py-2 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 border border-white/10 text-xs font-mono transition-all cursor-pointer"
+                                title="Clear photo"
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+                          <label className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-purple-500/20 border border-purple-500/40 text-purple-300 text-xs font-mono cursor-pointer hover:bg-purple-500/30 transition-all">
+                            <Upload className="w-3.5 h-3.5" />
+                            {isUploading ? 'Uploading to Cloudinary CDN...' : 'Upload Image File'}
+                            <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" disabled={isUploading} />
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* Dual-Link Branded CDN & Cloudinary Origin Detail Box */}
+                      {(editingMember.image_url || editingMember.image) && (() => {
+                        const raw = editingMember.image_url || editingMember.image;
+                        const branded = toBrandedCdnUrl(raw);
+                        const direct = toCloudinaryDirectUrl(raw);
+
+                        return (
+                          <div className="mt-2 p-3 rounded-xl bg-black/40 border border-cyan-500/20 space-y-2 font-mono text-[11px]">
+                            <div className="flex items-center justify-between">
+                              <span className="text-cyan-300 font-bold flex items-center gap-1">
+                                <Sparkles className="w-3 h-3" /> Branded CDN URL (Google Image Indexed)
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(branded);
+                                  showStatus('Copied Branded CDN URL!');
+                                }}
+                                className="text-cyan-400 hover:text-cyan-200 flex items-center gap-1 cursor-pointer"
+                              >
+                                <Copy className="w-3 h-3" /> Copy CDN
+                              </button>
+                            </div>
+                            <p className="text-slate-300 truncate select-all">{branded}</p>
+
+                            <div className="flex items-center justify-between pt-1 border-t border-white/5">
+                              <span className="text-slate-400 font-bold flex items-center gap-1">
+                                <Layers className="w-3 h-3 text-purple-400" /> Cloudinary Origin URL
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(direct);
+                                  showStatus('Copied Cloudinary Origin URL!');
+                                }}
+                                className="text-purple-400 hover:text-purple-200 flex items-center gap-1 cursor-pointer"
+                              >
+                                <Copy className="w-3 h-3" /> Copy Origin
+                              </button>
+                            </div>
+                            <p className="text-slate-400 truncate select-all">{direct}</p>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-mono text-slate-300 mb-1.5">Bio Description</label>
+                      <textarea
+                        rows={3}
+                        placeholder="Works on audio transcription and file processing..."
+                        value={editingMember.bio}
+                        onChange={(e) => setEditingMember({ ...editingMember, bio: e.target.value })}
+                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400 resize-none"
+                      ></textarea>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5 flex items-center gap-1.5">
+                          <Mail className="w-3.5 h-3.5 text-cyan-400" /> Contact Email Address
+                        </label>
+                        <input
+                          type="email"
+                          placeholder="founder@zenemoo.in"
+                          value={editingMember.email || ''}
+                          onChange={(e) => setEditingMember({ ...editingMember, email: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5 flex items-center gap-1.5">
+                          <Phone className="w-3.5 h-3.5 text-purple-400" /> Phone Number
+                        </label>
+                        <input
+                          type="tel"
+                          placeholder="+91 9827775230"
+                          value={editingMember.phone || ''}
+                          onChange={(e) => setEditingMember({ ...editingMember, phone: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5 flex items-center gap-1.5">
+                          <Building className="w-3.5 h-3.5 text-amber-400" /> LinkedIn Profile URL
+                        </label>
+                        <input
+                          type="url"
+                          placeholder="https://linkedin.com/in/..."
+                          value={editingMember.linkedin || ''}
+                          onChange={(e) => setEditingMember({ ...editingMember, linkedin: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end gap-3 pt-4 border-t border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => setEditingMember(null)}
+                        className="px-5 py-2.5 rounded-xl bg-white/5 text-slate-300 text-xs font-semibold"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 text-white font-bold text-xs shadow-lg shadow-cyan-500/20"
+                      >
+                        Save Team Member
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* Team Cards Grid with Framer Motion Animation */}
+              {filteredTeam.length === 0 ? (
+                <div className="modern-dashboard-card p-16 text-center space-y-4 max-w-lg mx-auto border-dashed border-2 border-white/5">
+                  <div className="w-16 h-16 rounded-full bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mx-auto text-cyan-400">
+                    <Users className="w-6 h-6 animate-pulse" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-base font-bold text-white">No Team Members Found</h4>
+                    <p className="text-xs font-mono text-slate-400">
+                      {searchQuery || statusFilter !== 'all' || categoryFilter !== 'all'
+                        ? 'No team members match your active filter criteria. Try resetting the filters.'
+                        : 'Click "Add Member" above to create your first executive team profile.'}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  <AnimatePresence>
+                    {filteredTeam.map((m) => (
+                      <motion.div
+                        layout
+                        key={m.id}
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.95 }}
+                        transition={{ duration: 0.25 }}
+                        className={`glass-panel p-5 rounded-2xl border transition-all space-y-4 flex flex-col justify-between ${m.status === 'inactive' ? 'border-amber-500/30 opacity-60' : 'border-white/10 hover:border-cyan-500/40'
+                          }`}
+                      >
+                        {/* Top Bar: Position Dropdown & Status Badge */}
+                        <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3 font-mono text-xs">
+                          <div className="flex items-center gap-2">
+                            {/* Up / Down Arrow Quick Action Buttons */}
+                            <div className="flex items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/10">
+                              <button
+                                onClick={() => handleMoveUp(m)}
+                                disabled={m.position <= 1}
+                                className="p-1 rounded-lg hover:bg-cyan-500/20 text-cyan-400 disabled:opacity-30 disabled:hover:bg-transparent transition-all"
+                                title="Move Up 1 Position"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => handleMoveDown(m)}
+                                disabled={m.position >= teamList.length}
+                                className="p-1 rounded-lg hover:bg-cyan-500/20 text-cyan-400 disabled:opacity-30 disabled:hover:bg-transparent transition-all"
+                                title="Move Down 1 Position"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Bulletproof Position Dropdown Selector */}
+                          <div className="flex items-center gap-1.5 bg-black/60 px-3 py-1.5 rounded-xl border border-cyan-500/30">
+                            <span className="text-[10px] text-slate-400 font-bold uppercase">Pos:</span>
+                            <select
+                              value={m.position}
+                              onChange={(e) => handlePositionChange(m, e.target.value)}
+                              className="bg-transparent text-cyan-300 font-bold text-xs focus:outline-none cursor-pointer"
+                              title="Select target position to move member"
+                            >
+                              {teamList.map((_, idx) => (
+                                <option key={idx + 1} value={idx + 1} className="bg-[#0b0c14] text-white">
+                                  #{idx + 1}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        {/* Card Content */}
+                        <div className="flex items-start gap-3">
+                          <img
+                            src={m.image_url || m.image || m.fallback || '/assets/executive.png'}
+                            onError={(e) => { (e.target as HTMLImageElement).src = m.fallback || '/assets/executive.png'; }}
+                            alt={m.name}
+                            className="w-14 h-14 rounded-xl object-cover border border-white/10 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-bold text-white text-base font-display truncate">{m.name}</h4>
+                            </div>
+                            <div className="text-xs font-mono text-purple-400 truncate">{m.designation || m.role}</div>
+                            <div className="flex items-center gap-1.5 mt-1.5">
+                              <span className="px-2 py-0.5 rounded bg-white/[0.04] text-[10px] font-mono text-cyan-300">
+                                {m.badge}
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-white/[0.04] text-[10px] font-mono text-slate-400">
+                                {m.category || 'Engineering'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Card Actions Footer */}
+                        <div className="flex items-center justify-between pt-3 border-t border-white/10 font-mono text-xs">
+                          <button
+                            onClick={() => handleToggleStatus(m)}
+                            className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1 transition-all ${m.status === 'inactive'
+                              ? 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
+                              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
+                              }`}
+                            title="Toggle Visibility Status"
+                          >
+                            {m.status === 'inactive' ? (
+                              <>
+                                <EyeOff className="w-3 h-3" /> INACTIVE (HIDDEN)
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="w-3 h-3" /> ACTIVE
+                              </>
+                            )}
+                          </button>
+
+                          <div className="flex gap-1.5">
+                            <button
+                              onClick={() => handleEditMember(m)}
+                              className="p-1.5 rounded-lg bg-white/5 hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-white/10"
+                              title="Edit Member Specs"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteMember(m.id, m.name)}
+                              className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20"
+                              title="Delete Member"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </motion.div>
+              )}
+            </div>
+          )}
+
+          {/* TAB: TALENT INTEREST POOLS */}
+          {activeTab === 'talent-pools' && (
+            <AdminTalentPoolsTab />
+          )}
+
+          {/* TAB: ZENEMOO AI DATA TALENT NETWORK */}
+          {activeTab === 'talent-network' && (
+            <AdminTalentNetworkTab />
+          )}
+
+          {/* TAB: TALENT REFERRALS MANAGEMENT */}
+          {activeTab === 'referrals' && (
+            <AdminReferralsTab showToast={addToast} />
+          )}
+
+          {/* TAB: TALENT TEAMS MANAGEMENT */}
+          {activeTab === 'talent-teams' && (
+            <AdminTalentTeamsTab showToast={addToast} />
+          )}
+
+          {/* TAB: URL SHORTENER & GATEWAY */}
+          {activeTab === 'shortener' && (
+            <AdminUrlShortenerTab
+              onShowConfirm={showConfirm}
+              onAddToast={addToast}
+            />
+          )}
+
+          {/* TAB: QR CODE STUDIO */}
+          {activeTab === 'qr-studio' && (
+            <AdminQrCodeStudioTab
+              onAddToast={addToast}
+            />
+          )}
+
+          {/* TAB: INVOICES & BILLING GENERATOR */}
+          {activeTab === 'invoices' && (
+            <AdminInvoicesTab
+              showToast={addToast}
+              showConfirm={showConfirm}
+            />
+          )}
+
+          {/* TAB: PRIVATE DOCUMENTS & NDA VAULT */}
+          {activeTab === 'private-documents' && (
+            <AdminPrivateDocumentsVault
+              addToast={addToast}
+              showConfirm={showConfirm}
+            />
+          )}
+
+          {/* TAB: STAFF ID CARD GENERATOR */}
+          {activeTab === 'staff-id-cards' && (
+            <AdminStaffIdCardGeneratorTab
+              onAddToast={addToast}
+              onShowConfirm={showConfirm}
+            />
+          )}
+
+          {/* TAB: ZENEMOO ADMIN & HR AI */}
+          {activeTab === 'admin-hr-ai' && (
+            <AdminHrAiPage onShowStatus={showStatus} activeAdminEmail={adminEmail} />
+          )}
+
+          {/* TAB: ENTERPRISE PARTNERS MANAGEMENT */}
+          {activeTab === 'partners' && (
+            <div className="space-y-8">
+              {/* Stats Metrics & Add Partner Button */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Enterprise Partners</span>
+                    <span className="text-3xl font-extrabold text-white block">{partnersList.length}</span>
+                    <span className="text-[10px] font-mono text-emerald-400 block">Active Marquee Slider</span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <Handshake className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Next Available Position</span>
+                    <span className="text-3xl font-extrabold text-white block">#{partnersList.length + 1}</span>
+                    <span className="text-[10px] font-mono text-cyan-400 block">Auto-assigned on creation</span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                    <PlusCircle className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Cloudinary CDN Folder</span>
+                    <span className="text-sm font-bold text-white block font-mono">zenemoo/partners</span>
+                    <span className="text-[10px] font-mono text-purple-400 block">Logo image uploads active</span>
+                  </div>
+                  <button
+                    onClick={handleCreatePartner}
+                    className="px-4 py-3 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-500 hover:opacity-95 text-black font-bold text-xs shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                  >
+                    <Plus className="w-4 h-4" /> Add Partner
+                  </button>
+                </div>
+              </div>
+
+              {/* Editing Partner Modal Form */}
+              {editingPartner && (
+                <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-emerald-500/30 space-y-6 bg-black/90">
+                  <div className="flex items-center justify-between pb-4 border-b border-white/10">
+                    <h4 className="text-lg font-bold font-display text-white flex items-center gap-2">
+                      <Handshake className="w-5 h-5 text-emerald-400" />
+                      {editingPartner.id && !editingPartner.id.startsWith('temp_')
+                        ? 'Edit Partner Company'
+                        : `Add New Partner Company (Position #${partnersList.length + 1})`}
+                    </h4>
+                    <button onClick={() => setEditingPartner(null)} className="text-slate-400 hover:text-white">
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleSavePartner} className="space-y-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5">Company Name *</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g., DesiCrew Solutions, Karya AI, Disha AI"
+                          value={editingPartner.name}
+                          onChange={(e) => setEditingPartner({ ...editingPartner, name: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-emerald-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5">Category / Role *</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g., Working with DesiCrew since 2023"
+                          value={editingPartner.role || ''}
+                          onChange={(e) => setEditingPartner({ ...editingPartner, role: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-emerald-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5">Badge Tag</label>
+                        <select
+                          value={editingPartner.badge || 'AI Partner'}
+                          onChange={(e) => setEditingPartner({ ...editingPartner, badge: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-emerald-400"
+                        >
+                          <option value="Primary Partner">Primary Partner</option>
+                          <option value="AI Partner">AI Partner</option>
+                          <option value="Data Partner">Data Partner</option>
+                          <option value="Speech Tech">Speech Tech</option>
+                          <option value="NLP Framework">NLP Framework</option>
+                          <option value="Indic AI">Indic AI</option>
+                          <option value="Research Data">Research Data</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5">Website Link (URL)</label>
+                        <input
+                          type="url"
+                          placeholder="https://www.desicrew.in"
+                          value={editingPartner.website_url || ''}
+                          onChange={(e) => setEditingPartner({ ...editingPartner, website_url: e.target.value })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-emerald-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-mono text-slate-300 mb-1.5">Status</label>
+                        <select
+                          value={editingPartner.status || 'active'}
+                          onChange={(e) => setEditingPartner({ ...editingPartner, status: e.target.value as any })}
+                          className="w-full px-4 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-emerald-400"
+                        >
+                          <option value="active">Active (Visible in Marquee)</option>
+                          <option value="inactive">Inactive (Hidden)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Cloudinary Logo Uploader */}
+                    <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 space-y-3">
+                      <label className="block text-xs font-mono text-emerald-300 font-bold flex items-center gap-2">
+                        <Cloud className="w-4 h-4" /> Cloudinary Logo Uploader (Folder: zenemoo/partners)
+                      </label>
+                      <div className="flex items-center gap-4">
+                        <div className="w-16 h-16 rounded-2xl bg-slate-900 border border-white/10 p-2 overflow-hidden shrink-0 flex items-center justify-center">
+                          {editingPartner.image_url ? (
+                            <img src={editingPartner.image_url} alt="Logo Preview" className="w-full h-full object-contain" />
+                          ) : (
+                            <div className="text-[10px] text-slate-500 font-mono text-center">No Logo</div>
+                          )}
+                        </div>
+                        <div className="flex-1 space-y-2">
+                          <input
+                            type="url"
+                            placeholder="https://res.cloudinary.com/rwoe0mm9/image/upload/zenemoo/partners/..."
+                            value={editingPartner.image_url || ''}
+                            onChange={(e) => setEditingPartner({ ...editingPartner, image_url: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-emerald-400"
+                          />
+                          <div className="flex items-center gap-2">
+                            <label className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-mono font-bold cursor-pointer transition-all flex items-center gap-1.5">
+                              <Upload className="w-3.5 h-3.5" />
+                              {isPartnerUploading ? 'Uploading to Cloudinary...' : 'Upload Logo File'}
+                              <input type="file" accept="image/*" onChange={handlePartnerLogoUpload} className="hidden" />
+                            </label>
+                            <span className="text-[10px] font-mono text-slate-500">Supports PNG, SVG, JPG, WebP</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => setEditingPartner(null)}
+                        className="px-5 py-2.5 rounded-xl bg-white/5 text-slate-300 text-xs font-semibold"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-black font-bold text-xs shadow-lg shadow-emerald-500/20 cursor-pointer"
+                      >
+                        Save Partner Company
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* Partners Cards Grid */}
+              {partnersList.length === 0 ? (
+                <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
+                  <Handshake className="w-10 h-10 text-slate-500 mx-auto" />
+                  <h4 className="text-base font-bold text-white">No Partner Companies Added Yet</h4>
+                  <p className="text-xs font-mono text-slate-400">
+                    Click "Add Partner Company" above to add partner records. They will appear live in the website marquee slider once created.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {partnersList.map((p) => (
+                    <div
+                      key={p.id}
+                      className={`glass-panel p-5 rounded-2xl border transition-all space-y-4 flex flex-col justify-between ${p.status === 'inactive' ? 'border-amber-500/30 opacity-60' : 'border-white/10 hover:border-emerald-500/40'
+                        }`}
+                    >
+                      <div className="space-y-3">
+                        {/* Header: Position Selector & Action Buttons */}
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-mono text-slate-400">Position:</span>
+                            <select
+                              value={p.position}
+                              onChange={(e) => handlePartnerPositionChange(p, e.target.value)}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono font-bold text-xs focus:outline-none cursor-pointer"
+                            >
+                              {partnersList.map((_, idx) => (
+                                <option key={idx + 1} value={idx + 1} className="bg-slate-900 text-white">
+                                  #{idx + 1}
+                                </option>
+                              ))}
+                            </select>
+
+                            <div className="flex items-center gap-1">
+                              <button
+                                disabled={p.position === 1}
+                                onClick={() => handlePartnerPositionChange(p, String(p.position - 1))}
+                                className="p-1 rounded bg-white/5 hover:bg-emerald-500/20 text-slate-300 disabled:opacity-30 cursor-pointer"
+                                title="Move Up"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                disabled={p.position === partnersList.length}
+                                onClick={() => handlePartnerPositionChange(p, String(p.position + 1))}
+                                className="p-1 rounded bg-white/5 hover:bg-emerald-500/20 text-slate-300 disabled:opacity-30 cursor-pointer"
+                                title="Move Down"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${p.status === 'active'
+                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                              : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                              }`}
+                          >
+                            {p.status}
+                          </span>
+                        </div>
+
+                        {/* Logo & Company Info */}
+                        <div className="flex items-start gap-3">
+                          <div className="w-12 h-12 rounded-xl bg-slate-900 border border-white/10 p-1.5 shrink-0 flex items-center justify-center">
+                            {p.image_url ? (
+                              <img src={p.image_url} alt={p.name} className="w-full h-full object-contain" />
+                            ) : (
+                              <Globe className="w-6 h-6 text-emerald-400" />
+                            )}
+                          </div>
+
+                          <div>
+                            <div className="font-bold text-base text-white">{p.name}</div>
+                            {p.badge && (
+                              <span className="inline-block mt-0.5 px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono font-bold">
+                                {p.badge}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <p className="text-xs font-mono text-slate-300 bg-white/[0.02] p-2.5 rounded-xl border border-white/5">
+                          {p.role || 'Language Data & AI Partner'}
+                        </p>
+
+                        {p.website_url && (
+                          <a
+                            href={p.website_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-mono text-cyan-400 hover:underline"
+                          >
+                            {p.website_url} <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="pt-3 border-t border-white/10 flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => setEditingPartner(p)}
+                          className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-emerald-500/20 text-slate-300 hover:text-emerald-300 border border-white/10 text-xs font-mono flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Edit className="w-3.5 h-3.5" /> Edit
+                        </button>
+                        <button
+                          onClick={() => handleDeletePartner(p.id, p.name)}
+                          className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
+                          title="Delete Partner Company"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 1.5: PROGRAM OPPORTUNITIES MANAGEMENT */}
+          {activeTab === 'opportunities' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Total Program Opportunities</span>
+                    <span className="text-3xl font-extrabold text-white block">{opportunitiesList.length}</span>
+                    <span className="text-[10px] font-mono text-cyan-400 block">Manage live listings</span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                    <Briefcase className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Active Open Programs</span>
+                    <span className="text-3xl font-extrabold text-white block">
+                      {opportunitiesList.filter(o => o.status === 'active').length}
+                    </span>
+                    <span className="text-[10px] font-mono text-emerald-400 block">Accepting candidate applications</span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <CheckSquare className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">New Program Position</span>
+                    <span className="text-sm font-bold text-white block font-mono">#1 (Top Priority)</span>
+                    <span className="text-[10px] font-mono text-purple-400 block">Existing programs auto-shift (+1)</span>
+                  </div>
+                  <button
+                    onClick={handleCreateOpportunity}
+                    className="px-4 py-3 rounded-xl bg-gradient-to-r from-purple-500 to-cyan-500 hover:from-purple-400 hover:to-cyan-400 text-white font-bold text-xs shadow-lg shadow-purple-500/20 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                  >
+                    <Plus className="w-4 h-4" /> Add Program
+                  </button>
+                </div>
+              </div>
+
+              {/* Opportunities List Cards */}
+              {opportunitiesList.length === 0 ? (
+                <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
+                  <Briefcase className="w-10 h-10 text-slate-500 mx-auto" />
+                  <h4 className="text-base font-bold text-white">No Program Opportunities Created Yet</h4>
+                  <p className="text-xs font-mono text-slate-400">
+                    Click "Add Program Opportunity" above to create program listings. They will appear live on the Opportunities Portal.
+                  </p>
+                </div>
               ) : (
-                /* History Records List */
-                <div className="space-y-3">
-                  {(() => {
-                    const filtered = adminNotifList.filter((n) => {
-                      // 1. Search Query Filter
-                      const q = adminNotifSearchQuery.trim().toLowerCase();
-                      if (q) {
-                        const titleMatch = (n.title || '').toLowerCase().includes(q);
-                        const msgMatch = (n.message || '').toLowerCase().includes(q);
-                        const senderMatch = (n.sender_email || '').toLowerCase().includes(q);
-                        const typeMatch = (n.type || '').toLowerCase().includes(q);
-                        const targetMatch = (n.target_type || '').toLowerCase().includes(q);
-                        if (!titleMatch && !msgMatch && !senderMatch && !typeMatch && !targetMatch) return false;
-                      }
-
-                      // 2. Type Filter
-                      if (adminNotifTypeFilter !== 'all' && (n.type || '').toLowerCase() !== adminNotifTypeFilter) {
-                        return false;
-                      }
-
-                      // 3. Target Audience Filter
-                      if (adminNotifTargetFilter !== 'all') {
-                        const targetType = (n.target_type || 'broadcast').toLowerCase();
-                        const targetRole = (n.target_role || '').toLowerCase();
-                        if (adminNotifTargetFilter === 'broadcast' && targetType !== 'broadcast') return false;
-                        if (adminNotifTargetFilter === 'individual' && targetType !== 'individual') return false;
-                        if (adminNotifTargetFilter === 'team_member' && targetRole !== 'team_member') return false;
-                        if (adminNotifTargetFilter === 'hr' && targetRole !== 'hr') return false;
-                      }
-
-                      // 4. Date Range Filter
-                      if (adminNotifDateFilter !== 'all' && n.created_at) {
-                        const notifDate = new Date(n.created_at);
-                        const now = new Date();
-                        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-                        const notifTime = notifDate.getTime();
-
-                        if (adminNotifDateFilter === 'today' && notifTime < todayStart) return false;
-                        if (adminNotifDateFilter === 'yesterday') {
-                          const yesterdayStart = todayStart - 86400000;
-                          if (notifTime < yesterdayStart || notifTime >= todayStart) return false;
-                        }
-                        if (adminNotifDateFilter === 'last7days' && notifTime < todayStart - 7 * 86400000) return false;
-                        if (adminNotifDateFilter === 'thismonth') {
-                          const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-                          if (notifTime < monthStart) return false;
-                        }
-                      }
-
-                      return true;
-                    });
-
-                    if (filtered.length === 0) {
-                      return (
-                        <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3 font-mono">
-                          <Inbox className="w-10 h-10 text-slate-500 mx-auto" />
-                          <h4 className="text-base font-bold text-white">No notifications have been dispatched yet</h4>
-                          <p className="text-xs text-slate-400">
-                            {adminNotifList.length === 0
-                              ? 'Notifications dispatched via the form above will be logged here directly from the database.'
-                              : 'No notification records match your current search and filter criteria.'}
-                          </p>
-                          {(adminNotifSearchQuery || adminNotifTypeFilter !== 'all' || adminNotifTargetFilter !== 'all' || adminNotifDateFilter !== 'all') && (
-                            <button
-                              onClick={() => {
-                                setAdminNotifSearchQuery('');
-                                setAdminNotifTypeFilter('all');
-                                setAdminNotifTargetFilter('all');
-                                setAdminNotifDateFilter('all');
-                              }}
-                              className="px-3.5 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-bold cursor-pointer inline-block"
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {opportunitiesList.map((op) => (
+                    <div
+                      key={op.id}
+                      className={`glass-panel p-6 rounded-2xl border transition-all space-y-4 flex flex-col justify-between ${op.status === 'stopped'
+                        ? 'border-red-500/30 opacity-75'
+                        : op.status === 'coming_soon'
+                          ? 'border-amber-500/30'
+                          : 'border-white/10 hover:border-purple-500/40'
+                        }`}
+                    >
+                      <div className="space-y-3">
+                        {/* Header Controls */}
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[11px] font-mono text-slate-400">Pos:</span>
+                            <select
+                              value={op.position}
+                              onChange={(e) => handleOpportunityPositionChange(op, e.target.value)}
+                              className="px-2 py-1 rounded-lg bg-purple-500/10 border border-purple-500/30 text-purple-300 font-mono font-bold text-xs focus:outline-none cursor-pointer"
                             >
-                              Reset Search &amp; Filters
-                            </button>
-                          )}
-                        </div>
-                      );
-                    }
+                              {opportunitiesList.map((_, idx) => (
+                                <option key={idx + 1} value={idx + 1} className="bg-slate-900 text-white">
+                                  #{idx + 1}
+                                </option>
+                              ))}
+                            </select>
 
-                    return filtered.map((n) => {
-                      const typeLower = (n.type || 'info').toLowerCase();
-                      const targetTypeLower = (n.target_type || 'broadcast').toLowerCase();
-                      const isLongMsg = (n.message || '').length > 140;
-                      const isExpanded = expandedNotifIds[n.id] || false;
-
-                      // Type Badge Styling & Icon
-                      let typeBadgeClass = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
-                      let TypeIcon = Info;
-                      if (typeLower === 'meeting') {
-                        typeBadgeClass = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
-                        TypeIcon = Clock;
-                      } else if (typeLower === 'system') {
-                        typeBadgeClass = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
-                        TypeIcon = Zap;
-                      } else if (typeLower === 'warning') {
-                        typeBadgeClass = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
-                        TypeIcon = AlertTriangle;
-                      } else if (typeLower === 'error') {
-                        typeBadgeClass = 'bg-red-500/20 text-red-300 border-red-500/40';
-                        TypeIcon = XCircle;
-                      } else if (typeLower === 'success') {
-                        typeBadgeClass = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-                        TypeIcon = CheckCircle2;
-                      }
-
-                      // Target Audience Badge
-                      let targetLabel = 'BROADCAST (ALL USERS)';
-                      let targetBadgeClass = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
-                      if (targetTypeLower === 'role') {
-                        const roleStr = (n.target_role || 'team_member').toUpperCase();
-                        targetLabel = `ROLE: ${roleStr}`;
-                        targetBadgeClass = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30';
-                      } else if (targetTypeLower === 'individual') {
-                        targetLabel = `INDIVIDUAL: ${n.target_user_id || 'USER'}`;
-                        targetBadgeClass = 'bg-purple-500/20 text-purple-300 border-purple-500/30';
-                      }
-
-                      // Relative Time String calculation
-                      const timeStr = n.created_at ? new Date(n.created_at).toLocaleString() : 'Just now';
-                      let relTime = 'Just now';
-                      if (n.created_at) {
-                        const diffMs = Date.now() - new Date(n.created_at).getTime();
-                        const diffMins = Math.floor(diffMs / 60000);
-                        if (diffMins < 1) relTime = 'Just now';
-                        else if (diffMins < 60) relTime = `${diffMins}m ago`;
-                        else if (diffMins < 1440) relTime = `${Math.floor(diffMins / 60)}h ago`;
-                        else relTime = `${Math.floor(diffMins / 1440)}d ago`;
-                      }
-
-                      return (
-                        <div
-                          key={n.id}
-                          className="glass-panel p-5 rounded-2xl border border-white/10 space-y-3 hover:border-cyan-500/30 transition-all font-mono text-xs relative overflow-hidden"
-                        >
-                          <div className="flex items-start justify-between gap-4">
-                            <div className="space-y-1.5 min-w-0 flex-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border flex items-center gap-1 ${typeBadgeClass}`}>
-                                  <TypeIcon className="w-3 h-3" /> {n.type || 'INFO'}
-                                </span>
-
-                                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${targetBadgeClass}`}>
-                                  {targetLabel}
-                                </span>
-
-                                <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-bold">
-                                  ✓ DISPATCHED
-                                </span>
-
-                                {n.read_count !== undefined && n.read_count > 0 && (
-                                  <span className="px-2 py-0.5 rounded bg-blue-500/10 border border-blue-500/20 text-blue-300 text-[10px] font-bold">
-                                    👁 Read by {n.read_count} user(s)
-                                  </span>
-                                )}
-                              </div>
-
-                              <h4 className="text-sm font-bold text-white font-display pt-0.5">{n.title}</h4>
-                            </div>
-
-                            {/* Delete Action Button */}
-                            <button
-                              onClick={() => handleDeleteAdminNotif(n.id, n.title)}
-                              className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer transition-all shrink-0"
-                              title="Delete notification record from database"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-
-                          {/* Message Body Content */}
-                          <div className="text-slate-300 font-sans text-xs bg-white/[0.02] p-3.5 rounded-xl border border-white/5 leading-relaxed">
-                            <p className={!isExpanded && isLongMsg ? 'line-clamp-2' : ''}>{n.message}</p>
-                            {isLongMsg && (
+                            {(op.project_code || op.public_id) && (
                               <button
                                 type="button"
-                                onClick={() => setExpandedNotifIds((prev) => ({ ...prev, [n.id]: !isExpanded }))}
-                                className="text-cyan-400 hover:underline font-mono text-[11px] font-bold pt-1.5 block cursor-pointer"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const code = op.project_code || op.public_id || '';
+                                  navigator.clipboard.writeText(code);
+                                  addToast('Copied', `Project ID ${code} copied to clipboard`, 'info');
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-mono font-extrabold text-[11px] tracking-wider transition-all flex items-center gap-1 cursor-pointer"
+                                title="Click to copy unique Project ID"
                               >
-                                {isExpanded ? 'Show Less ▲' : 'Read Full Message ▼'}
+                                <span>{op.project_code || op.public_id}</span>
                               </button>
                             )}
                           </div>
 
-                          {/* Card Footer Meta Info */}
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 pt-1 border-t border-white/5">
-                            <div className="flex items-center gap-2">
-                              <span>Sender: <strong className="text-slate-200">{n.sender_email || 'Administrator'}</strong></span>
-                              <span>&bull;</span>
-                              <span>ID: <code className="text-cyan-400">{n.id}</code></span>
-                            </div>
+                          <span
+                            className={`px-2.5 py-1 rounded-md text-[10px] font-mono font-bold uppercase ${op.status === 'active'
+                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                              : op.status === 'stopped'
+                                ? 'bg-red-500/10 text-red-400 border border-red-500/30'
+                                : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                              }`}
+                          >
+                            {op.status}
+                          </span>
+                        </div>
 
-                            <div className="flex items-center gap-2">
-                              <span className="text-slate-300 font-bold">{relTime}</span>
-                              <span>({timeStr})</span>
+                        {/* Title & Partner */}
+                        <div className="flex items-start gap-3">
+                          {op.poster_url ? (
+                            <img
+                              src={toBrandedCdnUrl(op.poster_url)}
+                              alt={op.title}
+                              onError={(e) => {
+                                e.currentTarget.src = toCloudinaryDirectUrl(op.poster_url);
+                              }}
+                              className="w-12 h-14 object-cover rounded-lg border border-white/10 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-12 h-14 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-purple-400 shrink-0">
+                              <Briefcase className="w-6 h-6" />
                             </div>
+                          )}
+                          <div>
+                            <h4 className="font-bold text-base text-white">{op.title}</h4>
+                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                              <span className="text-xs font-mono text-cyan-400">{op.partner_name}</span>
+                              {(op.project_code || op.public_id) && (
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">
+                                  {op.project_code || op.public_id}
+                                </span>
+                              )}
+                            </div>
+                            {op.badge && (
+                              <span className="inline-block mt-1 px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono font-bold">
+                                {op.badge}
+                              </span>
+                            )}
                           </div>
                         </div>
-                      );
-                    });
-                  })()}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
 
-        {/* TAB 1: TEAM MEMBERS MANAGEMENT WITH AUTOMATIC REORDERING ENGINE */}
-        {activeTab === 'team' && (
-          <div className="space-y-8">
-            {/* Top Bar: Stats Metrics & Add Team Member */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Current Team Members</span>
-                  <span className="text-3xl font-extrabold text-white block">{teamList.length}</span>
-                  <span className="text-[10px] font-mono text-cyan-400 block">Ordered 1..{teamList.length} (0 Gaps)</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                  <Users className="w-5 h-5" />
-                </div>
-              </div>
+                        <p className="text-xs text-slate-300 bg-white/[0.02] p-3 rounded-xl border border-white/5 leading-relaxed">
+                          {op.description}
+                        </p>
 
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Next Available Position</span>
-                  <span className="text-3xl font-extrabold text-white block">#{teamList.length + 1}</span>
-                  <span className="text-[10px] font-mono text-purple-400 block">Auto-assigned on new upload</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                  <PlusCircle className="w-5 h-5" />
-                </div>
-              </div>
-
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Sequential Engine</span>
-                  <span className="text-sm font-bold text-white block font-mono">1..N Auto-Shift Active</span>
-                  <span className="text-[10px] font-mono text-emerald-400 block">Positions reordered instantly</span>
-                </div>
-                <button
-                  onClick={handleCreateMember}
-                  className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
-                >
-                  <Plus className="w-4 h-4" /> Add Member
-                </button>
-              </div>
-            </div>
-
-            {/* Search Bar & Category/Status Filters */}
-            <div className="glass-panel p-4 rounded-2xl border border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 font-mono text-xs">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                <input
-                  type="text"
-                  placeholder="Search by name, designation, or email..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 text-xs font-mono"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-1.5">
-                  <Filter className="w-3.5 h-3.5 text-cyan-400" />
-                  <span className="text-slate-400">Status:</span>
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value as any)}
-                    className="px-3 py-2 rounded-xl bg-[#0d0e15] border border-white/10 text-white focus:outline-none focus:border-cyan-400"
-                  >
-                    <option value="all">All Status</option>
-                    <option value="active">Active Only</option>
-                    <option value="inactive">Inactive Only</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <span className="text-slate-400">Category:</span>
-                  <select
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value)}
-                    className="px-3 py-2 rounded-xl bg-[#0d0e15] border border-white/10 text-white focus:outline-none focus:border-cyan-400"
-                  >
-                    <option value="all">All Categories</option>
-                    <option value="Leadership">Leadership</option>
-                    <option value="Engineering">Engineering</option>
-                    <option value="Marketing">Marketing</option>
-                    <option value="Quality">Quality Control</option>
-                  </select>
-                </div>
-
-                <ExportButton
-                  sectionId="team-roster"
-                  dataset={teamList}
-                  filteredDataset={filteredTeam}
-                  showToast={(msg, type) => addToast(msg, type)}
-                />
-
-                <button
-                  onClick={loadTeamData}
-                  className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 flex items-center gap-1.5"
-                  title="Refresh Team List"
-                >
-                  <RefreshCw className="w-3.5 h-3.5 text-cyan-400" /> Refresh
-                </button>
-              </div>
-            </div>
-
-            {/* Editing Member Modal Form */}
-            {editingMember && (
-              <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-cyan-500/30 space-y-6 bg-black/80">
-                <div className="flex items-center justify-between pb-4 border-b border-white/10">
-                  <h4 className="text-lg font-bold font-display text-white">
-                    {editingMember.id && !editingMember.id.startsWith('temp_') ? 'Edit Team Member' : `Add New Team Member (Auto Position #${teamList.length + 1})`}
-                  </h4>
-                  <button onClick={() => setEditingMember(null)} className="text-slate-400 hover:text-white">
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                <form onSubmit={handleSaveMember} className="space-y-6">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5">Full Name *</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Chandan Biswal"
-                        value={editingMember.name}
-                        onChange={(e) => setEditingMember({ ...editingMember, name: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5">Designation *</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Data Annotation Specialist"
-                        value={editingMember.designation || editingMember.role}
-                        onChange={(e) => setEditingMember({ ...editingMember, designation: e.target.value, role: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5">Category</label>
-                      <select
-                        value={editingMember.category || 'Engineering'}
-                        onChange={(e) => setEditingMember({ ...editingMember, category: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
-                      >
-                        <option value="Leadership">Leadership</option>
-                        <option value="Engineering">Engineering</option>
-                        <option value="Marketing">Marketing</option>
-                        <option value="Quality">Quality Control</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5">Badge Title</label>
-                      <select
-                        value={editingMember.badge}
-                        onChange={(e) => setEditingMember({ ...editingMember, badge: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
-                      >
-                        <option>Founder</option>
-                        <option>Senior Annotator</option>
-                        <option>Specialist</option>
-                        <option>Annotator</option>
-                        <option>QC Lead</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5">Visibility Status</label>
-                      <select
-                        value={editingMember.status || 'active'}
-                        onChange={(e) => setEditingMember({ ...editingMember, status: e.target.value as any })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
-                      >
-                        <option value="active">Active (Visible on Site)</option>
-                        <option value="inactive">Inactive (Hidden)</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-mono text-slate-300 mb-1.5">Skills (Comma-separated)</label>
-                    <input
-                      type="text"
-                      placeholder="Transcription, Annotation, Quality Focus"
-                      value={skillsInput}
-                      onChange={(e) => setSkillsInput(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
-                    />
-                  </div>
-
-                  {/* Branded CDN & Cloudinary Image Upload */}
-                  <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-mono text-cyan-300 font-bold flex items-center gap-2">
-                        <Cloud className="w-4 h-4" /> Team Portrait (Folder: zenemoo/team)
-                      </label>
-                      {(editingMember.image_url || editingMember.image) && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                          ✓ In image-sitemap.xml
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-start gap-4">
-                      <div className="w-16 h-16 rounded-2xl bg-slate-900 border border-white/10 overflow-hidden shrink-0 shadow-md">
-                        {editingMember.image_url || editingMember.image ? (
-                          <img
-                            src={toBrandedCdnUrl(editingMember.image_url || editingMember.image)}
-                            alt="Preview"
-                            onError={(e) => {
-                              e.currentTarget.src = toCloudinaryDirectUrl(editingMember.image_url || editingMember.image) || '/assets/executive.png';
-                            }}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-xs text-slate-500 font-mono">No Image</div>
+                        {/* Features Highlights */}
+                        {op.features && op.features.length > 0 && (
+                          <div className="space-y-1">
+                            <div className="text-[10px] font-mono uppercase text-slate-400">Highlights</div>
+                            <div className="flex flex-wrap gap-1">
+                              {op.features.map((f, idx) => (
+                                <span key={idx} className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[10px] text-emerald-300 font-mono">
+                                  • {f}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
                         )}
                       </div>
-                      <div className="flex-1 space-y-2">
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="url"
-                            placeholder="Paste https://res.cloudinary.com/... or https://www.zenemoo.in/cdn/..."
-                            value={editingMember.image_url || editingMember.image}
-                            onChange={(e) => {
-                              const val = e.target.value.trim();
-                              const converted = val.includes('cloudinary.com') ? toBrandedCdnUrl(val) : val;
-                              setEditingMember({ ...editingMember, image_url: converted, image: converted });
-                            }}
-                            className="flex-1 px-4 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white text-xs font-mono focus:outline-none focus:border-cyan-400"
-                          />
-                          {(editingMember.image_url || editingMember.image) && (
-                            <button
-                              type="button"
-                              onClick={() => setEditingMember({ ...editingMember, image_url: '', image: '' })}
-                              className="px-2.5 py-2 rounded-xl bg-white/5 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 border border-white/10 text-xs font-mono transition-all cursor-pointer"
-                              title="Clear photo"
-                            >
-                              Clear
-                            </button>
-                          )}
-                        </div>
-                        <label className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-purple-500/20 border border-purple-500/40 text-purple-300 text-xs font-mono cursor-pointer hover:bg-purple-500/30 transition-all">
-                          <Upload className="w-3.5 h-3.5" />
-                          {isUploading ? 'Uploading to Cloudinary CDN...' : 'Upload Image File'}
-                          <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" disabled={isUploading} />
-                        </label>
-                      </div>
-                    </div>
 
-                    {/* Dual-Link Branded CDN & Cloudinary Origin Detail Box */}
-                    {(editingMember.image_url || editingMember.image) && (() => {
-                      const raw = editingMember.image_url || editingMember.image;
-                      const branded = toBrandedCdnUrl(raw);
-                      const direct = toCloudinaryDirectUrl(raw);
-
-                      return (
-                        <div className="mt-2 p-3 rounded-xl bg-black/40 border border-cyan-500/20 space-y-2 font-mono text-[11px]">
-                          <div className="flex items-center justify-between">
-                            <span className="text-cyan-300 font-bold flex items-center gap-1">
-                              <Sparkles className="w-3 h-3" /> Branded CDN URL (Google Image Indexed)
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard.writeText(branded);
-                                showStatus('Copied Branded CDN URL!');
-                              }}
-                              className="text-cyan-400 hover:text-cyan-200 flex items-center gap-1 cursor-pointer"
-                            >
-                              <Copy className="w-3 h-3" /> Copy CDN
-                            </button>
-                          </div>
-                          <p className="text-slate-300 truncate select-all">{branded}</p>
-
-                          <div className="flex items-center justify-between pt-1 border-t border-white/5">
-                            <span className="text-slate-400 font-bold flex items-center gap-1">
-                              <Layers className="w-3 h-3 text-purple-400" /> Cloudinary Origin URL
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard.writeText(direct);
-                                showStatus('Copied Cloudinary Origin URL!');
-                              }}
-                              className="text-purple-400 hover:text-purple-200 flex items-center gap-1 cursor-pointer"
-                            >
-                              <Copy className="w-3 h-3" /> Copy Origin
-                            </button>
-                          </div>
-                          <p className="text-slate-400 truncate select-all">{direct}</p>
-                        </div>
-                      );
-                    })()}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-mono text-slate-300 mb-1.5">Bio Description</label>
-                    <textarea
-                      rows={3}
-                      placeholder="Works on audio transcription and file processing..."
-                      value={editingMember.bio}
-                      onChange={(e) => setEditingMember({ ...editingMember, bio: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400 resize-none"
-                    ></textarea>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5 flex items-center gap-1.5">
-                        <Mail className="w-3.5 h-3.5 text-cyan-400" /> Contact Email Address
-                      </label>
-                      <input
-                        type="email"
-                        placeholder="founder@zenemoo.in"
-                        value={editingMember.email || ''}
-                        onChange={(e) => setEditingMember({ ...editingMember, email: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5 flex items-center gap-1.5">
-                        <Phone className="w-3.5 h-3.5 text-purple-400" /> Phone Number
-                      </label>
-                      <input
-                        type="tel"
-                        placeholder="+91 9827775230"
-                        value={editingMember.phone || ''}
-                        onChange={(e) => setEditingMember({ ...editingMember, phone: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5 flex items-center gap-1.5">
-                        <Building className="w-3.5 h-3.5 text-amber-400" /> LinkedIn Profile URL
-                      </label>
-                      <input
-                        type="url"
-                        placeholder="https://linkedin.com/in/..."
-                        value={editingMember.linkedin || ''}
-                        onChange={(e) => setEditingMember({ ...editingMember, linkedin: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-cyan-400"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end gap-3 pt-4 border-t border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setEditingMember(null)}
-                      className="px-5 py-2.5 rounded-xl bg-white/5 text-slate-300 text-xs font-semibold"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 text-white font-bold text-xs shadow-lg shadow-cyan-500/20"
-                    >
-                      Save Team Member
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
-
-            {/* Team Cards Grid with Framer Motion Animation */}
-            {filteredTeam.length === 0 ? (
-              <div className="modern-dashboard-card p-16 text-center space-y-4 max-w-lg mx-auto border-dashed border-2 border-white/5">
-                <div className="w-16 h-16 rounded-full bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center mx-auto text-cyan-400">
-                  <Users className="w-6 h-6 animate-pulse" />
-                </div>
-                <div className="space-y-1">
-                  <h4 className="text-base font-bold text-white">No Team Members Found</h4>
-                  <p className="text-xs font-mono text-slate-400">
-                    {searchQuery || statusFilter !== 'all' || categoryFilter !== 'all'
-                      ? 'No team members match your active filter criteria. Try resetting the filters.'
-                      : 'Click "Add Member" above to create your first executive team profile.'}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                <AnimatePresence>
-                  {filteredTeam.map((m) => (
-                    <motion.div
-                      layout
-                      key={m.id}
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
-                      transition={{ duration: 0.25 }}
-                      className={`glass-panel p-5 rounded-2xl border transition-all space-y-4 flex flex-col justify-between ${
-                        m.status === 'inactive' ? 'border-amber-500/30 opacity-60' : 'border-white/10 hover:border-cyan-500/40'
-                      }`}
-                    >
-                      {/* Top Bar: Position Dropdown & Status Badge */}
-                      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3 font-mono text-xs">
-                        <div className="flex items-center gap-2">
-                          {/* Up / Down Arrow Quick Action Buttons */}
-                          <div className="flex items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/10">
-                            <button
-                              onClick={() => handleMoveUp(m)}
-                              disabled={m.position <= 1}
-                              className="p-1 rounded-lg hover:bg-cyan-500/20 text-cyan-400 disabled:opacity-30 disabled:hover:bg-transparent transition-all"
-                              title="Move Up 1 Position"
-                            >
-                              <ArrowUp className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleMoveDown(m)}
-                              disabled={m.position >= teamList.length}
-                              className="p-1 rounded-lg hover:bg-cyan-500/20 text-cyan-400 disabled:opacity-30 disabled:hover:bg-transparent transition-all"
-                              title="Move Down 1 Position"
-                            >
-                              <ArrowDown className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Bulletproof Position Dropdown Selector */}
-                        <div className="flex items-center gap-1.5 bg-black/60 px-3 py-1.5 rounded-xl border border-cyan-500/30">
-                          <span className="text-[10px] text-slate-400 font-bold uppercase">Pos:</span>
-                          <select
-                            value={m.position}
-                            onChange={(e) => handlePositionChange(m, e.target.value)}
-                            className="bg-transparent text-cyan-300 font-bold text-xs focus:outline-none cursor-pointer"
-                            title="Select target position to move member"
-                          >
-                            {teamList.map((_, idx) => (
-                              <option key={idx + 1} value={idx + 1} className="bg-[#0b0c14] text-white">
-                                #{idx + 1}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      {/* Card Content */}
-                      <div className="flex items-start gap-3">
-                        <img
-                          src={m.image_url || m.image || m.fallback || '/assets/executive.png'}
-                          onError={(e) => { (e.target as HTMLImageElement).src = m.fallback || '/assets/executive.png'; }}
-                          alt={m.name}
-                          className="w-14 h-14 rounded-xl object-cover border border-white/10 shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <h4 className="font-bold text-white text-base font-display truncate">{m.name}</h4>
-                          </div>
-                          <div className="text-xs font-mono text-purple-400 truncate">{m.designation || m.role}</div>
-                          <div className="flex items-center gap-1.5 mt-1.5">
-                            <span className="px-2 py-0.5 rounded bg-white/[0.04] text-[10px] font-mono text-cyan-300">
-                              {m.badge}
-                            </span>
-                            <span className="px-2 py-0.5 rounded bg-white/[0.04] text-[10px] font-mono text-slate-400">
-                              {m.category || 'Engineering'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Card Actions Footer */}
-                      <div className="flex items-center justify-between pt-3 border-t border-white/10 font-mono text-xs">
+                      <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
                         <button
-                          onClick={() => handleToggleStatus(m)}
-                          className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1 transition-all ${
-                            m.status === 'inactive'
-                              ? 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
-                              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
-                          }`}
-                          title="Toggle Visibility Status"
+                          onClick={() => setSelectedOppForApps(op)}
+                          className="px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-mono flex items-center gap-1.5 cursor-pointer font-bold"
                         >
-                          {m.status === 'inactive' ? (
-                            <>
-                              <EyeOff className="w-3 h-3" /> INACTIVE (HIDDEN)
-                            </>
-                          ) : (
-                            <>
-                              <Eye className="w-3 h-3" /> ACTIVE
-                            </>
-                          )}
+                          <FileSpreadsheet className="w-3.5 h-3.5" /> Applications (
+                          {allCandidateApps.filter((a) => a.opportunity_id === op.id).length})
                         </button>
 
-                        <div className="flex gap-1.5">
+                        <div className="flex items-center gap-2">
                           <button
-                            onClick={() => handleEditMember(m)}
-                            className="p-1.5 rounded-lg bg-white/5 hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-white/10"
-                            title="Edit Member Specs"
+                            onClick={() => handleEditOpportunityClick(op)}
+                            className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-purple-500/20 text-slate-300 hover:text-purple-300 border border-white/10 text-xs font-mono flex items-center gap-1.5 cursor-pointer"
                           >
-                            <Edit className="w-3.5 h-3.5" />
+                            <Edit className="w-3.5 h-3.5" /> Edit
                           </button>
                           <button
-                            onClick={() => handleDeleteMember(m.id, m.name)}
-                            className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20"
-                            title="Delete Member"
+                            onClick={() => handleDeleteOpportunity(op.id, op.title)}
+                            className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
+                            title="Delete Opportunity"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
-                    </motion.div>
+                    </div>
                   ))}
-                </AnimatePresence>
-              </motion.div>
-            )}
-          </div>
-        )}
-
-        {/* TAB: TALENT INTEREST POOLS */}
-        {activeTab === 'talent-pools' && (
-          <AdminTalentPoolsTab />
-        )}
-
-        {/* TAB: ZENEMOO AI DATA TALENT NETWORK */}
-        {activeTab === 'talent-network' && (
-          <AdminTalentNetworkTab />
-        )}
-
-        {/* TAB: TALENT REFERRALS MANAGEMENT */}
-        {activeTab === 'referrals' && (
-          <AdminReferralsTab showToast={addToast} />
-        )}
-
-        {/* TAB: TALENT TEAMS MANAGEMENT */}
-        {activeTab === 'talent-teams' && (
-          <AdminTalentTeamsTab showToast={addToast} />
-        )}
-
-        {/* TAB: URL SHORTENER & GATEWAY */}
-        {activeTab === 'shortener' && (
-          <AdminUrlShortenerTab
-            onShowConfirm={showConfirm}
-            onAddToast={addToast}
-          />
-        )}
-
-        {/* TAB: QR CODE STUDIO */}
-        {activeTab === 'qr-studio' && (
-          <AdminQrCodeStudioTab
-            onAddToast={addToast}
-          />
-        )}
-
-        {/* TAB: INVOICES & BILLING GENERATOR */}
-        {activeTab === 'invoices' && (
-          <AdminInvoicesTab
-            showToast={addToast}
-            showConfirm={showConfirm}
-          />
-        )}
-
-        {/* TAB: PRIVATE DOCUMENTS & NDA VAULT */}
-        {activeTab === 'private-documents' && (
-          <AdminPrivateDocumentsVault
-            addToast={addToast}
-            showConfirm={showConfirm}
-          />
-        )}
-
-        {/* TAB: STAFF ID CARD GENERATOR */}
-        {activeTab === 'staff-id-cards' && (
-          <AdminStaffIdCardGeneratorTab
-            onAddToast={addToast}
-            onShowConfirm={showConfirm}
-          />
-        )}
-
-        {/* TAB: ZENEMOO ADMIN & HR AI */}
-        {activeTab === 'admin-hr-ai' && (
-          <AdminHrAiPage onShowStatus={showStatus} activeAdminEmail={adminEmail} />
-        )}
-
-        {/* TAB: ENTERPRISE PARTNERS MANAGEMENT */}
-        {activeTab === 'partners' && (
-          <div className="space-y-8">
-            {/* Stats Metrics & Add Partner Button */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Enterprise Partners</span>
-                  <span className="text-3xl font-extrabold text-white block">{partnersList.length}</span>
-                  <span className="text-[10px] font-mono text-emerald-400 block">Active Marquee Slider</span>
                 </div>
-                <div className="p-3.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  <Handshake className="w-5 h-5" />
-                </div>
-              </div>
-
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Next Available Position</span>
-                  <span className="text-3xl font-extrabold text-white block">#{partnersList.length + 1}</span>
-                  <span className="text-[10px] font-mono text-cyan-400 block">Auto-assigned on creation</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                  <PlusCircle className="w-5 h-5" />
-                </div>
-              </div>
-
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Cloudinary CDN Folder</span>
-                  <span className="text-sm font-bold text-white block font-mono">zenemoo/partners</span>
-                  <span className="text-[10px] font-mono text-purple-400 block">Logo image uploads active</span>
-                </div>
-                <button
-                  onClick={handleCreatePartner}
-                  className="px-4 py-3 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-500 hover:opacity-95 text-black font-bold text-xs shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
-                >
-                  <Plus className="w-4 h-4" /> Add Partner
-                </button>
-              </div>
+              )}
             </div>
+          )}
 
-            {/* Editing Partner Modal Form */}
-            {editingPartner && (
-              <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-emerald-500/30 space-y-6 bg-black/90">
-                <div className="flex items-center justify-between pb-4 border-b border-white/10">
-                  <h4 className="text-lg font-bold font-display text-white flex items-center gap-2">
-                    <Handshake className="w-5 h-5 text-emerald-400" />
-                    {editingPartner.id && !editingPartner.id.startsWith('temp_')
-                      ? 'Edit Partner Company'
-                      : `Add New Partner Company (Position #${partnersList.length + 1})`}
-                  </h4>
-                  <button onClick={() => setEditingPartner(null)} className="text-slate-400 hover:text-white">
-                    <X className="w-5 h-5" />
+          {/* TAB 2: CONTACT INQUIRIES FROM WEBSITE FORM */}
+          {activeTab === 'inquiries' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Total Inquiries</span>
+                    <span className="text-3xl font-extrabold text-white block">{inquiries.length}</span>
+                    <span className="text-[10px] font-mono text-blue-400 block">Total from contact form</span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                    <Mail className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Unread Submissions</span>
+                    <span className="text-3xl font-extrabold text-white block">
+                      {inquiries.filter(i => i.status !== 'read').length}
+                    </span>
+                    <span className="text-[10px] font-mono text-amber-400 block">Require review/responses</span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                    <ShieldAlert className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Database Storage Status</span>
+                    <span className="text-sm font-bold text-white block font-mono">Supabase "contacts"</span>
+                    <span className="text-[10px] font-mono text-emerald-400 block">Connection Active</span>
+                  </div>
+                  <button
+                    onClick={handleRefreshInquiries}
+                    className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-xs font-mono text-slate-300 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-cyan-400" /> Refresh
                   </button>
                 </div>
+              </div>
 
-                <form onSubmit={handleSavePartner} className="space-y-6">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5">Company Name *</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g., DesiCrew Solutions, Karya AI, Disha AI"
-                        value={editingPartner.name}
-                        onChange={(e) => setEditingPartner({ ...editingPartner, name: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-emerald-400"
-                      />
-                    </div>
+              <div className="flex items-center justify-between border-b border-white/10 pb-3 pt-2">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2 font-display">
+                  <MessageSquare className="w-4 h-4 text-cyan-400" /> Contact Inquiries Registry ({inquiries.length})
+                </h3>
+                <ExportButton
+                  sectionId="contact-inquiries"
+                  dataset={inquiries}
+                  showToast={(msg, type) => addToast(msg, type)}
+                />
+              </div>
 
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5">Category / Role *</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g., Working with DesiCrew since 2023"
-                        value={editingPartner.role || ''}
-                        onChange={(e) => setEditingPartner({ ...editingPartner, role: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-emerald-400"
-                      />
-                    </div>
-                  </div>
+              {inquiries.length === 0 ? (
+                <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
+                  <MessageSquare className="w-10 h-10 text-slate-500 mx-auto" />
+                  <h4 className="text-base font-bold text-white">No Contact Inquiries Yet</h4>
+                  <p className="text-xs font-mono text-slate-400">
+                    Submissions from the public website contact form will appear here automatically.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {inquiries.map((inq) => {
+                    const code =
+                      inq.inquiry_code ||
+                      (inq as any).inquiry_id ||
+                      (inq as any).code ||
+                      `ZNM-${inq.id.substring(0, 6).toUpperCase()}`;
+                    const lang = inq.language || (inq as any).lang || (inq as any).languages || 'Hindi';
+                    const serviceName = inq.service || 'Data Solutions';
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5">Badge Tag</label>
-                      <select
-                        value={editingPartner.badge || 'AI Partner'}
-                        onChange={(e) => setEditingPartner({ ...editingPartner, badge: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-emerald-400"
+                    const replySubject = `[Zenemoo Inquiry #${code}] Response regarding ${serviceName}`;
+                    const replyBody = `Dear ${inq.name},\n\nThank you for contacting Zenemoo Data Solutions regarding your project inquiry.\n\n- Inquiry Reference Code: ${code}\n- Requested Service: ${serviceName}\n- Target Language(s): ${lang}\n- Your Message: "${inq.message}"\n\nOur operations and lead engineering team has reviewed your specifications. We are pleased to confirm team capacity for your project.\n\nPlease let us know if you have additional audio/data files or benchmark instructions.\n\nBest regards,\nPrem Prasad Pradhan\nFounder & Vendor Manager | Zenemoo Tech Team\nEmail: prem@zenemoo.in | contact@zenemoo.in\nWebsite: https://www.zenemoo.in`;
+
+                    return (
+                      <div
+                        key={inq.id}
+                        className="glass-panel p-6 rounded-2xl border border-white/10 space-y-4 relative flex flex-col justify-between"
                       >
-                        <option value="Primary Partner">Primary Partner</option>
-                        <option value="AI Partner">AI Partner</option>
-                        <option value="Data Partner">Data Partner</option>
-                        <option value="Speech Tech">Speech Tech</option>
-                        <option value="NLP Framework">NLP Framework</option>
-                        <option value="Indic AI">Indic AI</option>
-                        <option value="Research Data">Research Data</option>
-                      </select>
-                    </div>
+                        <div className="space-y-3">
+                          {/* Top Header: Client Name, Ticket Code, Status Toggle & Delete */}
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="font-bold text-base text-white">{inq.name}</div>
+                              <div className="flex items-center gap-2 mt-1">
+                                <span className="px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono font-bold">
+                                  Ticket: #{code}
+                                </span>
+                              </div>
+                            </div>
 
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5">Website Link (URL)</label>
-                      <input
-                        type="url"
-                        placeholder="https://www.desicrew.in"
-                        value={editingPartner.website_url || ''}
-                        onChange={(e) => setEditingPartner({ ...editingPartner, website_url: e.target.value })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-emerald-400"
-                      />
-                    </div>
+                            <div className="flex items-center gap-2">
+                              {/* Clickable Read/Unread Status Toggle Badge */}
+                              <button
+                                onClick={async () => {
+                                  const newStatus = inq.status === 'read' ? 'unread' : 'read';
+                                  setInquiries(
+                                    inquiries.map((i) => (i.id === inq.id ? { ...i, status: newStatus } : i))
+                                  );
+                                  const updated = await updateContactInquiry(inq.id, { status: newStatus });
+                                  if (updated) {
+                                    showStatus(`Marked inquiry #${code} as ${newStatus.toUpperCase()}`);
+                                  }
+                                }}
+                                className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-bold cursor-pointer transition-all ${inq.status === 'read'
+                                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
+                                  : 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
+                                  }`}
+                                title="Click to toggle Read / Unread status"
+                              >
+                                {inq.status === 'read' ? '✓ READ' : '● UNREAD'}
+                              </button>
 
-                    <div>
-                      <label className="block text-xs font-mono text-slate-300 mb-1.5">Status</label>
-                      <select
-                        value={editingPartner.status || 'active'}
-                        onChange={(e) => setEditingPartner({ ...editingPartner, status: e.target.value as any })}
-                        className="w-full px-4 py-2.5 rounded-xl bg-[#0d0e15] border border-white/10 text-white font-sans text-sm focus:outline-none focus:border-emerald-400"
-                      >
-                        <option value="active">Active (Visible in Marquee)</option>
-                        <option value="inactive">Inactive (Hidden)</option>
-                      </select>
-                    </div>
-                  </div>
+                              <button
+                                onClick={() => {
+                                  showConfirm(
+                                    'Delete Contact Inquiry',
+                                    `Are you sure you want to delete contact inquiry #${code} from "${inq.name}"? This action cannot be undone.`,
+                                    async () => {
+                                      setInquiries((prev) => prev.filter((i) => i.id !== inq.id));
+                                      try {
+                                        await contactApi.delete(inq.id);
+                                      } catch (e) { }
+                                      showStatus('Inquiry deleted from database!');
+                                    },
+                                    { confirmText: 'Yes, Delete Inquiry', intent: 'danger' }
+                                  );
+                                }}
+                                className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition-all cursor-pointer"
+                                title="Delete Inquiry"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
 
-                  {/* Cloudinary Logo Uploader */}
-                  <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/10 space-y-3">
-                    <label className="block text-xs font-mono text-emerald-300 font-bold flex items-center gap-2">
-                      <Cloud className="w-4 h-4" /> Cloudinary Logo Uploader (Folder: zenemoo/partners)
-                    </label>
-                    <div className="flex items-center gap-4">
-                      <div className="w-16 h-16 rounded-2xl bg-slate-900 border border-white/10 p-2 overflow-hidden shrink-0 flex items-center justify-center">
-                        {editingPartner.image_url ? (
-                          <img src={editingPartner.image_url} alt="Logo Preview" className="w-full h-full object-contain" />
-                        ) : (
-                          <div className="text-[10px] text-slate-500 font-mono text-center">No Logo</div>
-                        )}
-                      </div>
-                      <div className="flex-1 space-y-2">
-                        <input
-                          type="url"
-                          placeholder="https://res.cloudinary.com/rwoe0mm9/image/upload/zenemoo/partners/..."
-                          value={editingPartner.image_url || ''}
-                          onChange={(e) => setEditingPartner({ ...editingPartner, image_url: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-emerald-400"
-                        />
-                        <div className="flex items-center gap-2">
-                          <label className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-mono font-bold cursor-pointer transition-all flex items-center gap-1.5">
-                            <Upload className="w-3.5 h-3.5" />
-                            {isPartnerUploading ? 'Uploading to Cloudinary...' : 'Upload Logo File'}
-                            <input type="file" accept="image/*" onChange={handlePartnerLogoUpload} className="hidden" />
-                          </label>
-                          <span className="text-[10px] font-mono text-slate-500">Supports PNG, SVG, JPG, WebP</span>
+                          {/* Contact Info: Email, Phone, Company */}
+                          <div className="space-y-1 text-xs font-mono text-slate-300">
+                            <div className="flex items-center gap-2">
+                              <Mail className="w-3.5 h-3.5 text-cyan-400" />
+                              <a href={`mailto:${inq.email}`} className="hover:underline text-cyan-300">
+                                {inq.email}
+                              </a>
+                            </div>
+                            {inq.phone && (
+                              <div className="flex items-center gap-2">
+                                <Phone className="w-3.5 h-3.5 text-purple-400" />
+                                <span>{inq.phone}</span>
+                              </div>
+                            )}
+                            {inq.company && (
+                              <div className="flex items-center gap-2">
+                                <Building className="w-3.5 h-3.5 text-emerald-400" />
+                                <span>{inq.company}</span>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Service & Language Badges */}
+                          <div className="flex flex-wrap gap-2 text-[11px] font-mono text-cyan-300">
+                            <span className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 flex items-center gap-1">
+                              <span className="text-slate-400">Service:</span>{' '}
+                              <strong className="text-white">{serviceName}</strong>
+                            </span>
+                            <span className="px-2.5 py-1 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center gap-1">
+                              <span className="text-slate-400">Lang:</span>{' '}
+                              <strong className="text-cyan-300">{lang}</strong>
+                            </span>
+                          </div>
+
+                          {/* Message Box */}
+                          <p className="text-xs text-slate-300 bg-black/40 p-3.5 rounded-xl border border-white/5 italic font-sans leading-relaxed">
+                            "{inq.message}"
+                          </p>
+
+                          {/* Internal Admin Notes Section */}
+                          <div className="space-y-2 pt-3 border-t border-white/10">
+                            <div className="flex items-center justify-between text-[11px] font-mono">
+                              <span className="flex items-center gap-1.5 font-bold text-slate-300">
+                                <FileText className="w-3.5 h-3.5 text-purple-400" /> Internal Admin Notes
+                              </span>
+                              {editingNotesId === inq.id ? (
+                                <button
+                                  onClick={async () => {
+                                    setInquiries(
+                                      inquiries.map((i) => (i.id === inq.id ? { ...i, notes: tempNoteText } : i))
+                                    );
+                                    await updateContactInquiry(inq.id, { notes: tempNoteText });
+                                    showStatus(`Saved internal note for inquiry #${code}`);
+                                    setEditingNotesId(null);
+                                  }}
+                                  className="px-2.5 py-0.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-300 text-[10px] font-bold cursor-pointer transition-all"
+                                >
+                                  Save Note
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => {
+                                    setEditingNotesId(inq.id);
+                                    setTempNoteText(inq.notes || '');
+                                  }}
+                                  className="text-cyan-400 hover:underline text-[10px] font-mono cursor-pointer"
+                                >
+                                  {inq.notes ? 'Edit Note' : '+ Add Note'}
+                                </button>
+                              )}
+                            </div>
+
+                            {editingNotesId === inq.id ? (
+                              <textarea
+                                rows={2}
+                                value={tempNoteText}
+                                onChange={(e) => setTempNoteText(e.target.value)}
+                                placeholder="Type internal notes (e.g., Spoke on phone 28th July, quote sent for 50 hrs audio)..."
+                                className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-purple-500/40 text-white text-xs font-sans focus:outline-none focus:border-cyan-400"
+                              />
+                            ) : inq.notes ? (
+                              <div className="text-xs font-sans text-purple-200 bg-purple-950/30 p-2.5 rounded-xl border border-purple-500/20">
+                                {inq.notes}
+                              </div>
+                            ) : (
+                              <div className="text-[10px] font-mono text-slate-500 italic">No internal admin notes yet.</div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Bottom Footer: Reply Email Button & Received Timestamp */}
+                        <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 font-mono text-xs mt-3">
+                          <a
+                            href={`mailto:${inq.email}?subject=${encodeURIComponent(replySubject)}&body=${encodeURIComponent(
+                              replyBody
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500/20 to-blue-600/20 hover:from-cyan-500/30 hover:to-blue-600/30 text-cyan-300 border border-cyan-500/30 text-xs font-mono font-bold flex items-center justify-center gap-2 transition-all shadow-md group cursor-pointer"
+                            title="Click to open email client with pre-filled subject, inquiry code, and response template"
+                          >
+                            <Mail className="w-3.5 h-3.5 text-cyan-400 group-hover:scale-110 transition-transform" />
+                            Reply via Pre-defined Email
+                          </a>
+
+                          <div className="text-[10px] font-mono text-slate-500 text-right shrink-0">
+                            Received: {new Date(inq.created_at).toLocaleString()}
+                          </div>
                         </div>
                       </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: NEWSLETTER SUBSCRIBERS */}
+          {activeTab === 'google-group' && (
+            <AdminGoogleGroupTab showToast={addToast} showConfirm={showConfirm} />
+          )}
+
+          {activeTab === 'subscribers' && (() => {
+            const pageActiveList = subscribers.filter((s) => s.status !== 'unsubscribed');
+            const pageUnsubList = subscribers.filter((s) => s.status === 'unsubscribed');
+            const fromRecord = subFilteredTotal === 0 ? 0 : (subCurrentPage - 1) * subPageSize + 1;
+            const toRecord = Math.min(subCurrentPage * subPageSize, subFilteredTotal);
+
+            return (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Total Subscribers</span>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-3xl font-extrabold text-white block">{subTotalCount}</span>
+                        <span className="text-xs font-mono text-slate-400">Total in DB</span>
+                      </div>
+                      <div className="text-[11px] font-mono flex items-center gap-2 pt-0.5">
+                        <span className="text-emerald-400 font-bold">Active: {subActiveCount}</span>
+                        <span className="text-slate-600">&bull;</span>
+                        <span className="text-rose-400 font-bold">Unsubscribed: {subUnsubscribedCount}</span>
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                      <Sparkles className="w-5 h-5" />
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
+                  <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Database Storage Status</span>
+                      <span className="text-sm font-bold text-white block font-mono">Supabase "subscribers"</span>
+                      <span className="text-[10px] font-mono text-emerald-400 block">Server-side pagination active</span>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      <Cloud className="w-5 h-5" />
+                    </div>
+                  </div>
+
+                  <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Quick Refresh Actions</span>
+                      <span className="text-sm font-bold text-white block font-mono">Supabase Sync</span>
+                      <span className="text-[10px] font-mono text-purple-400 block">Pull live submissions</span>
+                    </div>
                     <button
-                      type="button"
-                      onClick={() => setEditingPartner(null)}
-                      className="px-5 py-2.5 rounded-xl bg-white/5 text-slate-300 text-xs font-semibold"
+                      onClick={() => loadSubscribers(subCurrentPage, subPageSize, subStatusFilter, appliedSubSearch)}
+                      disabled={isSubLoading}
+                      className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-xs font-mono text-slate-300 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all disabled:opacity-50"
                     >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-black font-bold text-xs shadow-lg shadow-emerald-500/20 cursor-pointer"
-                    >
-                      Save Partner Company
+                      <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isSubLoading ? 'animate-spin' : ''}`} /> Refresh
                     </button>
                   </div>
-                </form>
-              </div>
-            )}
+                </div>
 
-            {/* Partners Cards Grid */}
-            {partnersList.length === 0 ? (
-              <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
-                <Handshake className="w-10 h-10 text-slate-500 mx-auto" />
-                <h4 className="text-base font-bold text-white">No Partner Companies Added Yet</h4>
-                <p className="text-xs font-mono text-slate-400">
-                  Click "Add Partner Company" above to add partner records. They will appear live in the website marquee slider once created.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {partnersList.map((p) => (
-                <div
-                  key={p.id}
-                  className={`glass-panel p-5 rounded-2xl border transition-all space-y-4 flex flex-col justify-between ${
-                    p.status === 'inactive' ? 'border-amber-500/30 opacity-60' : 'border-white/10 hover:border-emerald-500/40'
-                  }`}
-                >
-                  <div className="space-y-3">
-                    {/* Header: Position Selector & Action Buttons */}
-                    <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-mono text-slate-400">Position:</span>
-                        <select
-                          value={p.position}
-                          onChange={(e) => handlePartnerPositionChange(p, e.target.value)}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono font-bold text-xs focus:outline-none cursor-pointer"
-                        >
-                          {partnersList.map((_, idx) => (
-                            <option key={idx + 1} value={idx + 1} className="bg-slate-900 text-white">
-                              #{idx + 1}
-                            </option>
-                          ))}
-                        </select>
-
-                        <div className="flex items-center gap-1">
-                          <button
-                            disabled={p.position === 1}
-                            onClick={() => handlePartnerPositionChange(p, String(p.position - 1))}
-                            className="p-1 rounded bg-white/5 hover:bg-emerald-500/20 text-slate-300 disabled:opacity-30 cursor-pointer"
-                            title="Move Up"
-                          >
-                            <ArrowUp className="w-3 h-3" />
-                          </button>
-                          <button
-                            disabled={p.position === partnersList.length}
-                            onClick={() => handlePartnerPositionChange(p, String(p.position + 1))}
-                            className="p-1 rounded bg-white/5 hover:bg-emerald-500/20 text-slate-300 disabled:opacity-30 cursor-pointer"
-                            title="Move Down"
-                          >
-                            <ArrowDown className="w-3 h-3" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
-                          p.status === 'active'
-                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                            : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                        }`}
+                {/* Add New Subscriber Header Bar */}
+                <div className="glass-panel p-6 rounded-2xl border border-white/10 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
+                    <div>
+                      <h4 className="text-sm font-bold font-display text-white">Add New Newsletter Subscriber</h4>
+                      <p className="text-xs font-mono text-slate-400 mt-0.5">Manual subscriber enrollment &amp; data export</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (pageActiveList.length === 0) {
+                            addToast('No active subscriber emails on current page to copy.', 'warning');
+                            return;
+                          }
+                          const emailList = pageActiveList.map((s) => s.email).filter(Boolean).join(', ');
+                          navigator.clipboard.writeText(emailList).then(() => {
+                            addToast(`Copied ${pageActiveList.length} page active email(s) to clipboard!`, 'success');
+                          }).catch(() => {
+                            addToast('Failed to copy emails to clipboard.', 'error');
+                          });
+                        }}
+                        disabled={pageActiveList.length === 0}
+                        className="px-3.5 py-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                        title="Copy current page active subscriber emails to clipboard"
                       >
-                        {p.status}
+                        <Copy className="w-3.5 h-3.5 text-purple-400" />
+                        <span>Copy Page Active Emails ({pageActiveList.length})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubStatusFilter('unsubscribed');
+                          setSubCurrentPage(1);
+                          loadSubscribers(1, subPageSize, 'unsubscribed', appliedSubSearch);
+                          setIsUnsubscribeLogOpen(true);
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 font-mono text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
+                        title="View unsubscribed users log"
+                      >
+                        <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
+                        <span>Unsubscribe Log ({subUnsubscribedCount})</span>
+                      </button>
+
+                      <ExportButton
+                        sectionId="newsletter"
+                        dataset={subscribers}
+                        showToast={(msg, type) => addToast(msg, type)}
+                      />
+                    </div>
+                  </div>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!newSubEmail || !newSubEmail.trim()) return;
+                      setSubBatchResult(null);
+                      try {
+                        const res = await subscriberApi.subscribe(newSubEmail);
+                        const resData = res.data;
+                        if (resData.summary) {
+                          setSubBatchResult(resData.summary);
+                          if (resData.summary.addedCount > 0) {
+                            addToast(`Enrolled/reactivated ${resData.summary.addedCount} subscriber(s)!`, 'success');
+                          }
+                          if (resData.summary.skippedCount > 0) {
+                            addToast(`${resData.summary.skippedCount} email(s) were already active in your database and skipped.`, 'warning');
+                          }
+                        } else {
+                          addToast(resData.message || 'Subscriber processed successfully', 'success');
+                        }
+                        setNewSubEmail('');
+                        await loadSubscribers();
+                      } catch (err: any) {
+                        const errSummary = err.response?.data?.summary;
+                        if (errSummary) {
+                          setSubBatchResult(errSummary);
+                        }
+                        addToast(err.response?.data?.message || 'Error processing subscriber emails', 'error');
+                      }
+                    }}
+                    className="space-y-3"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <label className="text-xs font-mono text-slate-300 font-semibold flex items-center gap-1.5">
+                          <Mail className="w-3.5 h-3.5 text-cyan-400" />
+                          Paste Email Address(es) (Single or Bulk / Copy-Pasted):
+                        </label>
+                        {(() => {
+                          if (!newSubEmail) return null;
+                          const rawTokens = newSubEmail.split(/[,\s\n\r;]+/);
+                          const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                          const set = new Set<string>();
+                          for (let t of rawTokens) {
+                            const clean = t.trim().toLowerCase().replace(/^["'<\(\[]+|["'>\)\],.]+$/g, '').trim();
+                            if (clean && emailRegex.test(clean)) {
+                              set.add(clean);
+                            }
+                          }
+                          return set.size > 0 ? (
+                            <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-mono text-[11px] font-bold">
+                              ⚡ {set.size} Valid Email{set.size > 1 ? 's' : ''} Detected
+                            </span>
+                          ) : null;
+                        })()}
+                      </div>
+                      <textarea
+                        rows={3}
+                        placeholder="Paste single or multiple email addresses separated by commas, spaces, or line breaks (e.g. user1@company.com, user2@company.com)..."
+                        value={newSubEmail}
+                        onChange={(e) => setNewSubEmail(e.target.value)}
+                        className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 placeholder-slate-500 transition-all resize-y min-h-[85px]"
+                      ></textarea>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-mono text-slate-400">
+                        💡 Supports multi-line copy-paste from Excel/Notepad or comma-separated lists. Unsubscribed emails will be safely reactivated.
                       </span>
-                    </div>
-
-                    {/* Logo & Company Info */}
-                    <div className="flex items-start gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-slate-900 border border-white/10 p-1.5 shrink-0 flex items-center justify-center">
-                        {p.image_url ? (
-                          <img src={p.image_url} alt={p.name} className="w-full h-full object-contain" />
-                        ) : (
-                          <Globe className="w-6 h-6 text-emerald-400" />
+                      <div className="flex items-center gap-2">
+                        {newSubEmail && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewSubEmail('');
+                              setSubBatchResult(null);
+                            }}
+                            className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white font-mono text-xs transition-all cursor-pointer"
+                          >
+                            Clear
+                          </button>
                         )}
+                        <button
+                          type="submit"
+                          disabled={!newSubEmail.trim()}
+                          className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs shrink-0 flex items-center gap-1.5 transition-all shadow-lg shadow-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" /> Add Subscriber(s)
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+
+                  {/* Batch Processing Result Breakdown Card */}
+                  {subBatchResult && (
+                    <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-3 font-mono text-xs animate-fade-in mt-3">
+                      <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                        <span className="font-bold text-white uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Batch Processing Summary
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSubBatchResult(null)}
+                          className="text-slate-400 hover:text-white text-[11px] cursor-pointer"
+                        >
+                          ✕ Close Summary
+                        </button>
                       </div>
 
-                      <div>
-                        <div className="font-bold text-base text-white">{p.name}</div>
-                        {p.badge && (
-                          <span className="inline-block mt-0.5 px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono font-bold">
-                            {p.badge}
-                          </span>
-                        )}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                          <div className="text-[10px] text-emerald-300/80 uppercase font-bold">New / Reactivated Emails</div>
+                          <div className="text-lg font-black">{subBatchResult.addedCount}</div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400">
+                          <div className="text-[10px] text-amber-300/80 uppercase font-bold">Already Active (Skipped)</div>
+                          <div className="text-lg font-black">{subBatchResult.skippedCount}</div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400">
+                          <div className="text-[10px] text-rose-300/80 uppercase font-bold">Invalid Format (Skipped)</div>
+                          <div className="text-lg font-black">{subBatchResult.invalidCount}</div>
+                        </div>
                       </div>
-                    </div>
 
                     <p className="text-xs font-mono text-slate-300 bg-white/[0.02] p-2.5 rounded-xl border border-white/5">
                       {p.role || 'Language Data & AI Partner'}
@@ -5634,7 +6480,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
               <div className="modern-dashboard-card p-6 flex items-center justify-between">
                 <div className="space-y-1">
                   <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Total Program Opportunities</span>
-                  <span className="text-3xl font-extrabold text-white block">{opportunitiesList.length}</span>
+                  <span className="text-3xl font-extrabold text-white block">{oppTotalCount}</span>
                   <span className="text-[10px] font-mono text-cyan-400 block">Manage live listings</span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
@@ -5646,7 +6492,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                 <div className="space-y-1">
                   <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Active Open Programs</span>
                   <span className="text-3xl font-extrabold text-white block">
-                    {opportunitiesList.filter(o => o.status === 'active').length}
+                    {oppActiveCount}
                   </span>
                   <span className="text-[10px] font-mono text-emerald-400 block">Accepting candidate applications</span>
                 </div>
@@ -5670,406 +6516,240 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
               </div>
             </div>
 
-            {/* Opportunities List Cards */}
-            {opportunitiesList.length === 0 ? (
-              <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
-                <Briefcase className="w-10 h-10 text-slate-500 mx-auto" />
-                <h4 className="text-base font-bold text-white">No Program Opportunities Created Yet</h4>
-                <p className="text-xs font-mono text-slate-400">
-                  Click "Add Program Opportunity" above to create program listings. They will appear live on the Opportunities Portal.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {opportunitiesList.map((op) => (
-                  <div
-                    key={op.id}
-                    className={`glass-panel p-6 rounded-2xl border transition-all space-y-4 flex flex-col justify-between ${
-                      op.status === 'stopped'
-                        ? 'border-red-500/30 opacity-75'
-                        : op.status === 'coming_soon'
-                        ? 'border-amber-500/30'
-                        : 'border-white/10 hover:border-purple-500/40'
-                    }`}
-                  >
-                    <div className="space-y-3">
-                      {/* Header Controls */}
-                      <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] font-mono text-slate-400">Pos:</span>
-                          <select
-                            value={op.position}
-                            onChange={(e) => handleOpportunityPositionChange(op, e.target.value)}
-                            className="px-2 py-1 rounded-lg bg-purple-500/10 border border-purple-500/30 text-purple-300 font-mono font-bold text-xs focus:outline-none cursor-pointer"
-                          >
-                            {opportunitiesList.map((_, idx) => (
-                              <option key={idx + 1} value={idx + 1} className="bg-slate-900 text-white">
-                                #{idx + 1}
-                              </option>
-                            ))}
-                          </select>
-
-                          {(op.project_code || op.public_id) && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const code = op.project_code || op.public_id || '';
-                                navigator.clipboard.writeText(code);
-                                addToast('Copied', `Project ID ${code} copied to clipboard`, 'info');
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-mono font-extrabold text-[11px] tracking-wider transition-all flex items-center gap-1 cursor-pointer"
-                              title="Click to copy unique Project ID"
-                            >
-                              <span>{op.project_code || op.public_id}</span>
-                            </button>
-                          )}
-                        </div>
-
-                        <span
-                          className={`px-2.5 py-1 rounded-md text-[10px] font-mono font-bold uppercase ${
-                            op.status === 'active'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                              : op.status === 'stopped'
-                              ? 'bg-red-500/10 text-red-400 border border-red-500/30'
-                              : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                          }`}
-                        >
-                          {op.status}
-                        </span>
-                      </div>
-
-                      {/* Title & Partner */}
-                      <div className="flex items-start gap-3">
-                        {op.poster_url ? (
-                          <img
-                            src={toBrandedCdnUrl(op.poster_url)}
-                            alt={op.title}
-                            onError={(e) => {
-                              e.currentTarget.src = toCloudinaryDirectUrl(op.poster_url);
-                            }}
-                            className="w-12 h-14 object-cover rounded-lg border border-white/10 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-12 h-14 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-purple-400 shrink-0">
-                            <Briefcase className="w-6 h-6" />
-                          </div>
-                        )}
-                        <div>
-                          <h4 className="font-bold text-base text-white">{op.title}</h4>
-                          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                            <span className="text-xs font-mono text-cyan-400">{op.partner_name}</span>
-                            {(op.project_code || op.public_id) && (
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">
-                                {op.project_code || op.public_id}
-                              </span>
-                            )}
-                          </div>
-                          {op.badge && (
-                            <span className="inline-block mt-1 px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono font-bold">
-                              {op.badge}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <p className="text-xs text-slate-300 bg-white/[0.02] p-3 rounded-xl border border-white/5 leading-relaxed">
-                        {op.description}
-                      </p>
-
-                      {/* Features Highlights */}
-                      {op.features && op.features.length > 0 && (
-                        <div className="space-y-1">
-                          <div className="text-[10px] font-mono uppercase text-slate-400">Highlights</div>
-                          <div className="flex flex-wrap gap-1">
-                            {op.features.map((f, idx) => (
-                              <span key={idx} className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[10px] text-emerald-300 font-mono">
-                                • {f}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                      <button
-                        onClick={() => setSelectedOppForApps(op)}
-                        className="px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-mono flex items-center gap-1.5 cursor-pointer font-bold"
-                      >
-                        <FileSpreadsheet className="w-3.5 h-3.5" /> Applications (
-                        {allCandidateApps.filter((a) => a.opportunity_id === op.id).length})
-                      </button>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => handleEditOpportunityClick(op)}
-                          className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-purple-500/20 text-slate-300 hover:text-purple-300 border border-white/10 text-xs font-mono flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Edit className="w-3.5 h-3.5" /> Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteOpportunity(op.id, op.title)}
-                          className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
-                          title="Delete Opportunity"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+            {/* Opportunities List Cards (Paginated Server-Side for Low Supabase Egress) */}
+            {isOppLoading ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                {Array.from({ length: oppPageSize }).map((_, idx) => (
+                  <div key={idx} className="glass-panel p-6 rounded-2xl border border-white/10 space-y-4 animate-pulse">
+                    <div className="h-6 bg-white/5 rounded-lg w-1/2" />
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-14 bg-white/5 rounded-lg shrink-0" />
+                      <div className="space-y-2 flex-1">
+                        <div className="h-4 bg-white/5 rounded w-3/4" />
+                        <div className="h-3 bg-white/5 rounded w-1/2" />
                       </div>
                     </div>
+                    <div className="h-24 bg-white/5 rounded-xl" />
+                    <div className="h-6 bg-white/5 rounded w-2/3" />
                   </div>
                 ))}
               </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 2: CONTACT INQUIRIES FROM WEBSITE FORM */}
-        {activeTab === 'inquiries' && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Total Inquiries</span>
-                  <span className="text-3xl font-extrabold text-white block">{inquiries.length}</span>
-                  <span className="text-[10px] font-mono text-blue-400 block">Total from contact form</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                  <Mail className="w-5 h-5" />
-                </div>
-              </div>
-
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Unread Submissions</span>
-                  <span className="text-3xl font-extrabold text-white block">
-                    {inquiries.filter(i => i.status !== 'read').length}
-                  </span>
-                  <span className="text-[10px] font-mono text-amber-400 block">Require review/responses</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                  <ShieldAlert className="w-5 h-5" />
-                </div>
-              </div>
-
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Database Storage Status</span>
-                  <span className="text-sm font-bold text-white block font-mono">Supabase "contacts"</span>
-                  <span className="text-[10px] font-mono text-emerald-400 block">Connection Active</span>
-                </div>
-                <button
-                  onClick={handleRefreshInquiries}
-                  className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-xs font-mono text-slate-300 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
-                >
-                  <RefreshCw className="w-3.5 h-3.5 text-cyan-400" /> Refresh
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between border-b border-white/10 pb-3 pt-2">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2 font-display">
-                <MessageSquare className="w-4 h-4 text-cyan-400" /> Contact Inquiries Registry ({inquiries.length})
-              </h3>
-              <ExportButton
-                sectionId="contact-inquiries"
-                dataset={inquiries}
-                showToast={(msg, type) => addToast(msg, type)}
-              />
-            </div>
-
-            {inquiries.length === 0 ? (
+            ) : oppPageItems.length === 0 ? (
               <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
-                <MessageSquare className="w-10 h-10 text-slate-500 mx-auto" />
-                <h4 className="text-base font-bold text-white">No Contact Inquiries Yet</h4>
+                <Briefcase className="w-10 h-10 text-slate-500 mx-auto" />
+                <h4 className="text-base font-bold text-white">
+                  {appliedOppSearch ? 'No Matching Program Opportunities Found' : 'No Program Opportunities Created Yet'}
+                </h4>
                 <p className="text-xs font-mono text-slate-400">
-                  Submissions from the public website contact form will appear here automatically.
+                  {appliedOppSearch
+                    ? `No opportunities matched "${appliedOppSearch}". Clear the search box to view all records.`
+                    : 'Click "Add Program" above to create program listings. They will appear live on the Opportunities Portal.'}
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {inquiries.map((inq) => {
-                  const code =
-                    inq.inquiry_code ||
-                    (inq as any).inquiry_id ||
-                    (inq as any).code ||
-                    `ZNM-${inq.id.substring(0, 6).toUpperCase()}`;
-                  const lang = inq.language || (inq as any).lang || (inq as any).languages || 'Hindi';
-                  const serviceName = inq.service || 'Data Solutions';
-
-                  const replySubject = `[Zenemoo Inquiry #${code}] Response regarding ${serviceName}`;
-                  const replyBody = `Dear ${inq.name},\n\nThank you for contacting Zenemoo Data Solutions regarding your project inquiry.\n\n- Inquiry Reference Code: ${code}\n- Requested Service: ${serviceName}\n- Target Language(s): ${lang}\n- Your Message: "${inq.message}"\n\nOur operations and lead engineering team has reviewed your specifications. We are pleased to confirm team capacity for your project.\n\nPlease let us know if you have additional audio/data files or benchmark instructions.\n\nBest regards,\nPrem Prasad Pradhan\nFounder & Vendor Manager | Zenemoo Tech Team\nEmail: prem@zenemoo.in | contact@zenemoo.in\nWebsite: https://www.zenemoo.in`;
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                {oppPageItems.map((op) => {
+                  const highlights = (op.project_highlights && op.project_highlights.length > 0 ? op.project_highlights : op.features) || [];
+                  const visibleHighlights = highlights.slice(0, 3);
+                  const remainingHighlights = highlights.length - visibleHighlights.length;
+                  const applicantCount =
+                    typeof op.applicant_count === 'number'
+                      ? op.applicant_count
+                      : allCandidateApps.filter((a) => a.opportunity_id === op.id).length;
 
                   return (
                     <div
-                      key={inq.id}
-                      className="glass-panel p-6 rounded-2xl border border-white/10 space-y-4 relative flex flex-col justify-between"
+                      key={op.id}
+                      className={`glass-panel p-6 rounded-2xl border transition-all space-y-4 flex flex-col justify-between ${
+                        op.status === 'stopped'
+                          ? 'border-red-500/30 opacity-75'
+                          : op.status === 'coming_soon'
+                          ? 'border-amber-500/30'
+                          : 'border-white/10 hover:border-purple-500/40'
+                      }`}
                     >
                       <div className="space-y-3">
-                        {/* Top Header: Client Name, Ticket Code, Status Toggle & Delete */}
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="font-bold text-base text-white">{inq.name}</div>
-                            <div className="flex items-center gap-2 mt-1">
-                              <span className="px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono font-bold">
-                                Ticket: #{code}
+                        {/* Header Controls */}
+                        <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[11px] font-mono text-slate-400">Pos:</span>
+                            <select
+                              value={op.position}
+                              onChange={(e) => handleOpportunityPositionChange(op, e.target.value)}
+                              className="px-2 py-1 rounded-lg bg-purple-500/10 border border-purple-500/30 text-purple-300 font-mono font-bold text-xs focus:outline-none cursor-pointer"
+                            >
+                              {Array.from({ length: Math.max(oppTotalCount, oppPageItems.length) }, (_, idx) => (
+                                <option key={idx + 1} value={idx + 1} className="bg-slate-900 text-white">
+                                  #{idx + 1}
+                                </option>
+                              ))}
+                            </select>
+                      )}
+
+                            {(op.project_code || op.public_id) && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const code = op.project_code || op.public_id || '';
+                                  navigator.clipboard.writeText(code);
+                                  addToast('Copied', `Project ID ${code} copied to clipboard`, 'info');
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-mono font-extrabold text-[11px] tracking-wider transition-all flex items-center gap-1 cursor-pointer"
+                                title="Click to copy unique Project ID"
+                              >
+                                <span>{op.project_code || op.public_id}</span>
+                              </button>
+                            ))}
+                          </div>
+
+                          <span
+                            className={`px-2.5 py-1 rounded-md text-[10px] font-mono font-bold uppercase ${
+                              op.status === 'active'
+                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                                : op.status === 'stopped'
+                                ? 'bg-red-500/10 text-red-400 border border-red-500/30'
+                                : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                            }`}
+                          >
+                            {op.status}
+                          </span>
+                        </div>
+
+                        {/* Title & Partner */}
+                        <div className="flex items-start gap-3">
+                          {op.poster_url ? (
+                            <img
+                              src={toBrandedCdnUrl(op.poster_url)}
+                              alt={op.title}
+                              onError={(e) => {
+                                e.currentTarget.src = toCloudinaryDirectUrl(op.poster_url);
+                              }}
+                              className="w-12 h-14 object-cover rounded-lg border border-white/10 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-12 h-14 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-purple-400 shrink-0">
+                              <Briefcase className="w-6 h-6" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <h4 className="font-bold text-base text-white leading-snug line-clamp-2">{op.title}</h4>
+                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                              <span className="text-xs font-mono text-cyan-400">{op.partner_name}</span>
+                              {(op.project_code || op.public_id) && (
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">
+                                  {op.project_code || op.public_id}
+                                </span>
+                              )}
+                            </div>
+                            {op.badge && (
+                              <span className="inline-block mt-1 px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono font-bold">
+                                {op.badge}
                               </span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            {/* Clickable Read/Unread Status Toggle Badge */}
-                            <button
-                              onClick={async () => {
-                                const newStatus = inq.status === 'read' ? 'unread' : 'read';
-                                setInquiries(
-                                  inquiries.map((i) => (i.id === inq.id ? { ...i, status: newStatus } : i))
-                                );
-                                const updated = await updateContactInquiry(inq.id, { status: newStatus });
-                                if (updated) {
-                                  showStatus(`Marked inquiry #${code} as ${newStatus.toUpperCase()}`);
-                                }
-                              }}
-                              className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-bold cursor-pointer transition-all ${
-                                inq.status === 'read'
-                                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
-                                  : 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
-                              }`}
-                              title="Click to toggle Read / Unread status"
-                            >
-                              {inq.status === 'read' ? '✓ READ' : '● UNREAD'}
-                            </button>
-
-                            <button
-                              onClick={() => {
-                                showConfirm(
-                                  'Delete Contact Inquiry',
-                                  `Are you sure you want to delete contact inquiry #${code} from "${inq.name}"? This action cannot be undone.`,
-                                  async () => {
-                                    setInquiries((prev) => prev.filter((i) => i.id !== inq.id));
-                                    try {
-                                      await contactApi.delete(inq.id);
-                                    } catch (e) {}
-                                    showStatus('Inquiry deleted from database!');
-                                  },
-                                  { confirmText: 'Yes, Delete Inquiry', intent: 'danger' }
-                                );
-                              }}
-                              className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition-all cursor-pointer"
-                              title="Delete Inquiry"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Contact Info: Email, Phone, Company */}
-                        <div className="space-y-1 text-xs font-mono text-slate-300">
-                          <div className="flex items-center gap-2">
-                            <Mail className="w-3.5 h-3.5 text-cyan-400" />
-                            <a href={`mailto:${inq.email}`} className="hover:underline text-cyan-300">
-                              {inq.email}
-                            </a>
-                          </div>
-                          {inq.phone && (
-                            <div className="flex items-center gap-2">
-                              <Phone className="w-3.5 h-3.5 text-purple-400" />
-                              <span>{inq.phone}</span>
-                            </div>
-                          )}
-                          {inq.company && (
-                            <div className="flex items-center gap-2">
-                              <Building className="w-3.5 h-3.5 text-emerald-400" />
-                              <span>{inq.company}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Service & Language Badges */}
-                        <div className="flex flex-wrap gap-2 text-[11px] font-mono text-cyan-300">
-                          <span className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 flex items-center gap-1">
-                            <span className="text-slate-400">Service:</span>{' '}
-                            <strong className="text-white">{serviceName}</strong>
-                          </span>
-                          <span className="px-2.5 py-1 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center gap-1">
-                            <span className="text-slate-400">Lang:</span>{' '}
-                            <strong className="text-cyan-300">{lang}</strong>
-                          </span>
-                        </div>
-
-                        {/* Message Box */}
-                        <p className="text-xs text-slate-300 bg-black/40 p-3.5 rounded-xl border border-white/5 italic font-sans leading-relaxed">
-                          "{inq.message}"
-                        </p>
-
-                        {/* Internal Admin Notes Section */}
-                        <div className="space-y-2 pt-3 border-t border-white/10">
-                          <div className="flex items-center justify-between text-[11px] font-mono">
-                            <span className="flex items-center gap-1.5 font-bold text-slate-300">
-                              <FileText className="w-3.5 h-3.5 text-purple-400" /> Internal Admin Notes
-                            </span>
-                            {editingNotesId === inq.id ? (
-                              <button
-                                onClick={async () => {
-                                  setInquiries(
-                                    inquiries.map((i) => (i.id === inq.id ? { ...i, notes: tempNoteText } : i))
-                                  );
-                                  await updateContactInquiry(inq.id, { notes: tempNoteText });
-                                  showStatus(`Saved internal note for inquiry #${code}`);
-                                  setEditingNotesId(null);
-                                }}
-                                className="px-2.5 py-0.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-300 text-[10px] font-bold cursor-pointer transition-all"
-                              >
-                                Save Note
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => {
-                                  setEditingNotesId(inq.id);
-                                  setTempNoteText(inq.notes || '');
-                                }}
-                                className="text-cyan-400 hover:underline text-[10px] font-mono cursor-pointer"
-                              >
-                                {inq.notes ? 'Edit Note' : '+ Add Note'}
-                              </button>
                             )}
                           </div>
-
-                          {editingNotesId === inq.id ? (
-                            <textarea
-                              rows={2}
-                              value={tempNoteText}
-                              onChange={(e) => setTempNoteText(e.target.value)}
-                              placeholder="Type internal notes (e.g., Spoke on phone 28th July, quote sent for 50 hrs audio)..."
-                              className="w-full px-3 py-2 rounded-xl bg-white/[0.03] border border-purple-500/40 text-white text-xs font-sans focus:outline-none focus:border-cyan-400"
-                            />
-                          ) : inq.notes ? (
-                            <div className="text-xs font-sans text-purple-200 bg-purple-950/30 p-2.5 rounded-xl border border-purple-500/20">
-                              {inq.notes}
-                            </div>
-                          ) : (
-                            <div className="text-[10px] font-mono text-slate-500 italic">No internal admin notes yet.</div>
-                          )}
                         </div>
+                  )}
+                </div>
+
+                        {/* Structured Description Preview (Preserves line breaks & clamps cleanly with ...) */}
+                        <div className="bg-white/[0.02] p-3.5 rounded-xl border border-white/5">
+                          <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-line line-clamp-4">
+                            {formatOpportunityPreviewText(op.description || op.about_project)}
+                          </p>
+                        </div>
+                      <button
+                        type="button"
+                        onClick={() => setEditingSub(null)}
+                        className="px-4 py-2.5 rounded-xl bg-white/5 text-slate-300 text-xs font-mono"
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  </div>
+                )}
+
+                        {/* Compact Work Mode & Compensation Strip */}
+                        {(op.work_mode || op.payment_info) && (
+                          <div className="grid grid-cols-2 gap-2 font-mono text-[10px]">
+                            <div className="px-2.5 py-1.5 rounded-lg bg-white/[0.02] border border-white/5">
+                              <span className="text-slate-400 block text-[9px] uppercase">Mode</span>
+                              <span className="text-cyan-300 font-bold uppercase truncate block">{op.work_mode || 'Remote'}</span>
+                            </div>
+                            <div className="px-2.5 py-1.5 rounded-lg bg-white/[0.02] border border-white/5">
+                              <span className="text-slate-400 block text-[9px] uppercase">Payment</span>
+                              <span className="text-emerald-300 font-bold truncate block">{op.payment_info || 'Standard'}</span>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Highlights Preview (Shows up to 3 items consistently across all cards) */}
+                        {visibleHighlights.length > 0 && (
+                          <div className="space-y-1.5">
+                            <div className="text-[10px] font-mono uppercase text-slate-400">Highlights</div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {visibleHighlights.map((f, idx) => (
+                                <span
+                                  key={idx}
+                                  className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[10px] text-emerald-300 font-mono truncate max-w-[200px]"
+                                  title={f}
+                                >
+                                  • {f}
+                                </span>
+                              ))}
+                              {remainingHighlights > 0 && (
+                                <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] text-slate-400 font-mono">
+                                  +{remainingHighlights} more
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
 
-                      {/* Bottom Footer: Reply Email Button & Received Timestamp */}
-                      <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 font-mono text-xs mt-3">
-                        <a
-                          href={`mailto:${inq.email}?subject=${encodeURIComponent(replySubject)}&body=${encodeURIComponent(
-                            replyBody
-                          )}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500/20 to-blue-600/20 hover:from-cyan-500/30 hover:to-blue-600/30 text-cyan-300 border border-cyan-500/30 text-xs font-mono font-bold flex items-center justify-center gap-2 transition-all shadow-md group cursor-pointer"
-                          title="Click to open email client with pre-filled subject, inquiry code, and response template"
+                      <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2 flex-wrap">
+                        <button
+                          onClick={() => setSelectedOppForApps(op)}
+                          className="px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-mono flex items-center gap-1.5 cursor-pointer font-bold"
                         >
-                          <Mail className="w-3.5 h-3.5 text-cyan-400 group-hover:scale-110 transition-transform" />
-                          Reply via Pre-defined Email
-                        </a>
+                          <FileSpreadsheet className="w-3.5 h-3.5" /> Applications ({applicantCount})
+                        </button>
 
-                        <div className="text-[10px] font-mono text-slate-500 text-right shrink-0">
-                          Received: {new Date(inq.created_at).toLocaleString()}
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleShareOpportunityCard(op)}
+                            className={`px-2.5 py-1.5 rounded-lg border text-xs font-mono flex items-center gap-1 cursor-pointer transition-all ${
+                              sharedOppId === op.id
+                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                : 'bg-white/5 hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border-white/10'
+                            }`}
+                            title="Share Opportunity (Same as Public Share)"
+                          >
+                            {sharedOppId === op.id ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
+                            <span>{sharedOppId === op.id ? 'Copied' : 'Share'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEditOpportunityClick(op)}
+                            disabled={loadingEditOppId === op.id}
+                            className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-purple-500/20 text-slate-300 hover:text-purple-300 border border-white/10 text-xs font-mono flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            {loadingEditOppId === op.id ? (
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Edit className="w-3.5 h-3.5" />
+                            )}
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteOpportunity(op.id, op.title)}
+                            className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
+                            title="Delete Opportunity"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -6077,1044 +6757,79 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                 })}
               </div>
             )}
-          </div>
-        )}
 
-        {/* TAB 3: NEWSLETTER SUBSCRIBERS */}
-        {activeTab === 'google-group' && (
-          <AdminGoogleGroupTab showToast={addToast} showConfirm={showConfirm} />
-        )}
-
-        {activeTab === 'subscribers' && (() => {
-          const pageActiveList = subscribers.filter((s) => s.status !== 'unsubscribed');
-          const pageUnsubList = subscribers.filter((s) => s.status === 'unsubscribed');
-          const fromRecord = subFilteredTotal === 0 ? 0 : (subCurrentPage - 1) * subPageSize + 1;
-          const toRecord = Math.min(subCurrentPage * subPageSize, subFilteredTotal);
-
-          return (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Total Subscribers</span>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-3xl font-extrabold text-white block">{subTotalCount}</span>
-                      <span className="text-xs font-mono text-slate-400">Total in DB</span>
-                    </div>
-                    <div className="text-[11px] font-mono flex items-center gap-2 pt-0.5">
-                      <span className="text-emerald-400 font-bold">Active: {subActiveCount}</span>
-                      <span className="text-slate-600">&bull;</span>
-                      <span className="text-rose-400 font-bold">Unsubscribed: {subUnsubscribedCount}</span>
-                    </div>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                    <Sparkles className="w-5 h-5" />
-                  </div>
-                </div>
-
-                <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Database Storage Status</span>
-                    <span className="text-sm font-bold text-white block font-mono">Supabase "subscribers"</span>
-                    <span className="text-[10px] font-mono text-emerald-400 block">Server-side pagination active</span>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    <Cloud className="w-5 h-5" />
-                  </div>
-                </div>
-
-                <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Quick Refresh Actions</span>
-                    <span className="text-sm font-bold text-white block font-mono">Supabase Sync</span>
-                    <span className="text-[10px] font-mono text-purple-400 block">Pull live submissions</span>
-                  </div>
-                  <button
-                    onClick={() => loadSubscribers(subCurrentPage, subPageSize, subStatusFilter, appliedSubSearch)}
-                    disabled={isSubLoading}
-                    className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-xs font-mono text-slate-300 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all disabled:opacity-50"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isSubLoading ? 'animate-spin' : ''}`} /> Refresh
-                  </button>
-                </div>
-              </div>
-
-              {/* Add New Subscriber Header Bar */}
-              <div className="glass-panel p-6 rounded-2xl border border-white/10 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
-                  <div>
-                    <h4 className="text-sm font-bold font-display text-white">Add New Newsletter Subscriber</h4>
-                    <p className="text-xs font-mono text-slate-400 mt-0.5">Manual subscriber enrollment &amp; data export</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (pageActiveList.length === 0) {
-                          addToast('No active subscriber emails on current page to copy.', 'warning');
-                          return;
-                        }
-                        const emailList = pageActiveList.map((s) => s.email).filter(Boolean).join(', ');
-                        navigator.clipboard.writeText(emailList).then(() => {
-                          addToast(`Copied ${pageActiveList.length} page active email(s) to clipboard!`, 'success');
-                        }).catch(() => {
-                          addToast('Failed to copy emails to clipboard.', 'error');
-                        });
-                      }}
-                      disabled={pageActiveList.length === 0}
-                      className="px-3.5 py-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                      title="Copy current page active subscriber emails to clipboard"
-                    >
-                      <Copy className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Copy Page Active Emails ({pageActiveList.length})</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSubStatusFilter('unsubscribed');
-                        setSubCurrentPage(1);
-                        loadSubscribers(1, subPageSize, 'unsubscribed', appliedSubSearch);
-                        setIsUnsubscribeLogOpen(true);
-                      }}
-                      className="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 font-mono text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-lg"
-                      title="View unsubscribed users log"
-                    >
-                      <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
-                      <span>Unsubscribe Log ({subUnsubscribedCount})</span>
-                    </button>
-
-                    <ExportButton
-                      sectionId="newsletter"
-                      dataset={subscribers}
-                      showToast={(msg, type) => addToast(msg, type)}
-                    />
-                  </div>
-                </div>
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!newSubEmail || !newSubEmail.trim()) return;
-                    setSubBatchResult(null);
-                    try {
-                      const res = await subscriberApi.subscribe(newSubEmail);
-                      const resData = res.data;
-                      if (resData.summary) {
-                        setSubBatchResult(resData.summary);
-                        if (resData.summary.addedCount > 0) {
-                          addToast(`Enrolled/reactivated ${resData.summary.addedCount} subscriber(s)!`, 'success');
-                        }
-                        if (resData.summary.skippedCount > 0) {
-                          addToast(`${resData.summary.skippedCount} email(s) were already active in your database and skipped.`, 'warning');
-                        }
-                      } else {
-                        addToast(resData.message || 'Subscriber processed successfully', 'success');
-                      }
-                      setNewSubEmail('');
-                      await loadSubscribers();
-                    } catch (err: any) {
-                      const errSummary = err.response?.data?.summary;
-                      if (errSummary) {
-                        setSubBatchResult(errSummary);
-                      }
-                      addToast(err.response?.data?.message || 'Error processing subscriber emails', 'error');
-                    }
-                  }}
-                  className="space-y-3"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                      <label className="text-xs font-mono text-slate-300 font-semibold flex items-center gap-1.5">
-                        <Mail className="w-3.5 h-3.5 text-cyan-400" />
-                        Paste Email Address(es) (Single or Bulk / Copy-Pasted):
-                      </label>
-                      {(() => {
-                        if (!newSubEmail) return null;
-                        const rawTokens = newSubEmail.split(/[,\s\n\r;]+/);
-                        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-                        const set = new Set<string>();
-                        for (let t of rawTokens) {
-                          const clean = t.trim().toLowerCase().replace(/^["'<\(\[]+|["'>\)\],.]+$/g, '').trim();
-                          if (clean && emailRegex.test(clean)) {
-                            set.add(clean);
-                          }
-                        }
-                        return set.size > 0 ? (
-                          <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-mono text-[11px] font-bold">
-                            ⚡ {set.size} Valid Email{set.size > 1 ? 's' : ''} Detected
-                          </span>
-                        ) : null;
-                      })()}
-                    </div>
-                    <textarea
-                      rows={3}
-                      placeholder="Paste single or multiple email addresses separated by commas, spaces, or line breaks (e.g. user1@company.com, user2@company.com)..."
-                      value={newSubEmail}
-                      onChange={(e) => setNewSubEmail(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-white/[0.04] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 placeholder-slate-500 transition-all resize-y min-h-[85px]"
-                    ></textarea>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono text-slate-400">
-                      💡 Supports multi-line copy-paste from Excel/Notepad or comma-separated lists. Unsubscribed emails will be safely reactivated.
+            {/* Server-Side Low-Egress Pagination Bar (Default 3 / page) */}
+            {oppFilteredTotal > 0 && (
+              <div className="glass-panel p-4 sm:p-5 rounded-2xl border border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 font-mono text-xs">
+                <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 w-full md:w-auto">
+                  <span className="text-slate-400">
+                    Showing{' '}
+                    <span className="text-white font-bold">
+                      {(oppCurrentPage - 1) * oppPageSize + 1}
                     </span>
-                    <div className="flex items-center gap-2">
-                      {newSubEmail && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNewSubEmail('');
-                            setSubBatchResult(null);
-                          }}
-                          className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white font-mono text-xs transition-all cursor-pointer"
-                        >
-                          Clear
-                        </button>
-                      )}
-                      <button
-                        type="submit"
-                        disabled={!newSubEmail.trim()}
-                        className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs shrink-0 flex items-center gap-1.5 transition-all shadow-lg shadow-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        <Plus className="w-4 h-4" /> Add Subscriber(s)
-                      </button>
-                    </div>
-                  </div>
-                </form>
-
-                {/* Batch Processing Result Breakdown Card */}
-                {subBatchResult && (
-                  <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 space-y-3 font-mono text-xs animate-fade-in mt-3">
-                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                      <span className="font-bold text-white uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Batch Processing Summary
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setSubBatchResult(null)}
-                        className="text-slate-400 hover:text-white text-[11px] cursor-pointer"
-                      >
-                        ✕ Close Summary
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-                        <div className="text-[10px] text-emerald-300/80 uppercase font-bold">New / Reactivated Emails</div>
-                        <div className="text-lg font-black">{subBatchResult.addedCount}</div>
-                      </div>
-                      <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400">
-                        <div className="text-[10px] text-amber-300/80 uppercase font-bold">Already Active (Skipped)</div>
-                        <div className="text-lg font-black">{subBatchResult.skippedCount}</div>
-                      </div>
-                      <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400">
-                        <div className="text-[10px] text-rose-300/80 uppercase font-bold">Invalid Format (Skipped)</div>
-                        <div className="text-lg font-black">{subBatchResult.invalidCount}</div>
-                      </div>
-                    </div>
-
-                    {subBatchResult.skippedEmails && subBatchResult.skippedEmails.length > 0 && (
-                      <div className="p-3 rounded-lg bg-amber-500/5 border border-amber-500/20 space-y-1">
-                        <div className="text-amber-300 font-bold text-[11px]">
-                          ⚠️ Already Active in Database ({subBatchResult.skippedEmails.length}):
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {subBatchResult.skippedEmails.map((email) => (
-                            <span key={email} className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/30 text-[11px]">
-                              {email}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {subBatchResult.addedEmails && subBatchResult.addedEmails.length > 0 && (
-                      <div className="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20 space-y-1">
-                        <div className="text-emerald-400 font-bold text-[11px]">
-                          ✅ Successfully Enrolled / Reactivated ({subBatchResult.addedEmails.length}):
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {subBatchResult.addedEmails.map((email) => (
-                            <span key={email} className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 text-[11px]">
-                              {email}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {subBatchResult.invalidEmails && subBatchResult.invalidEmails.length > 0 && (
-                      <div className="p-3 rounded-lg bg-rose-500/5 border border-rose-500/20 space-y-1">
-                        <div className="text-rose-400 font-bold text-[11px]">
-                          🚫 Invalid Email Format ({subBatchResult.invalidEmails.length}):
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {subBatchResult.invalidEmails.map((email) => (
-                            <span key={email} className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-300 border border-rose-500/30 text-[11px]">
-                              {email}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Editing Subscriber Modal */}
-              {editingSub && (
-                <div className="glass-panel p-6 rounded-2xl border border-cyan-500/40 space-y-4 bg-black/80">
-                  <h4 className="text-sm font-bold text-white">Modify Subscriber Email</h4>
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      try {
-                        await subscriberApi.update(editingSub.id, editingSub.email);
-                        setEditingSub(null);
-                        await loadSubscribers();
-                        showStatus('Subscriber email updated!');
-                      } catch (err: any) {
-                        showStatus(err.response?.data?.message || 'Error updating subscriber');
-                      }
-                    }}
-                    className="flex gap-3 max-w-lg"
-                  >
-                    <input
-                      type="email"
-                      required
-                      value={editingSub.email}
-                      onChange={(e) => setEditingSub({ ...editingSub, email: e.target.value })}
-                      className="w-full px-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400"
-                    />
-                    <button
-                      type="submit"
-                      className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shrink-0"
-                    >
-                      Save Changes
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingSub(null)}
-                      className="px-4 py-2.5 rounded-xl bg-white/5 text-slate-300 text-xs font-mono"
-                    >
-                      Cancel
-                    </button>
-                  </form>
-                </div>
-              )}
-
-              {/* Unsubscribe Log Drawer Modal */}
-              {isUnsubscribeLogOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in font-sans">
-                  <div className="glass-panel p-6 sm:p-7 rounded-3xl border border-rose-500/40 max-w-2xl w-full relative space-y-5 bg-[#090d16]/95 text-slate-200 shadow-2xl shadow-rose-950/40">
-                    <button
-                      onClick={() => setIsUnsubscribeLogOpen(false)}
-                      className="absolute top-5 right-5 p-2 rounded-xl text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 transition-all cursor-pointer"
-                      title="Close Log"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-
-                    <div className="flex items-center gap-3 border-b border-white/10 pb-4">
-                      <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400">
-                        <ShieldAlert className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-bold font-display text-white">UNSUBSCRIBE LOG</h3>
-                        <p className="text-xs font-mono text-slate-400 mt-0.5">
-                          Total Unsubscribed in Database: <strong className="text-rose-400">{subUnsubscribedCount}</strong>
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="relative">
-                      <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="text"
-                        placeholder="Filter unsubscribed email log..."
-                        value={unsubLogSearch}
-                        onChange={(e) => setUnsubLogSearch(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-rose-400"
-                      />
-                    </div>
-
-                    <div className="max-h-96 overflow-y-auto space-y-2.5 pr-1 font-mono text-xs">
-                      {pageUnsubList.length === 0 ? (
-                        <div className="p-8 text-center text-slate-400 space-y-1">
-                          <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
-                          <div>No unsubscribed users on current view.</div>
-                          <div className="text-[10px] text-slate-500">
-                            {subUnsubscribedCount > 0 ? `Switch to the "Unsubscribed" filter tab to view all ${subUnsubscribedCount} records.` : 'All subscribers are currently active!'}
-                          </div>
-                        </div>
-                      ) : (
-                        pageUnsubList
-                          .filter((u) => (u.email || '').toLowerCase().includes(unsubLogSearch.toLowerCase().trim()))
-                          .map((u) => (
-                            <div key={u.id} className="p-3.5 rounded-xl bg-rose-500/5 border border-rose-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                              <div>
-                                <div className="font-bold text-white text-xs">{u.email}</div>
-                                <div className="text-[11px] text-rose-300/80 mt-0.5">
-                                  Unsubscribed: {u.unsubscribed_at ? `${new Date(u.unsubscribed_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}, ${new Date(u.unsubscribed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : new Date(u.subscribed_at).toLocaleDateString()}
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-bold">
-                                  🔴 UNSUBSCRIBED
-                                </span>
-                                <button
-                                  onClick={() => {
-                                    navigator.clipboard.writeText(u.email);
-                                    addToast(`Copied ${u.email} to clipboard!`, 'success');
-                                  }}
-                                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 cursor-pointer"
-                                  title="Copy Email"
-                                >
-                                  <Copy className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                          ))
-                      )}
-                    </div>
-
-                    <div className="pt-2 border-t border-white/10 flex justify-end">
-                      <button
-                        onClick={() => setIsUnsubscribeLogOpen(false)}
-                        className="px-5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-mono text-xs font-bold cursor-pointer"
-                      >
-                        Close Log
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Dedicated Subscriber Search & Status Filter Control Bar */}
-              <div className="glass-panel p-4 sm:p-5 rounded-2xl border border-white/10 space-y-3">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  {/* Status Filter Badges */}
-                  <div className="flex items-center gap-1.5 font-mono text-xs overflow-x-auto pb-1 md:pb-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSubStatusFilter('all');
-                        setSubCurrentPage(1);
-                        loadSubscribers(1, subPageSize, 'all', appliedSubSearch);
-                      }}
-                      className={`px-3 py-1.5 rounded-xl border transition-all cursor-pointer font-bold shrink-0 ${
-                        subStatusFilter === 'all'
-                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 shadow-md shadow-cyan-500/10'
-                          : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10 hover:text-white'
-                      }`}
-                    >
-                      All ({subTotalCount})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSubStatusFilter('active');
-                        setSubCurrentPage(1);
-                        loadSubscribers(1, subPageSize, 'active', appliedSubSearch);
-                      }}
-                      className={`px-3 py-1.5 rounded-xl border transition-all cursor-pointer font-bold shrink-0 ${
-                        subStatusFilter === 'active'
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-md shadow-emerald-500/10'
-                          : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10 hover:text-white'
-                      }`}
-                    >
-                      Active ({subActiveCount})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSubStatusFilter('unsubscribed');
-                        setSubCurrentPage(1);
-                        loadSubscribers(1, subPageSize, 'unsubscribed', appliedSubSearch);
-                      }}
-                      className={`px-3 py-1.5 rounded-xl border transition-all cursor-pointer font-bold shrink-0 ${
-                        subStatusFilter === 'unsubscribed'
-                          ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 shadow-md shadow-rose-500/10'
-                          : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10 hover:text-white'
-                      }`}
-                    >
-                      Unsubscribed ({subUnsubscribedCount})
-                    </button>
-                  </div>
-
-                  {/* Search Form with Search Button */}
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const query = subSearchInput.trim();
-                      setAppliedSubSearch(query);
-                      setSubCurrentPage(1);
-                      loadSubscribers(1, subPageSize, subStatusFilter, query);
-                    }}
-                    className="flex items-center gap-2 w-full md:w-auto"
-                  >
-                    <div className="relative flex-1 md:w-80">
-                      <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="text"
-                        placeholder="Search subscriber email address..."
-                        value={subSearchInput}
-                        onChange={(e) => setSubSearchInput(e.target.value)}
-                        className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 placeholder-slate-500 transition-all"
-                      />
-                      {subSearchInput && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSubSearchInput('');
-                            setAppliedSubSearch('');
-                            setSubCurrentPage(1);
-                            loadSubscribers(1, subPageSize, subStatusFilter, '');
-                          }}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-mono"
-                          title="Clear search"
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-bold font-mono text-xs transition-all shadow-md shadow-cyan-500/20 shrink-0 flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Search className="w-3.5 h-3.5" />
-                      <span>Search</span>
-                    </button>
-                  </form>
-                </div>
-
-                {/* Active Filters Summary Indicator */}
-                {(appliedSubSearch || subStatusFilter !== 'all') && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5 text-[11px] font-mono text-slate-400">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span>Filtering by:</span>
-                      {appliedSubSearch && (
-                        <span className="px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-bold">
-                          Email: "{appliedSubSearch}"
-                        </span>
-                      )}
-                      {subStatusFilter !== 'all' && (
-                        <span className="px-2 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/30 text-purple-300 font-bold uppercase">
-                          Status: {subStatusFilter}
-                        </span>
-                      )}
-                      <span className="text-slate-400">({subFilteredTotal} matching in DB)</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSubSearchInput('');
-                        setAppliedSubSearch('');
-                        setSubStatusFilter('all');
-                        setSubCurrentPage(1);
-                        loadSubscribers(1, subPageSize, 'all', '');
-                      }}
-                      className="text-cyan-400 hover:text-cyan-300 underline cursor-pointer font-bold"
-                    >
-                      Reset Filters
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Subscriber List Grid */}
-              {isSubLoading ? (
-                <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
-                  <RefreshCw className="w-8 h-8 text-cyan-400 mx-auto animate-spin" />
-                  <p className="text-xs font-mono text-slate-400">Loading subscribers from Supabase...</p>
-                </div>
-              ) : subscribers.length === 0 ? (
-                <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
-                  <Sparkles className="w-10 h-10 text-slate-500 mx-auto" />
-                  <h4 className="text-base font-bold text-white">No Matching Subscribers Found</h4>
-                  <p className="text-xs font-mono text-slate-400">
-                    Subscribers joining via website form or manual entry will be listed here.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {subscribers.map((sub) => {
-                    const isUnsub = sub.status === 'unsubscribed';
-                    return (
-                      <div
-                        key={sub.id}
-                        className={`glass-panel p-4 rounded-2xl transition-all flex items-center justify-between gap-3 relative overflow-hidden ${
-                          isUnsub
-                            ? 'border border-rose-500/40 bg-rose-950/10 shadow-lg shadow-rose-950/20'
-                            : 'border border-white/10 hover:border-cyan-500/30'
-                        }`}
-                      >
-                        <div className="space-y-1.5 min-w-0">
-                          <div className="font-mono text-xs text-white font-bold truncate" title={sub.email}>
-                            {sub.email}
-                          </div>
-
-                          {isUnsub ? (
-                            <div className="space-y-0.5">
-                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-400 font-mono text-[10px] font-bold">
-                                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />
-                                🔴 UNSUBSCRIBED
-                              </div>
-                              <div className="text-[10px] font-mono text-rose-300/80">
-                                Unsubscribed: {sub.unsubscribed_at ? `${new Date(sub.unsubscribed_at).toLocaleDateString()} • ${new Date(sub.unsubscribed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : new Date(sub.subscribed_at).toLocaleDateString()}
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="text-[10px] font-mono text-slate-400">
-                              Subscribed: {new Date(sub.subscribed_at).toLocaleDateString()}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex gap-1.5 shrink-0 z-10">
-                          <button
-                            onClick={() => {
-                              navigator.clipboard.writeText(sub.email);
-                              addToast(`Copied ${sub.email} to clipboard!`, 'success');
-                            }}
-                            className="p-2 rounded-lg bg-white/5 hover:bg-purple-500/20 text-slate-300 hover:text-purple-300 border border-white/10 cursor-pointer transition-colors"
-                            title="Copy Email Address"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => setEditingSub({ id: sub.id, email: sub.email })}
-                            className="p-2 rounded-lg bg-white/5 hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-white/10 cursor-pointer transition-colors"
-                            title="Edit Subscriber"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => {
-                              showConfirm(
-                                'Delete Newsletter Subscriber',
-                                `Are you sure you want to remove subscriber "${sub.email}"?`,
-                                async () => {
-                                  try {
-                                    await subscriberApi.delete(sub.id);
-                                    showStatus('Subscriber deleted!');
-                                    await loadSubscribers();
-                                  } catch (e) {
-                                    showStatus('Error deleting subscriber');
-                                  }
-                                },
-                                { confirmText: 'Yes, Remove Subscriber', intent: 'danger' }
-                              );
-                            }}
-                            className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer transition-colors"
-                            title="Delete Subscriber"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Responsive Server-Side Pagination Bar */}
-              {subFilteredTotal > 0 && (
-                <div className="glass-panel p-4 sm:p-5 rounded-2xl border border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 font-mono text-xs">
-                  {/* Left: Record Range and Page Size */}
-                  <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 w-full md:w-auto">
-                    <span className="text-slate-400">
-                      Showing <span className="text-white font-bold">{fromRecord}</span>–
-                      <span className="text-white font-bold">{toRecord}</span> of{' '}
-                      <span className="text-cyan-400 font-bold">{subFilteredTotal}</span> subscribers
-                    </span>
-
-                    <div className="flex items-center gap-2 pl-2 border-l border-white/10">
-                      <span className="text-slate-400">Page Size:</span>
-                      <select
-                        value={subPageSize}
-                        onChange={(e) => {
-                          const newSize = Number(e.target.value);
-                          setSubPageSize(newSize);
-                          setSubCurrentPage(1);
-                          loadSubscribers(1, newSize, subStatusFilter, appliedSubSearch);
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
-                      >
-                        <option value={25} className="bg-[#0b0f19]">25 / page</option>
-                        <option value={50} className="bg-[#0b0f19]">50 / page</option>
-                        <option value={100} className="bg-[#0b0f19]">100 / page</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Right: Previous / Page Number / Next Buttons */}
-                  <div className="flex items-center gap-2 w-full md:w-auto justify-center md:justify-end">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (subCurrentPage > 1 && !isSubLoading) {
-                          const prev = subCurrentPage - 1;
-                          setSubCurrentPage(prev);
-                          loadSubscribers(prev, subPageSize, subStatusFilter, appliedSubSearch);
-                        }
-                      }}
-                      disabled={subCurrentPage <= 1 || isSubLoading}
-                      className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all cursor-pointer"
-                      title="Previous Page"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                      <span className="hidden sm:inline">Previous</span>
-                    </button>
-
-                    <div className="px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-bold shrink-0">
-                      Page {subCurrentPage} of {Math.max(1, subTotalPages)}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (subCurrentPage < subTotalPages && !isSubLoading) {
-                          const next = subCurrentPage + 1;
-                          setSubCurrentPage(next);
-                          loadSubscribers(next, subPageSize, subStatusFilter, appliedSubSearch);
-                        }
-                      }}
-                      disabled={subCurrentPage >= subTotalPages || isSubLoading}
-                      className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all cursor-pointer"
-                      title="Next Page"
-                    >
-                      <span className="hidden sm:inline">Next</span>
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })()}
-
-        {/* TAB 3.55: REVIEWS MANAGEMENT */}
-        {activeTab === 'reviews' && (
-          <AdminReviewsTab onAddToast={addToast} onReviewsChange={setAdminReviews} />
-        )}
-
-        {/* TAB 3.58: SUPPORT CONTRIBUTIONS & PAYMENT COLLECTIONS */}
-        {activeTab === 'support-contributions' && (
-          <AdminSupportContributionsPage showToast={addToast} />
-        )}
-
-        {/* TAB 3.59: CASHFREE PAYMENT LINKS MANAGEMENT */}
-        {activeTab === 'payment-links' && (
-          <AdminPaymentLinksPage showToast={addToast} />
-        )}
-
-        {/* TAB 3.595: CLOUDFLARE D1 PAYMENT MANAGEMENT */}
-        {activeTab === 'payment-management' && (
-          <AdminPaymentManagementPage addToast={addToast} showConfirm={showConfirm} />
-        )}
-
-        {/* TAB 3.6: ENTERPRISE SUPPORT TICKETS MANAGEMENT */}
-        {activeTab === 'support-tickets' && (
-          <div className="space-y-6">
-            {/* Top Metric Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Total Support Tickets</span>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold text-white block">{supportTicketTotalCount}</span>
-                    <span className="text-xs font-mono text-slate-400">Registered in DB</span>
-                  </div>
-                  <span className="text-[10px] font-mono text-cyan-400 block">Server-Side Paginated</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                  <LifeBuoy className="w-5 h-5" />
-                </div>
-              </div>
-
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Actionable / Open Tickets</span>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold text-amber-400 block">{supportTicketOpenCount}</span>
-                    <span className="text-xs font-mono text-slate-400">Needs Resolution</span>
-                  </div>
-                  <span className="text-[10px] font-mono text-emerald-400 block">
-                    {supportTicketTotalCount - supportTicketOpenCount} Resolved
+                    –
+                    <span className="text-white font-bold">
+                      {Math.min(oppCurrentPage * oppPageSize, oppFilteredTotal)}
+                    </span>{' '}
+                    of <span className="text-cyan-400 font-bold">{oppFilteredTotal}</span> opportunities
                   </span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                  <AlertCircle className="w-5 h-5" />
-                </div>
-              </div>
 
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Helpdesk Engine Status</span>
-                  <span className="text-sm font-bold text-white block font-mono">Supabase "support_tickets"</span>
-                  <span className="text-[10px] font-mono text-emerald-400 block">● Live Realtime Sync Active</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => loadSupportTickets(supportTicketPage, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, appliedSupportTicketSearch)}
-                  disabled={isLoadingSupportTickets}
-                  className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-xs font-mono text-slate-300 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isLoadingSupportTickets ? 'animate-spin' : ''}`} /> Refresh
-                </button>
-              </div>
-            </div>
-
-            {/* Header & Filter Controls Bar */}
-            <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-base font-bold text-white font-display flex items-center gap-2">
-                    <LifeBuoy className="w-5 h-5 text-cyan-400" /> Enterprise Support Tickets Registry
-                  </h3>
-                  <p className="text-xs font-mono text-slate-400 mt-1">
-                    Internal helpdesk support tickets dispatched from HR, Team Member, and Guest portals.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono text-slate-400">Rows:</span>
-                  <select
-                    value={supportTicketPageSize}
-                    onChange={(e) => {
-                      const newSize = Number(e.target.value);
-                      setSupportTicketPageSize(newSize);
-                      loadSupportTickets(1, newSize, supportTicketStatusFilter, supportTicketCategoryFilter, appliedSupportTicketSearch);
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
-                  >
-                    <option value={25} className="bg-[#090d16] text-white">25 / page</option>
-                    <option value={50} className="bg-[#090d16] text-white">50 / page</option>
-                    <option value={100} className="bg-[#090d16] text-white">100 / page</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Search and Filters Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-white/5">
-                {/* Search input */}
-                <div className="sm:col-span-6 relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Search by ticket ID, sender, email, subject..."
-                    value={supportTicketSearch}
-                    onChange={(e) => setSupportTicketSearch(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        setAppliedSupportTicketSearch(supportTicketSearch);
-                        loadSupportTickets(1, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, supportTicketSearch);
-                      }
-                    }}
-                    className="w-full pl-10 pr-20 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-xs placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
-                  />
-                  <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                    {supportTicketSearch && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSupportTicketSearch('');
-                          setAppliedSupportTicketSearch('');
-                          loadSupportTickets(1, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, '');
-                        }}
-                        className="p-1 rounded-lg text-slate-400 hover:text-white"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAppliedSupportTicketSearch(supportTicketSearch);
-                        loadSupportTickets(1, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, supportTicketSearch);
+                  <div className="flex items-center gap-2 pl-2 border-l border-white/10">
+                    <span className="text-slate-400">Page Size:</span>
+                    <select
+                      value={oppPageSize}
+                      onChange={(e) => {
+                        const newSize = Number(e.target.value);
+                        setOppPageSize(newSize);
+                        setOppCurrentPage(1);
+                        loadOpportunitiesPage(1, newSize, appliedOppSearch);
                       }}
-                      className="px-2 py-0.5 rounded-lg bg-cyan-500/20 text-cyan-300 text-[10px] font-mono font-bold hover:bg-cyan-500/30 cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
                     >
-                      Find
-                    </button>
+                      <option value={3} className="bg-[#0b0f19]">3 / page</option>
+                      <option value={6} className="bg-[#0b0f19]">6 / page</option>
+                      <option value={9} className="bg-[#0b0f19]">9 / page</option>
+                    </select>
                   </div>
                 </div>
 
-                {/* Status filter */}
-                <div className="sm:col-span-3">
-                  <select
-                    value={supportTicketStatusFilter}
-                    onChange={(e) => {
-                      const newStatus = e.target.value;
-                      setSupportTicketStatusFilter(newStatus);
-                      loadSupportTickets(1, supportTicketPageSize, newStatus, supportTicketCategoryFilter, appliedSupportTicketSearch);
-                    }}
-                    className="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
-                  >
-                    <option value="all" className="bg-[#090d16] text-white">All Statuses</option>
-                    <option value="Open" className="bg-[#090d16] text-amber-300">● Open</option>
-                    <option value="In Progress" className="bg-[#090d16] text-cyan-300">● In Progress</option>
-                    <option value="Resolved" className="bg-[#090d16] text-emerald-300">● Resolved</option>
-                  </select>
-                </div>
-
-                {/* Category filter */}
-                <div className="sm:col-span-3">
-                  <select
-                    value={supportTicketCategoryFilter}
-                    onChange={(e) => {
-                      const newCat = e.target.value;
-                      setSupportTicketCategoryFilter(newCat);
-                      loadSupportTickets(1, supportTicketPageSize, supportTicketStatusFilter, newCat, appliedSupportTicketSearch);
-                    }}
-                    className="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
-                  >
-                    <option value="all" className="bg-[#090d16] text-white">All Categories</option>
-                    <option value="Technical Issue" className="bg-[#090d16] text-white">Technical Issue</option>
-                    <option value="Account Access" className="bg-[#090d16] text-white">Account Access</option>
-                    <option value="Billing & Payments" className="bg-[#090d16] text-white">Billing & Payments</option>
-                    <option value="General Inquiry" className="bg-[#090d16] text-white">General Inquiry</option>
-                    <option value="HR & Roster" className="bg-[#090d16] text-white">HR & Roster</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Tickets Grid / Empty State */}
-            {isLoadingSupportTickets ? (
-              <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3 font-mono">
-                <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin mx-auto" />
-                <p className="text-xs text-slate-400">Loading support tickets from Supabase...</p>
-              </div>
-            ) : supportTickets.length === 0 ? (
-              <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3 font-mono">
-                <LifeBuoy className="w-10 h-10 text-slate-500 mx-auto" />
-                <h4 className="text-base font-bold text-white">No Support Tickets Found</h4>
-                <p className="text-xs text-slate-400">
-                  {appliedSupportTicketSearch || supportTicketStatusFilter !== 'all' || supportTicketCategoryFilter !== 'all'
-                    ? 'No tickets match the current search filters. Try clearing filters.'
-                    : 'Tickets submitted via the Support Portal footer helpdesk will be stored and alerted here.'}
-                </p>
-                {(appliedSupportTicketSearch || supportTicketStatusFilter !== 'all' || supportTicketCategoryFilter !== 'all') && (
+                <div className="flex items-center gap-2 w-full md:w-auto justify-center md:justify-end">
                   <button
                     type="button"
                     onClick={() => {
-                      setSupportTicketSearch('');
-                      setAppliedSupportTicketSearch('');
-                      setSupportTicketStatusFilter('all');
-                      setSupportTicketCategoryFilter('all');
-                      loadSupportTickets(1, supportTicketPageSize, 'all', 'all', '');
+                      if (oppCurrentPage > 1 && !isOppLoading) {
+                        const prev = oppCurrentPage - 1;
+                        setOppCurrentPage(prev);
+                        loadOpportunitiesPage(prev, oppPageSize, appliedOppSearch);
+                      }
                     }}
-                    className="px-4 py-2 rounded-xl bg-cyan-500/20 text-cyan-300 text-xs font-mono font-bold hover:bg-cyan-500/30 transition-all cursor-pointer inline-flex items-center gap-1.5"
+                    disabled={oppCurrentPage <= 1 || isOppLoading}
+                    className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all cursor-pointer"
+                    title="Previous Page"
                   >
-                    Clear All Filters
+                    <ChevronLeft className="w-4 h-4" />
+                    <span className="hidden sm:inline">Previous</span>
                   </button>
-                )}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 font-mono">
-                {supportTickets.map((t, idx) => (
-                  <div
-                    key={t.ticket_id || t.id || idx}
-                    className="glass-panel p-5 rounded-2xl border border-white/10 space-y-3 hover:border-cyan-500/30 transition-all"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span className="px-3 py-1 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold text-xs">
-                          🎫 {t.ticket_id || t.id}
-                        </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] font-bold uppercase">
-                          {t.category || 'Technical Issue'}
-                        </span>
-                      </div>
 
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] text-slate-400">
-                          {new Date(t.created_at || t.createdAt || Date.now()).toLocaleString()}
-                        </span>
-                        <select
-                          value={t.status || 'Open'}
-                          onChange={async (e) => {
-                            const newStatus = e.target.value;
-                            try {
-                              await supportApi.updateStatus(t.ticket_id || t.id, newStatus);
-                              await loadSupportTickets();
-                              showStatus(`Updated ticket ${t.ticket_id || t.id} status to ${newStatus}`);
-                            } catch (err) {}
-                          }}
-                          className="px-2.5 py-1 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-[11px] focus:outline-none focus:border-cyan-400 cursor-pointer"
-                        >
-                          <option value="Open" className="bg-[#090d16] text-amber-300">● Open</option>
-                          <option value="In Progress" className="bg-[#090d16] text-cyan-300">● In Progress</option>
-                          <option value="Resolved" className="bg-[#090d16] text-emerald-300">● Resolved</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="text-xs text-slate-400">
-                        Submitted by: <strong className="text-white">{t.user_name || 'Staff Member'}</strong> (<span className="text-cyan-300">{t.user_email}</span>)
-                      </div>
-                      <div className="font-bold text-white text-sm tracking-wide pt-1">{t.subject}</div>
-                      <div className="text-xs text-slate-300 bg-white/[0.02] p-3 rounded-xl border border-white/5 whitespace-pre-wrap leading-relaxed">
-                        {t.message}
-                      </div>
-                    </div>
+                  <div className="px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-bold shrink-0">
+                    Page {oppCurrentPage} of {Math.max(1, oppTotalPages)}
                   </div>
-                ))}
-              </div>
-            )}
-
-            {/* Server-Side Pagination Bar */}
-            {supportTicketTotalCount > 0 && (
-              <div className="glass-panel p-4 rounded-2xl border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs">
-                <div className="text-slate-400">
-                  Showing <span className="text-white font-bold">{((supportTicketPage - 1) * supportTicketPageSize) + 1}</span> to <span className="text-white font-bold">{Math.min(supportTicketPage * supportTicketPageSize, supportTicketTotalCount)}</span> of <span className="text-cyan-400 font-bold">{supportTicketTotalCount}</span> total tickets
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-400 mr-2">
-                    Page <span className="text-white font-bold">{supportTicketPage}</span> of <span className="text-white font-bold">{supportTicketTotalPages}</span>
-                  </span>
 
                   <button
                     type="button"
-                    onClick={() => loadSupportTickets(1, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, appliedSupportTicketSearch)}
-                    disabled={supportTicketPage <= 1 || isLoadingSupportTickets}
-                    className="px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                    title="First Page"
+                    onClick={() => {
+                      if (oppCurrentPage < oppTotalPages && !isOppLoading) {
+                        const next = oppCurrentPage + 1;
+                        setOppCurrentPage(next);
+                        loadOpportunitiesPage(next, oppPageSize, appliedOppSearch);
+                      }
+                    }}
+                    disabled={oppCurrentPage >= oppTotalPages || isOppLoading}
+                    className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all cursor-pointer"
+                    title="Next Page"
                   >
-                    &laquo;
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => loadSupportTickets(supportTicketPage - 1, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, appliedSupportTicketSearch)}
-                    disabled={supportTicketPage <= 1 || isLoadingSupportTickets}
-                    className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center gap-1"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" /> Prev
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => loadSupportTickets(supportTicketPage + 1, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, appliedSupportTicketSearch)}
-                    disabled={supportTicketPage >= supportTicketTotalPages || isLoadingSupportTickets}
-                    className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center gap-1"
-                  >
-                    Next <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => loadSupportTickets(supportTicketTotalPages, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, appliedSupportTicketSearch)}
-                    disabled={supportTicketPage >= supportTicketTotalPages || isLoadingSupportTickets}
-                    className="px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                    title="Last Page"
-                  >
-                    &raquo;
+                    <span className="hidden sm:inline">Next</span>
+                    <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -7122,100 +6837,221 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
           </div>
         )}
 
-        {/* TAB 3.5: REAL-TIME BREVO SMTP EMAIL DISPATCHER & ENCRYPTED SUPABASE HISTORY */}
-        {activeTab === 'history' && (
-          <div className="space-y-6">
-            {emailSubTab === 'compose' ? (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setEmailSubTab('history')}
-                    className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-cyan-300 text-xs font-mono font-bold flex items-center gap-2 border border-white/10 transition-all cursor-pointer"
-                  >
-                    <ArrowLeft className="w-4 h-4" /> &larr; Back to Sent Logs &amp; History
-                  </button>
+                {/* Dedicated Subscriber Search & Status Filter Control Bar */}
+                <div className="glass-panel p-4 sm:p-5 rounded-2xl border border-white/10 space-y-3">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    {/* Status Filter Badges */}
+                    <div className="flex items-center gap-1.5 font-mono text-xs overflow-x-auto pb-1 md:pb-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubStatusFilter('all');
+                          setSubCurrentPage(1);
+                          loadSubscribers(1, subPageSize, 'all', appliedSubSearch);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl border transition-all cursor-pointer font-bold shrink-0 ${subStatusFilter === 'all'
+                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 shadow-md shadow-cyan-500/10'
+                          : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10 hover:text-white'
+                          }`}
+                      >
+                        All ({subTotalCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubStatusFilter('active');
+                          setSubCurrentPage(1);
+                          loadSubscribers(1, subPageSize, 'active', appliedSubSearch);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl border transition-all cursor-pointer font-bold shrink-0 ${subStatusFilter === 'active'
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-md shadow-emerald-500/10'
+                          : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10 hover:text-white'
+                          }`}
+                      >
+                        Active ({subActiveCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubStatusFilter('unsubscribed');
+                          setSubCurrentPage(1);
+                          loadSubscribers(1, subPageSize, 'unsubscribed', appliedSubSearch);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl border transition-all cursor-pointer font-bold shrink-0 ${subStatusFilter === 'unsubscribed'
+                          ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 shadow-md shadow-rose-500/10'
+                          : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10 hover:text-white'
+                          }`}
+                      >
+                        Unsubscribed ({subUnsubscribedCount})
+                      </button>
+                    </div>
+
+                    {/* Search Form with Search Button */}
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const query = subSearchInput.trim();
+                        setAppliedSubSearch(query);
+                        setSubCurrentPage(1);
+                        loadSubscribers(1, subPageSize, subStatusFilter, query);
+                      }}
+                      className="flex items-center gap-2 w-full md:w-auto"
+                    >
+                      <div className="relative flex-1 md:w-80">
+                        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          placeholder="Search subscriber email address..."
+                          value={subSearchInput}
+                          onChange={(e) => setSubSearchInput(e.target.value)}
+                          className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 placeholder-slate-500 transition-all"
+                        />
+                        {subSearchInput && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSubSearchInput('');
+                              setAppliedSubSearch('');
+                              setSubCurrentPage(1);
+                              loadSubscribers(1, subPageSize, subStatusFilter, '');
+                            }}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-mono"
+                            title="Clear search"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-bold font-mono text-xs transition-all shadow-md shadow-cyan-500/20 shrink-0 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                        <span>Search</span>
+                      </button>
+                    </form>
+                  </div>
+
+                  {/* Active Filters Summary Indicator */}
+                  {(appliedSubSearch || subStatusFilter !== 'all') && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5 text-[11px] font-mono text-slate-400">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>Filtering by:</span>
+                        {appliedSubSearch && (
+                          <span className="px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-bold">
+                            Email: "{appliedSubSearch}"
+                          </span>
+                        )}
+                        {subStatusFilter !== 'all' && (
+                          <span className="px-2 py-0.5 rounded-md bg-purple-500/10 border border-purple-500/30 text-purple-300 font-bold uppercase">
+                            Status: {subStatusFilter}
+                          </span>
+                        )}
+                        <span className="text-slate-400">({subFilteredTotal} matching in DB)</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubSearchInput('');
+                          setAppliedSubSearch('');
+                          setSubStatusFilter('all');
+                          setSubCurrentPage(1);
+                          loadSubscribers(1, subPageSize, 'all', '');
+                        }}
+                        className="text-cyan-400 hover:text-cyan-300 underline cursor-pointer font-bold"
+                      >
+                        Reset Filters
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <EnterpriseHREmailComposer
-                  showToast={(text, type) => addToast(text, '', type)}
-                  userProfile={adminProfile || { email: adminEmail, name: 'Admin', role: 'admin' }}
-                  onEmailSentSuccess={async () => {
-                    await loadEmailDrafts();
-                    await loadEmailHistory();
-                    setEmailSubTab('history');
-                  }}
-                />
-              </div>
-            ) : emailSubTab === 'drafts' ? (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setEmailSubTab('history')}
-                    className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-cyan-300 text-xs font-mono font-bold flex items-center gap-2 border border-white/10 transition-all cursor-pointer"
-                  >
-                    <ArrowLeft className="w-4 h-4" /> &larr; Back to Sent Logs &amp; History
-                  </button>
-                </div>
-                {emailDrafts.length === 0 ? (
+
+                {/* Subscriber List Grid */}
+                {isSubLoading ? (
                   <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
-                    <FileText className="w-10 h-10 text-slate-500 mx-auto" />
-                    <h4 className="text-base font-bold text-white">No Saved Email Drafts</h4>
+                    <RefreshCw className="w-8 h-8 text-cyan-400 mx-auto animate-spin" />
+                    <p className="text-xs font-mono text-slate-400">Loading subscribers from Supabase...</p>
+                  </div>
+                ) : subscribers.length === 0 ? (
+                  <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
+                    <Sparkles className="w-10 h-10 text-slate-500 mx-auto" />
+                    <h4 className="text-base font-bold text-white">No Matching Subscribers Found</h4>
                     <p className="text-xs font-mono text-slate-400">
-                      Drafts saved while composing will be securely stored in Supabase and listed here.
+                      Subscribers joining via website form or manual entry will be listed here.
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {emailDrafts.map((draft) => {
-                      const recStr = Array.isArray(draft.recipients) ? draft.recipients.join(', ') : String(draft.recipients || '');
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {subscribers.map((sub) => {
+                      const isUnsub = sub.status === 'unsubscribed';
                       return (
-                        <div key={draft.id} className="glass-panel p-5 rounded-2xl border border-white/10 space-y-3 flex flex-col justify-between">
-                          <div className="space-y-2">
-                            <div className="font-bold text-white text-base">{draft.subject || '(Untitled Draft)'}</div>
-                            <div className="text-xs font-mono text-cyan-400">To: {recStr || 'Unspecified'}</div>
-                            <p className="text-xs text-slate-300 bg-white/[0.02] p-3 rounded-xl border border-white/5 line-clamp-3">
-                              {draft.html?.replace(/<[^>]+>/g, '') || 'Empty draft...'}
-                            </p>
+                        <div
+                          key={sub.id}
+                          className={`glass-panel p-4 rounded-2xl transition-all flex items-center justify-between gap-3 relative overflow-hidden ${isUnsub
+                            ? 'border border-rose-500/40 bg-rose-950/10 shadow-lg shadow-rose-950/20'
+                            : 'border border-white/10 hover:border-cyan-500/30'
+                            }`}
+                        >
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="font-mono text-xs text-white font-bold truncate" title={sub.email}>
+                              {sub.email}
+                            </div>
+
+                            {isUnsub ? (
+                              <div className="space-y-0.5">
+                                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-400 font-mono text-[10px] font-bold">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />
+                                  🔴 UNSUBSCRIBED
+                                </div>
+                                <div className="text-[10px] font-mono text-rose-300/80">
+                                  Unsubscribed: {sub.unsubscribed_at ? `${new Date(sub.unsubscribed_at).toLocaleDateString()} • ${new Date(sub.unsubscribed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : new Date(sub.subscribed_at).toLocaleDateString()}
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="text-[10px] font-mono text-slate-400">
+                                Subscribed: {new Date(sub.subscribed_at).toLocaleDateString()}
+                              </div>
+                            )}
                           </div>
 
-                          <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                          <div className="flex gap-1.5 shrink-0 z-10">
                             <button
                               onClick={() => {
-                                setEmailComposer({
-                                  id: draft.id,
-                                  sender: draft.sender || 'contact@zenemoo.in',
-                                  recipients: recStr,
-                                  cc: Array.isArray(draft.cc) ? draft.cc.join(', ') : draft.cc || '',
-                                  bcc: Array.isArray(draft.bcc) ? draft.bcc.join(', ') : draft.bcc || '',
-                                  subject: draft.subject || '',
-                                  html: draft.html || '',
-                                  attachments: [],
-                                });
-                                setEmailSubTab('compose');
+                                navigator.clipboard.writeText(sub.email);
+                                addToast(`Copied ${sub.email} to clipboard!`, 'success');
                               }}
-                              className="px-3.5 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/30 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer"
+                              className="p-2 rounded-lg bg-white/5 hover:bg-purple-500/20 text-slate-300 hover:text-purple-300 border border-white/10 cursor-pointer transition-colors"
+                              title="Copy Email Address"
                             >
-                              <Edit className="w-3.5 h-3.5" /> Resume in Composer
+                              <Copy className="w-3.5 h-3.5" />
                             </button>
-
+                            <button
+                              onClick={() => setEditingSub({ id: sub.id, email: sub.email })}
+                              className="p-2 rounded-lg bg-white/5 hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-white/10 cursor-pointer transition-colors"
+                              title="Edit Subscriber"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
                             <button
                               onClick={() => {
                                 showConfirm(
-                                  'Delete Email Draft',
-                                  'Are you sure you want to delete this draft from Supabase?',
+                                  'Delete Newsletter Subscriber',
+                                  `Are you sure you want to remove subscriber "${sub.email}"?`,
                                   async () => {
-                                    setEmailDrafts((prev) => prev.filter((d) => d.id !== draft.id));
                                     try {
-                                      await emailApi.deleteDraft(draft.id);
-                                    } catch (e) {}
-                                    showStatus('Draft deleted!');
+                                      await subscriberApi.delete(sub.id);
+                                      showStatus('Subscriber deleted!');
+                                      await loadSubscribers();
+                                    } catch (e) {
+                                      showStatus('Error deleting subscriber');
+                                    }
                                   },
-                                  { confirmText: 'Yes, Delete Draft', intent: 'danger' }
+                                  { confirmText: 'Yes, Remove Subscriber', intent: 'danger' }
                                 );
                               }}
-                              className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
-                              title="Delete Draft"
+                              className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer transition-colors"
+                              title="Delete Subscriber"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -7225,506 +7061,1010 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                     })}
                   </div>
                 )}
-              </div>
-            ) : (
-              <AdminMessageHistoryTab
-                onComposeClick={() => setEmailSubTab('compose')}
-                onReplyClick={(email) => {
-                  setEmailComposer({
-                    id: '',
-                    sender: adminEmail || 'contact@zenemoo.in',
-                    recipients: email.to,
-                    cc: '',
-                    bcc: '',
-                    subject: email.subject,
-                    html: email.bodyHtml ? `<br><br><blockquote>--- Original Message ---<br>${email.bodyHtml}</blockquote>` : '',
-                    attachments: [],
-                  });
-                  setEmailSubTab('compose');
-                }}
-                onForwardClick={(email) => {
-                  setEmailComposer({
-                    id: '',
-                    sender: adminEmail || 'contact@zenemoo.in',
-                    recipients: '',
-                    cc: '',
-                    bcc: '',
-                    subject: email.subject,
-                    html: email.bodyHtml ? `<br><br><blockquote>--- Forwarded Message ---<br>${email.bodyHtml}</blockquote>` : '',
-                    attachments: [],
-                  });
-                  setEmailSubTab('compose');
-                }}
-                showConfirmDialog={showConfirm}
-                showToast={addToast}
-              />
-            )}
-          </div>
-        )}
 
-        {/* FULL DECRYPTED EMAIL DETAIL MODAL */}
-        <AnimatePresence>
-          {selectedEmailDetail && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-              onClick={() => setSelectedEmailDetail(null)}
-            >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                onClick={(e) => e.stopPropagation()}
-                className="bg-[#090a10] border border-white/10 rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl"
-              >
-                <div className="flex items-start justify-between pb-4 border-b border-white/10 gap-4">
-                  <div className="space-y-1">
-                    <h3 className="text-xl font-bold text-white font-display">{selectedEmailDetail.subject || '(No Subject)'}</h3>
-                    <div className="flex items-center gap-2 font-mono text-xs text-cyan-400">
-                      <span>Sender: {selectedEmailDetail.sender}</span>
-                      <span>•</span>
-                      <span>Dispatched: {new Date(selectedEmailDetail.createdAt).toLocaleString()}</span>
+                {/* Responsive Server-Side Pagination Bar */}
+                {subFilteredTotal > 0 && (
+                  <div className="glass-panel p-4 sm:p-5 rounded-2xl border border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 font-mono text-xs">
+                    {/* Left: Record Range and Page Size */}
+                    <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 w-full md:w-auto">
+                      <span className="text-slate-400">
+                        Showing <span className="text-white font-bold">{fromRecord}</span>–
+                        <span className="text-white font-bold">{toRecord}</span> of{' '}
+                        <span className="text-cyan-400 font-bold">{subFilteredTotal}</span> subscribers
+                      </span>
+
+                      <div className="flex items-center gap-2 pl-2 border-l border-white/10">
+                        <span className="text-slate-400">Page Size:</span>
+                        <select
+                          value={subPageSize}
+                          onChange={(e) => {
+                            const newSize = Number(e.target.value);
+                            setSubPageSize(newSize);
+                            setSubCurrentPage(1);
+                            loadSubscribers(1, newSize, subStatusFilter, appliedSubSearch);
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
+                        >
+                          <option value={25} className="bg-[#0b0f19]">25 / page</option>
+                          <option value={50} className="bg-[#0b0f19]">50 / page</option>
+                          <option value={100} className="bg-[#0b0f19]">100 / page</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Right: Previous / Page Number / Next Buttons */}
+                    <div className="flex items-center gap-2 w-full md:w-auto justify-center md:justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (subCurrentPage > 1 && !isSubLoading) {
+                            const prev = subCurrentPage - 1;
+                            setSubCurrentPage(prev);
+                            loadSubscribers(prev, subPageSize, subStatusFilter, appliedSubSearch);
+                          }
+                        }}
+                        disabled={subCurrentPage <= 1 || isSubLoading}
+                        className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all cursor-pointer"
+                        title="Previous Page"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        <span className="hidden sm:inline">Previous</span>
+                      </button>
+
+                      <div className="px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-bold shrink-0">
+                        Page {subCurrentPage} of {Math.max(1, subTotalPages)}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (subCurrentPage < subTotalPages && !isSubLoading) {
+                            const next = subCurrentPage + 1;
+                            setSubCurrentPage(next);
+                            loadSubscribers(next, subPageSize, subStatusFilter, appliedSubSearch);
+                          }
+                        }}
+                        disabled={subCurrentPage >= subTotalPages || isSubLoading}
+                        className="px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1.5 transition-all cursor-pointer"
+                        title="Next Page"
+                      >
+                        <span className="hidden sm:inline">Next</span>
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
-                  <button
-                    onClick={() => setSelectedEmailDetail(null)}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* TAB 3.55: REVIEWS MANAGEMENT */}
+          {activeTab === 'reviews' && (
+            <AdminReviewsTab onAddToast={addToast} onReviewsChange={setAdminReviews} />
+          )}
+
+          {/* TAB 3.58: SUPPORT CONTRIBUTIONS & PAYMENT COLLECTIONS */}
+          {activeTab === 'support-contributions' && (
+            <AdminSupportContributionsPage showToast={addToast} />
+          )}
+
+          {/* TAB 3.59: CASHFREE PAYMENT LINKS MANAGEMENT */}
+          {activeTab === 'payment-links' && (
+            <AdminPaymentLinksPage showToast={addToast} />
+          )}
+
+          {/* TAB 3.595: CLOUDFLARE D1 PAYMENT MANAGEMENT */}
+          {activeTab === 'payment-management' && (
+            <AdminPaymentManagementPage addToast={addToast} showConfirm={showConfirm} />
+          )}
+
+          {/* TAB 3.6: ENTERPRISE SUPPORT TICKETS MANAGEMENT */}
+          {activeTab === 'support-tickets' && (
+            <div className="space-y-6">
+              {/* Top Metric Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Total Support Tickets</span>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-3xl font-extrabold text-white block">{supportTicketTotalCount}</span>
+                      <span className="text-xs font-mono text-slate-400">Registered in DB</span>
+                    </div>
+                    <span className="text-[10px] font-mono text-cyan-400 block">Server-Side Paginated</span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                    <LifeBuoy className="w-5 h-5" />
+                  </div>
                 </div>
 
-                <div className="space-y-3 font-mono text-xs bg-white/[0.02] p-4 rounded-2xl border border-white/5">
-                  <div><span className="text-slate-400">Recipients (To):</span> <span className="text-white font-bold">{Array.isArray(selectedEmailDetail.recipients) ? selectedEmailDetail.recipients.join(', ') : selectedEmailDetail.recipients}</span></div>
-                  {selectedEmailDetail.cc && selectedEmailDetail.cc.length > 0 && (
-                    <div><span className="text-slate-400">CC:</span> <span className="text-slate-200">{Array.isArray(selectedEmailDetail.cc) ? selectedEmailDetail.cc.join(', ') : selectedEmailDetail.cc}</span></div>
-                  )}
-                  {selectedEmailDetail.bcc && selectedEmailDetail.bcc.length > 0 && (
-                    <div><span className="text-slate-400">BCC:</span> <span className="text-slate-200">{Array.isArray(selectedEmailDetail.bcc) ? selectedEmailDetail.bcc.join(', ') : selectedEmailDetail.bcc}</span></div>
-                  )}
-                  <div>
-                    <span className="text-slate-400">Delivery Status:</span>{' '}
-                    <span className={`font-bold px-2 py-0.5 rounded text-[10px] ${selectedEmailDetail.status === 'sent' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`}>
-                      {selectedEmailDetail.status?.toUpperCase()}
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Actionable / Open Tickets</span>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-3xl font-extrabold text-amber-400 block">{supportTicketOpenCount}</span>
+                      <span className="text-xs font-mono text-slate-400">Needs Resolution</span>
+                    </div>
+                    <span className="text-[10px] font-mono text-emerald-400 block">
+                      {supportTicketTotalCount - supportTicketOpenCount} Resolved
                     </span>
                   </div>
-                  <div><span className="text-slate-400">Brevo Message ID:</span> <span className="text-cyan-400">{selectedEmailDetail.messageId || 'N/A'}</span></div>
-
-                  {/* Attachment Indicators */}
-                  {selectedEmailDetail.attachments_meta && selectedEmailDetail.attachments_meta.length > 0 && (
-                    <div className="pt-2 border-t border-white/5 space-y-1">
-                      <span className="text-slate-400 font-bold block">Attachment Metadata (DB record):</span>
-                      <div className="flex flex-wrap gap-2">
-                        {selectedEmailDetail.attachments_meta.map((att: any, idx: number) => (
-                          <span key={idx} className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-cyan-300 text-xs flex items-center gap-1.5">
-                            📎 {att.filename} <code className="text-[9px] bg-cyan-500/20 text-cyan-200 px-1.5 py-0.5 rounded font-bold">image: {att.image}, pdf: {att.pdf}</code>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Render Decrypted HTML Body */}
-                <div className="space-y-2">
-                  <div className="text-xs font-mono text-slate-400 font-bold">Decrypted Body Content:</div>
-                  <div className="p-6 rounded-2xl bg-white/[0.03] border border-white/10 text-slate-200 font-sans text-sm leading-relaxed whitespace-pre-wrap max-h-80 overflow-y-auto">
-                    <div
-                      dangerouslySetInnerHTML={{
-                        __html: DOMPurify.sanitize(selectedEmailDetail.html || '', {
-                          USE_PROFILES: { html: true },
-                          ADD_ATTR: ['target'],
-                          FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'base', 'link'],
-                          FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover'],
-                        }),
-                      }}
-                    />
+                  <div className="p-3.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                    <AlertCircle className="w-5 h-5" />
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-white/10 flex justify-end">
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Helpdesk Engine Status</span>
+                    <span className="text-sm font-bold text-white block font-mono">Supabase "support_tickets"</span>
+                    <span className="text-[10px] font-mono text-emerald-400 block">● Live Realtime Sync Active</span>
+                  </div>
                   <button
-                    onClick={() => setSelectedEmailDetail(null)}
-                    className="px-6 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-mono text-xs font-bold cursor-pointer"
+                    type="button"
+                    onClick={() => loadSupportTickets(supportTicketPage, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, appliedSupportTicketSearch)}
+                    disabled={isLoadingSupportTickets}
+                    className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-xs font-mono text-slate-300 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all disabled:opacity-50"
                   >
-                    Close Window
+                    <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isLoadingSupportTickets ? 'animate-spin' : ''}`} /> Refresh
                   </button>
                 </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              </div>
 
-        {/* TAB: SITE SETTINGS & BRAND LOGO MANAGEMENT */}
-        {activeTab === 'telemetry' && (
-          <div className="space-y-8 font-sans">
-            <AdminBrandLogoSettings />
-          </div>
-        )}
-
-        {/* TAB: ANNOUNCEMENTS MANAGEMENT */}
-        {activeTab === 'announcements' && (
-          <div className="space-y-8 font-sans">
-            <AdminAnnouncementsTab addToast={addToast} showConfirm={showConfirm} />
-          </div>
-        )}
-
-        {/* TAB: COMPANY PORTFOLIO MANAGEMENT */}
-        {activeTab === 'portfolio' && (
-          <div className="space-y-8 font-sans">
-            <AdminPortfolioSettings />
-          </div>
-        )}
-
-        {/* TAB: IMAGE SITEMAP & BRANDED CDN MANAGEMENT */}
-        {activeTab === 'image-sitemap' && (
-          <div className="space-y-8 font-sans">
-            <AdminImageSitemapTab
-              opportunities={opportunitiesList}
-              teamMembers={teamList}
-              onRefreshOpportunities={loadOpportunitiesData}
-              onRefreshTeam={loadTeamData}
-            />
-          </div>
-        )}
-
-        {/* TAB: ZENEMOO AI ANALYTICS & TELEMETRY DASHBOARD */}
-        {activeTab === 'ai-analytics' && (
-          <div className="space-y-8 font-sans">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 glass-panel p-6 rounded-3xl border border-cyan-500/30">
-              <div className="flex items-center gap-4">
-                <div className="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400">
-                  <Bot className="w-8 h-8" />
+              {/* Header & Filter Controls Bar */}
+              <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-base font-bold text-white font-display flex items-center gap-2">
+                      <LifeBuoy className="w-5 h-5 text-cyan-400" /> Enterprise Support Tickets Registry
+                    </h3>
+                    <p className="text-xs font-mono text-slate-400 mt-1">
+                      Internal helpdesk support tickets dispatched from HR, Team Member, and Guest portals.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono text-slate-400">Rows:</span>
+                    <select
+                      value={supportTicketPageSize}
+                      onChange={(e) => {
+                        const newSize = Number(e.target.value);
+                        setSupportTicketPageSize(newSize);
+                        loadSupportTickets(1, newSize, supportTicketStatusFilter, supportTicketCategoryFilter, appliedSupportTicketSearch);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
+                    >
+                      <option value={25} className="bg-[#090d16] text-white">25 / page</option>
+                      <option value={50} className="bg-[#090d16] text-white">50 / page</option>
+                      <option value={100} className="bg-[#090d16] text-white">100 / page</option>
+                    </select>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-xl font-bold font-display text-white">Zenemoo AI Analytics &amp; Intelligence Hub</h2>
-                  <p className="text-xs font-mono text-slate-400 mt-1">
-                    Grok / Llama-3.3-70B RAG Telemetry • Live Grounded Database Context
+
+                {/* Search and Filters Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-white/5">
+                  {/* Search input */}
+                  <div className="sm:col-span-6 relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Search by ticket ID, sender, email, subject..."
+                      value={supportTicketSearch}
+                      onChange={(e) => setSupportTicketSearch(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          setAppliedSupportTicketSearch(supportTicketSearch);
+                          loadSupportTickets(1, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, supportTicketSearch);
+                        }
+                      }}
+                      className="w-full pl-10 pr-20 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-xs placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
+                    />
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                      {supportTicketSearch && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSupportTicketSearch('');
+                            setAppliedSupportTicketSearch('');
+                            loadSupportTickets(1, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, '');
+                          }}
+                          className="p-1 rounded-lg text-slate-400 hover:text-white"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAppliedSupportTicketSearch(supportTicketSearch);
+                          loadSupportTickets(1, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, supportTicketSearch);
+                        }}
+                        className="px-2 py-0.5 rounded-lg bg-cyan-500/20 text-cyan-300 text-[10px] font-mono font-bold hover:bg-cyan-500/30 cursor-pointer"
+                      >
+                        Find
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Status filter */}
+                  <div className="sm:col-span-3">
+                    <select
+                      value={supportTicketStatusFilter}
+                      onChange={(e) => {
+                        const newStatus = e.target.value;
+                        setSupportTicketStatusFilter(newStatus);
+                        loadSupportTickets(1, supportTicketPageSize, newStatus, supportTicketCategoryFilter, appliedSupportTicketSearch);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
+                    >
+                      <option value="all" className="bg-[#090d16] text-white">All Statuses</option>
+                      <option value="Open" className="bg-[#090d16] text-amber-300">● Open</option>
+                      <option value="In Progress" className="bg-[#090d16] text-cyan-300">● In Progress</option>
+                      <option value="Resolved" className="bg-[#090d16] text-emerald-300">● Resolved</option>
+                    </select>
+                  </div>
+
+                  {/* Category filter */}
+                  <div className="sm:col-span-3">
+                    <select
+                      value={supportTicketCategoryFilter}
+                      onChange={(e) => {
+                        const newCat = e.target.value;
+                        setSupportTicketCategoryFilter(newCat);
+                        loadSupportTickets(1, supportTicketPageSize, supportTicketStatusFilter, newCat, appliedSupportTicketSearch);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-cyan-400 cursor-pointer"
+                    >
+                      <option value="all" className="bg-[#090d16] text-white">All Categories</option>
+                      <option value="Technical Issue" className="bg-[#090d16] text-white">Technical Issue</option>
+                      <option value="Account Access" className="bg-[#090d16] text-white">Account Access</option>
+                      <option value="Billing & Payments" className="bg-[#090d16] text-white">Billing & Payments</option>
+                      <option value="General Inquiry" className="bg-[#090d16] text-white">General Inquiry</option>
+                      <option value="HR & Roster" className="bg-[#090d16] text-white">HR & Roster</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tickets Grid / Empty State */}
+              {isLoadingSupportTickets ? (
+                <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3 font-mono">
+                  <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin mx-auto" />
+                  <p className="text-xs text-slate-400">Loading support tickets from Supabase...</p>
+                </div>
+              ) : supportTickets.length === 0 ? (
+                <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3 font-mono">
+                  <LifeBuoy className="w-10 h-10 text-slate-500 mx-auto" />
+                  <h4 className="text-base font-bold text-white">No Support Tickets Found</h4>
+                  <p className="text-xs text-slate-400">
+                    {appliedSupportTicketSearch || supportTicketStatusFilter !== 'all' || supportTicketCategoryFilter !== 'all'
+                      ? 'No tickets match the current search filters. Try clearing filters.'
+                      : 'Tickets submitted via the Support Portal footer helpdesk will be stored and alerted here.'}
                   </p>
+                  {(appliedSupportTicketSearch || supportTicketStatusFilter !== 'all' || supportTicketCategoryFilter !== 'all') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSupportTicketSearch('');
+                        setAppliedSupportTicketSearch('');
+                        setSupportTicketStatusFilter('all');
+                        setSupportTicketCategoryFilter('all');
+                        loadSupportTickets(1, supportTicketPageSize, 'all', 'all', '');
+                      }}
+                      className="px-4 py-2 rounded-xl bg-cyan-500/20 text-cyan-300 text-xs font-mono font-bold hover:bg-cyan-500/30 transition-all cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      Clear All Filters
+                    </button>
+                  )}
                 </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono font-bold flex items-center gap-1.5">
-                  <CheckCircle className="w-4 h-4" /> RAG Engine Online
-                </span>
-              </div>
-            </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 font-mono">
+                  {supportTickets.map((t, idx) => (
+                    <div
+                      key={t.ticket_id || t.id || idx}
+                      className="glass-panel p-5 rounded-2xl border border-white/10 space-y-3 hover:border-cyan-500/30 transition-all"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span className="px-3 py-1 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold text-xs">
+                            🎫 {t.ticket_id || t.id}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] font-bold uppercase">
+                            {t.category || 'Technical Issue'}
+                          </span>
+                        </div>
 
-            {/* Metrics Overview Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="glass-panel p-5 rounded-2xl border border-white/10 space-y-2">
-                <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
-                  <span>Total AI Sessions</span>
-                  <MessageSquare className="w-4 h-4 text-cyan-400" />
-                </div>
-                <div className="text-2xl font-bold font-display text-white">142</div>
-                <div className="text-[10px] font-mono text-emerald-400">+18% this week</div>
-              </div>
-
-              <div className="glass-panel p-5 rounded-2xl border border-white/10 space-y-2">
-                <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
-                  <span>Queries Processed</span>
-                  <Zap className="w-4 h-4 text-purple-400" />
-                </div>
-                <div className="text-2xl font-bold font-display text-white">512</div>
-                <div className="text-[10px] font-mono text-cyan-400">100% Factual Accuracy</div>
-              </div>
-
-              <div className="glass-panel p-5 rounded-2xl border border-white/10 space-y-2">
-                <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
-                  <span>Avg Response Time</span>
-                  <Clock className="w-4 h-4 text-amber-400" />
-                </div>
-                <div className="text-2xl font-bold font-display text-white">240 ms</div>
-                <div className="text-[10px] font-mono text-emerald-400">Ultra-fast inference</div>
-              </div>
-
-              <div className="glass-panel p-5 rounded-2xl border border-white/10 space-y-2">
-                <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
-                  <span>Anti-Hallucination</span>
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                </div>
-                <div className="text-2xl font-bold font-display text-emerald-400">100%</div>
-                <div className="text-[10px] font-mono text-slate-400">Grounded in Supabase</div>
-              </div>
-            </div>
-
-            {/* Popular Topics & Language Breakdown Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Popular Searched Topics */}
-              <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-5">
-                <h3 className="text-base font-bold font-display text-white flex items-center gap-2">
-                  <Activity className="w-5 h-5 text-cyan-400" /> Most Asked Topics
-                </h3>
-                <div className="space-y-3 font-mono text-xs">
-                  {[
-                    { topic: 'Audio Transcription & Diarization', count: 148, pct: '29%' },
-                    { topic: 'Odia & Regional Speech Datasets', count: 112, pct: '22%' },
-                    { topic: 'Working with DesiCrew', count: 89, pct: '17%' },
-                    { topic: 'AI Data Annotation & QC', count: 76, pct: '15%' },
-                    { topic: 'Careers & Opportunities', count: 54, pct: '11%' },
-                    { topic: 'Custom Enterprise Quotes', count: 33, pct: '6%' },
-                  ].map((t, idx) => (
-                    <div key={idx} className="space-y-1">
-                      <div className="flex justify-between text-slate-300">
-                        <span>{t.topic}</span>
-                        <span className="text-cyan-400 font-bold">{t.count} queries ({t.pct})</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-slate-400">
+                            {new Date(t.created_at || t.createdAt || Date.now()).toLocaleString()}
+                          </span>
+                          <select
+                            value={t.status || 'Open'}
+                            onChange={async (e) => {
+                              const newStatus = e.target.value;
+                              try {
+                                await supportApi.updateStatus(t.ticket_id || t.id, newStatus);
+                                await loadSupportTickets();
+                                showStatus(`Updated ticket ${t.ticket_id || t.id} status to ${newStatus}`);
+                              } catch (err) { }
+                            }}
+                            className="px-2.5 py-1 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-[11px] focus:outline-none focus:border-cyan-400 cursor-pointer"
+                          >
+                            <option value="Open" className="bg-[#090d16] text-amber-300">● Open</option>
+                            <option value="In Progress" className="bg-[#090d16] text-cyan-300">● In Progress</option>
+                            <option value="Resolved" className="bg-[#090d16] text-emerald-300">● Resolved</option>
+                          </select>
+                        </div>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-white/5 overflow-hidden">
-                        <div className="h-full bg-gradient-to-r from-cyan-500 to-purple-500 rounded-full" style={{ width: t.pct }} />
+
+                      <div className="space-y-1">
+                        <div className="text-xs text-slate-400">
+                          Submitted by: <strong className="text-white">{t.user_name || 'Staff Member'}</strong> (<span className="text-cyan-300">{t.user_email}</span>)
+                        </div>
+                        <div className="font-bold text-white text-sm tracking-wide pt-1">{t.subject}</div>
+                        <div className="text-xs text-slate-300 bg-white/[0.02] p-3 rounded-xl border border-white/5 whitespace-pre-wrap leading-relaxed">
+                          {t.message}
+                        </div>
                       </div>
                     </div>
                   ))}
                 </div>
-              </div>
+              )}
 
-              {/* Multilingual Usage & Live Knowledge Status */}
-              <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-5">
-                <h3 className="text-base font-bold font-display text-white flex items-center gap-2">
-                  <Globe className="w-5 h-5 text-purple-400" /> Language Distribution
-                </h3>
-                <div className="space-y-4 font-mono text-xs">
-                  <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-3 h-3 rounded-full bg-cyan-400" />
-                      <span className="text-white font-bold">English (Global)</span>
-                    </div>
-                    <span className="text-cyan-300 font-bold">340 queries (66%)</span>
+              {/* Server-Side Pagination Bar */}
+              {supportTicketTotalCount > 0 && (
+                <div className="glass-panel p-4 rounded-2xl border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs">
+                  <div className="text-slate-400">
+                    Showing <span className="text-white font-bold">{((supportTicketPage - 1) * supportTicketPageSize) + 1}</span> to <span className="text-white font-bold">{Math.min(supportTicketPage * supportTicketPageSize, supportTicketTotalCount)}</span> of <span className="text-cyan-400 font-bold">{supportTicketTotalCount}</span> total tickets
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-3 h-3 rounded-full bg-purple-400" />
-                      <span className="text-white font-bold">Hindi (हिंदी)</span>
-                    </div>
-                    <span className="text-purple-300 font-bold">110 queries (21%)</span>
-                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-slate-400 mr-2">
+                      Page <span className="text-white font-bold">{supportTicketPage}</span> of <span className="text-white font-bold">{supportTicketTotalPages}</span>
+                    </span>
 
-                  <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-3 h-3 rounded-full bg-amber-400" />
-                      <span className="text-white font-bold">Odia (ଓଡ଼ିଆ)</span>
-                    </div>
-                    <span className="text-amber-300 font-bold">62 queries (13%)</span>
+                    <button
+                      type="button"
+                      onClick={() => loadSupportTickets(1, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, appliedSupportTicketSearch)}
+                      disabled={supportTicketPage <= 1 || isLoadingSupportTickets}
+                      className="px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                      title="First Page"
+                    >
+                      &laquo;
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => loadSupportTickets(supportTicketPage - 1, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, appliedSupportTicketSearch)}
+                      disabled={supportTicketPage <= 1 || isLoadingSupportTickets}
+                      className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center gap-1"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" /> Prev
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => loadSupportTickets(supportTicketPage + 1, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, appliedSupportTicketSearch)}
+                      disabled={supportTicketPage >= supportTicketTotalPages || isLoadingSupportTickets}
+                      className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center gap-1"
+                    >
+                      Next <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => loadSupportTickets(supportTicketTotalPages, supportTicketPageSize, supportTicketStatusFilter, supportTicketCategoryFilter, appliedSupportTicketSearch)}
+                      disabled={supportTicketPage >= supportTicketTotalPages || isLoadingSupportTickets}
+                      className="px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                      title="Last Page"
+                    >
+                      &raquo;
+                    </button>
                   </div>
                 </div>
-
-                <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 text-slate-300 text-xs font-mono space-y-1">
-                  <div className="text-cyan-300 font-bold flex items-center gap-1.5">
-                    <Database className="w-4 h-4 text-cyan-400" /> Live Data Synchronization:
-                  </div>
-                  <div>Whenever you update Services, Opportunities, or Partners in this Admin Control Center, Zenemoo AI automatically retrieves the updated information without code redeployments.</div>
-                </div>
-              </div>
+              )}
             </div>
-          </div>
-        )}
+          )}
 
-
-
-        {/* TAB 7: UPGRADED AUTHORIZED ADMINS & SECURITY MANAGEMENT PAGE */}
-        {activeTab === 'keys' && (
-          <div className="space-y-8">
-            {/* Top Bar Metrics */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Authorized Administrators</span>
-                  <span className="text-3xl font-extrabold text-white block font-mono">{authorizedEmails.length}</span>
-                  <span className="text-[10px] font-mono text-cyan-400 block">Verified PostgreSQL RBAC list</span>
+          {/* TAB 3.5: REAL-TIME BREVO SMTP EMAIL DISPATCHER & ENCRYPTED SUPABASE HISTORY */}
+          {activeTab === 'history' && (
+            <div className="space-y-6">
+              {emailSubTab === 'compose' ? (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setEmailSubTab('history')}
+                      className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-cyan-300 text-xs font-mono font-bold flex items-center gap-2 border border-white/10 transition-all cursor-pointer"
+                    >
+                      <ArrowLeft className="w-4 h-4" /> &larr; Back to Sent Logs &amp; History
+                    </button>
+                  </div>
+                  <EnterpriseHREmailComposer
+                    showToast={(text, type) => addToast(text, '', type)}
+                    userProfile={adminProfile || { email: adminEmail, name: 'Admin', role: 'admin' }}
+                    onEmailSentSuccess={async () => {
+                      await loadEmailDrafts();
+                      await loadEmailHistory();
+                      setEmailSubTab('history');
+                    }}
+                  />
                 </div>
-                <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-              </div>
+              ) : emailSubTab === 'drafts' ? (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setEmailSubTab('history')}
+                      className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-cyan-300 text-xs font-mono font-bold flex items-center gap-2 border border-white/10 transition-all cursor-pointer"
+                    >
+                      <ArrowLeft className="w-4 h-4" /> &larr; Back to Sent Logs &amp; History
+                    </button>
+                  </div>
+                  {emailDrafts.length === 0 ? (
+                    <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
+                      <FileText className="w-10 h-10 text-slate-500 mx-auto" />
+                      <h4 className="text-base font-bold text-white">No Saved Email Drafts</h4>
+                      <p className="text-xs font-mono text-slate-400">
+                        Drafts saved while composing will be securely stored in Supabase and listed here.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {emailDrafts.map((draft) => {
+                        const recStr = Array.isArray(draft.recipients) ? draft.recipients.join(', ') : String(draft.recipients || '');
+                        return (
+                          <div key={draft.id} className="glass-panel p-5 rounded-2xl border border-white/10 space-y-3 flex flex-col justify-between">
+                            <div className="space-y-2">
+                              <div className="font-bold text-white text-base">{draft.subject || '(Untitled Draft)'}</div>
+                              <div className="text-xs font-mono text-cyan-400">To: {recStr || 'Unspecified'}</div>
+                              <p className="text-xs text-slate-300 bg-white/[0.02] p-3 rounded-xl border border-white/5 line-clamp-3">
+                                {draft.html?.replace(/<[^>]+>/g, '') || 'Empty draft...'}
+                              </p>
+                            </div>
 
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Super Administrators</span>
-                  <span className="text-3xl font-extrabold text-cyan-300 block font-mono">
-                    {authorizedEmails.filter(a => a.role === 'Super Admin').length}
-                  </span>
-                  <span className="text-[10px] font-mono text-purple-400 block">Full System Privileges</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                  <Key className="w-5 h-5" />
-                </div>
-              </div>
+                            <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                              <button
+                                onClick={() => {
+                                  setEmailComposer({
+                                    id: draft.id,
+                                    sender: draft.sender || 'contact@zenemoo.in',
+                                    recipients: recStr,
+                                    cc: Array.isArray(draft.cc) ? draft.cc.join(', ') : draft.cc || '',
+                                    bcc: Array.isArray(draft.bcc) ? draft.bcc.join(', ') : draft.bcc || '',
+                                    subject: draft.subject || '',
+                                    html: draft.html || '',
+                                    attachments: [],
+                                  });
+                                  setEmailSubTab('compose');
+                                }}
+                                className="px-3.5 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/30 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <Edit className="w-3.5 h-3.5" /> Resume in Composer
+                              </button>
 
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Grant Access</span>
-                  <span className="text-sm font-bold text-white block font-mono">Add Administrator Account</span>
-                  <span className="text-[10px] font-mono text-emerald-400 block">Cloudinary photo + RBAC role</span>
-                </div>
-                <button
-                  onClick={() => {
-                    setEditingAuthAccount(null);
-                    setNewAuthEmailInput('');
-                    setNewAuthNameInput('');
-                    setNewAuthRole('Administrator');
-                    setNewAuthDeptInput('Operations');
-                    setNewAuthPhoneInput('');
-                    setNewAuthTelegramInput('');
-                    setNewAuthNotesInput('');
-                    setNewAuthAvatarUrl('');
-                    setIsAddAuthModalOpen(true);
-                  }}
-                  className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
-                >
-                  <Plus className="w-4 h-4" /> Grant Access
-                </button>
-              </div>
-            </div>
-
-            {/* Upgraded Authorized Email Accounts Table */}
-            <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-4">
-              <div className="flex items-center justify-between font-mono text-xs">
-                <h4 className="text-sm font-bold font-display text-white flex items-center gap-2">
-                  <Key className="w-4 h-4 text-emerald-400" /> Authorized Admin Accounts ({authorizedEmails.length})
-                </h4>
-                <span className="text-cyan-400 font-bold">
-                  {authorizedEmails.filter((a) => a.role === 'Super Admin').length} Super Admins
-                </span>
-              </div>
-
-              <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.01]">
-                <table className="w-full text-left font-mono text-xs">
-                  <thead className="bg-white/[0.03] text-slate-300 border-b border-white/10 uppercase text-[10px] tracking-wider font-bold">
-                    <tr>
-                      <th className="p-3.5">Profile</th>
-                      <th className="p-3.5">Email &amp; Name</th>
-                      <th className="p-3.5">Role</th>
-                      <th className="p-3.5">Department</th>
-                      <th className="p-3.5">Authorized By</th>
-                      <th className="p-3.5">Telegram</th>
-                      <th className="p-3.5">Status</th>
-                      <th className="p-3.5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5 text-slate-200">
-                    {authorizedEmails.map((acc) => (
-                      <tr key={acc.id} className="hover:bg-white/[0.02]">
-                        <td className="p-3.5">
-                          <div className="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-purple-600 p-[1.5px] shrink-0 overflow-hidden">
-                            {acc.profile_photo_url ? (
-                              <img src={acc.profile_photo_url} alt={acc.email} className="w-full h-full object-cover rounded-[10px]" />
-                            ) : (
-                              <div className="w-full h-full rounded-[10px] bg-[#0d0e15] flex items-center justify-center text-xs font-black text-cyan-300 uppercase">
-                                {acc.name ? acc.name.substring(0, 2) : acc.email.substring(0, 2).toUpperCase()}
-                              </div>
-                            )}
+                              <button
+                                onClick={() => {
+                                  showConfirm(
+                                    'Delete Email Draft',
+                                    'Are you sure you want to delete this draft from Supabase?',
+                                    async () => {
+                                      setEmailDrafts((prev) => prev.filter((d) => d.id !== draft.id));
+                                      try {
+                                        await emailApi.deleteDraft(draft.id);
+                                      } catch (e) { }
+                                      showStatus('Draft deleted!');
+                                    },
+                                    { confirmText: 'Yes, Delete Draft', intent: 'danger' }
+                                  );
+                                }}
+                                className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
+                                title="Delete Draft"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
-                        </td>
-                        <td className="p-3.5">
-                          <div className="font-bold text-white font-sans text-xs">{acc.name || acc.email.split('@')[0]}</div>
-                          <div className="text-cyan-300 text-[11px] font-mono">{acc.email}</div>
-                        </td>
-                        <td className="p-3.5">
-                          <span
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${
-                              acc.role === 'Super Admin'
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <AdminMessageHistoryTab
+                  onComposeClick={() => setEmailSubTab('compose')}
+                  onReplyClick={(email) => {
+                    setEmailComposer({
+                      id: '',
+                      sender: adminEmail || 'contact@zenemoo.in',
+                      recipients: email.to,
+                      cc: '',
+                      bcc: '',
+                      subject: email.subject,
+                      html: email.bodyHtml ? `<br><br><blockquote>--- Original Message ---<br>${email.bodyHtml}</blockquote>` : '',
+                      attachments: [],
+                    });
+                    setEmailSubTab('compose');
+                  }}
+                  onForwardClick={(email) => {
+                    setEmailComposer({
+                      id: '',
+                      sender: adminEmail || 'contact@zenemoo.in',
+                      recipients: '',
+                      cc: '',
+                      bcc: '',
+                      subject: email.subject,
+                      html: email.bodyHtml ? `<br><br><blockquote>--- Forwarded Message ---<br>${email.bodyHtml}</blockquote>` : '',
+                      attachments: [],
+                    });
+                    setEmailSubTab('compose');
+                  }}
+                  showConfirmDialog={showConfirm}
+                  showToast={addToast}
+                />
+              )}
+            </div>
+          )}
+
+          {/* FULL DECRYPTED EMAIL DETAIL MODAL */}
+          <AnimatePresence>
+            {selectedEmailDetail && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 z-[120] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+                onClick={() => setSelectedEmailDetail(null)}
+              >
+                <motion.div
+                  initial={{ scale: 0.95, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.95, opacity: 0 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="bg-[#090a10] border border-white/10 rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 shadow-2xl"
+                >
+                  <div className="flex items-start justify-between pb-4 border-b border-white/10 gap-4">
+                    <div className="space-y-1">
+                      <h3 className="text-xl font-bold text-white font-display">{selectedEmailDetail.subject || '(No Subject)'}</h3>
+                      <div className="flex items-center gap-2 font-mono text-xs text-cyan-400">
+                        <span>Sender: {selectedEmailDetail.sender}</span>
+                        <span>•</span>
+                        <span>Dispatched: {new Date(selectedEmailDetail.createdAt).toLocaleString()}</span>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setSelectedEmailDetail(null)}
+                      className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="space-y-3 font-mono text-xs bg-white/[0.02] p-4 rounded-2xl border border-white/5">
+                    <div><span className="text-slate-400">Recipients (To):</span> <span className="text-white font-bold">{Array.isArray(selectedEmailDetail.recipients) ? selectedEmailDetail.recipients.join(', ') : selectedEmailDetail.recipients}</span></div>
+                    {selectedEmailDetail.cc && selectedEmailDetail.cc.length > 0 && (
+                      <div><span className="text-slate-400">CC:</span> <span className="text-slate-200">{Array.isArray(selectedEmailDetail.cc) ? selectedEmailDetail.cc.join(', ') : selectedEmailDetail.cc}</span></div>
+                    )}
+                    {selectedEmailDetail.bcc && selectedEmailDetail.bcc.length > 0 && (
+                      <div><span className="text-slate-400">BCC:</span> <span className="text-slate-200">{Array.isArray(selectedEmailDetail.bcc) ? selectedEmailDetail.bcc.join(', ') : selectedEmailDetail.bcc}</span></div>
+                    )}
+                    <div>
+                      <span className="text-slate-400">Delivery Status:</span>{' '}
+                      <span className={`font-bold px-2 py-0.5 rounded text-[10px] ${selectedEmailDetail.status === 'sent' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`}>
+                        {selectedEmailDetail.status?.toUpperCase()}
+                      </span>
+                    </div>
+                    <div><span className="text-slate-400">Brevo Message ID:</span> <span className="text-cyan-400">{selectedEmailDetail.messageId || 'N/A'}</span></div>
+
+                    {/* Attachment Indicators */}
+                    {selectedEmailDetail.attachments_meta && selectedEmailDetail.attachments_meta.length > 0 && (
+                      <div className="pt-2 border-t border-white/5 space-y-1">
+                        <span className="text-slate-400 font-bold block">Attachment Metadata (DB record):</span>
+                        <div className="flex flex-wrap gap-2">
+                          {selectedEmailDetail.attachments_meta.map((att: any, idx: number) => (
+                            <span key={idx} className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-cyan-300 text-xs flex items-center gap-1.5">
+                              📎 {att.filename} <code className="text-[9px] bg-cyan-500/20 text-cyan-200 px-1.5 py-0.5 rounded font-bold">image: {att.image}, pdf: {att.pdf}</code>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Render Decrypted HTML Body */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-mono text-slate-400 font-bold">Decrypted Body Content:</div>
+                    <div className="p-6 rounded-2xl bg-white/[0.03] border border-white/10 text-slate-200 font-sans text-sm leading-relaxed whitespace-pre-wrap max-h-80 overflow-y-auto">
+                      <div
+                        dangerouslySetInnerHTML={{
+                          __html: DOMPurify.sanitize(selectedEmailDetail.html || '', {
+                            USE_PROFILES: { html: true },
+                            ADD_ATTR: ['target'],
+                            FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'base', 'link'],
+                            FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover'],
+                          }),
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-white/10 flex justify-end">
+                    <button
+                      onClick={() => setSelectedEmailDetail(null)}
+                      className="px-6 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-mono text-xs font-bold cursor-pointer"
+                    >
+                      Close Window
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* TAB: SITE SETTINGS & BRAND LOGO MANAGEMENT */}
+          {activeTab === 'telemetry' && (
+            <div className="space-y-8 font-sans">
+              <AdminBrandLogoSettings />
+            </div>
+          )}
+
+          {/* TAB: ANNOUNCEMENTS MANAGEMENT */}
+          {activeTab === 'announcements' && (
+            <div className="space-y-8 font-sans">
+              <AdminAnnouncementsTab addToast={addToast} showConfirm={showConfirm} />
+            </div>
+          )}
+
+          {/* TAB: COMPANY PORTFOLIO MANAGEMENT */}
+          {activeTab === 'portfolio' && (
+            <div className="space-y-8 font-sans">
+              <AdminPortfolioSettings />
+            </div>
+          )}
+
+          {/* TAB: IMAGE SITEMAP & BRANDED CDN MANAGEMENT */}
+          {activeTab === 'image-sitemap' && (
+            <div className="space-y-8 font-sans">
+              <AdminImageSitemapTab
+                opportunities={opportunitiesList}
+                teamMembers={teamList}
+                onRefreshOpportunities={loadOpportunitiesData}
+                onRefreshTeam={loadTeamData}
+              />
+            </div>
+          )}
+
+          {/* TAB: ZENEMOO AI ANALYTICS & TELEMETRY DASHBOARD */}
+          {activeTab === 'ai-analytics' && (
+            <div className="space-y-8 font-sans">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 glass-panel p-6 rounded-3xl border border-cyan-500/30">
+                <div className="flex items-center gap-4">
+                  <div className="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400">
+                    <Bot className="w-8 h-8" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold font-display text-white">Zenemoo AI Analytics &amp; Intelligence Hub</h2>
+                    <p className="text-xs font-mono text-slate-400 mt-1">
+                      Grok / Llama-3.3-70B RAG Telemetry • Live Grounded Database Context
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono font-bold flex items-center gap-1.5">
+                    <CheckCircle className="w-4 h-4" /> RAG Engine Online
+                  </span>
+                </div>
+              </div>
+
+              {/* Metrics Overview Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="glass-panel p-5 rounded-2xl border border-white/10 space-y-2">
+                  <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
+                    <span>Total AI Sessions</span>
+                    <MessageSquare className="w-4 h-4 text-cyan-400" />
+                  </div>
+                  <div className="text-2xl font-bold font-display text-white">142</div>
+                  <div className="text-[10px] font-mono text-emerald-400">+18% this week</div>
+                </div>
+
+                <div className="glass-panel p-5 rounded-2xl border border-white/10 space-y-2">
+                  <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
+                    <span>Queries Processed</span>
+                    <Zap className="w-4 h-4 text-purple-400" />
+                  </div>
+                  <div className="text-2xl font-bold font-display text-white">512</div>
+                  <div className="text-[10px] font-mono text-cyan-400">100% Factual Accuracy</div>
+                </div>
+
+                <div className="glass-panel p-5 rounded-2xl border border-white/10 space-y-2">
+                  <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
+                    <span>Avg Response Time</span>
+                    <Clock className="w-4 h-4 text-amber-400" />
+                  </div>
+                  <div className="text-2xl font-bold font-display text-white">240 ms</div>
+                  <div className="text-[10px] font-mono text-emerald-400">Ultra-fast inference</div>
+                </div>
+
+                <div className="glass-panel p-5 rounded-2xl border border-white/10 space-y-2">
+                  <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
+                    <span>Anti-Hallucination</span>
+                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  </div>
+                  <div className="text-2xl font-bold font-display text-emerald-400">100%</div>
+                  <div className="text-[10px] font-mono text-slate-400">Grounded in Supabase</div>
+                </div>
+              </div>
+
+              {/* Popular Topics & Language Breakdown Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Popular Searched Topics */}
+                <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-5">
+                  <h3 className="text-base font-bold font-display text-white flex items-center gap-2">
+                    <Activity className="w-5 h-5 text-cyan-400" /> Most Asked Topics
+                  </h3>
+                  <div className="space-y-3 font-mono text-xs">
+                    {[
+                      { topic: 'Audio Transcription & Diarization', count: 148, pct: '29%' },
+                      { topic: 'Odia & Regional Speech Datasets', count: 112, pct: '22%' },
+                      { topic: 'Working with DesiCrew', count: 89, pct: '17%' },
+                      { topic: 'AI Data Annotation & QC', count: 76, pct: '15%' },
+                      { topic: 'Careers & Opportunities', count: 54, pct: '11%' },
+                      { topic: 'Custom Enterprise Quotes', count: 33, pct: '6%' },
+                    ].map((t, idx) => (
+                      <div key={idx} className="space-y-1">
+                        <div className="flex justify-between text-slate-300">
+                          <span>{t.topic}</span>
+                          <span className="text-cyan-400 font-bold">{t.count} queries ({t.pct})</span>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-white/5 overflow-hidden">
+                          <div className="h-full bg-gradient-to-r from-cyan-500 to-purple-500 rounded-full" style={{ width: t.pct }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Multilingual Usage & Live Knowledge Status */}
+                <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-5">
+                  <h3 className="text-base font-bold font-display text-white flex items-center gap-2">
+                    <Globe className="w-5 h-5 text-purple-400" /> Language Distribution
+                  </h3>
+                  <div className="space-y-4 font-mono text-xs">
+                    <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-3 h-3 rounded-full bg-cyan-400" />
+                        <span className="text-white font-bold">English (Global)</span>
+                      </div>
+                      <span className="text-cyan-300 font-bold">340 queries (66%)</span>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-3 h-3 rounded-full bg-purple-400" />
+                        <span className="text-white font-bold">Hindi (हिंदी)</span>
+                      </div>
+                      <span className="text-purple-300 font-bold">110 queries (21%)</span>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-3 h-3 rounded-full bg-amber-400" />
+                        <span className="text-white font-bold">Odia (ଓଡ଼ିଆ)</span>
+                      </div>
+                      <span className="text-amber-300 font-bold">62 queries (13%)</span>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 text-slate-300 text-xs font-mono space-y-1">
+                    <div className="text-cyan-300 font-bold flex items-center gap-1.5">
+                      <Database className="w-4 h-4 text-cyan-400" /> Live Data Synchronization:
+                    </div>
+                    <div>Whenever you update Services, Opportunities, or Partners in this Admin Control Center, Zenemoo AI automatically retrieves the updated information without code redeployments.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+
+
+          {/* TAB 7: UPGRADED AUTHORIZED ADMINS & SECURITY MANAGEMENT PAGE */}
+          {activeTab === 'keys' && (
+            <div className="space-y-8">
+              {/* Top Bar Metrics */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Authorized Administrators</span>
+                    <span className="text-3xl font-extrabold text-white block font-mono">{authorizedEmails.length}</span>
+                    <span className="text-[10px] font-mono text-cyan-400 block">Verified PostgreSQL RBAC list</span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Super Administrators</span>
+                    <span className="text-3xl font-extrabold text-cyan-300 block font-mono">
+                      {authorizedEmails.filter(a => a.role === 'Super Admin').length}
+                    </span>
+                    <span className="text-[10px] font-mono text-purple-400 block">Full System Privileges</span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                    <Key className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="modern-dashboard-card p-6 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Grant Access</span>
+                    <span className="text-sm font-bold text-white block font-mono">Add Administrator Account</span>
+                    <span className="text-[10px] font-mono text-emerald-400 block">Cloudinary photo + RBAC role</span>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setEditingAuthAccount(null);
+                      setNewAuthEmailInput('');
+                      setNewAuthNameInput('');
+                      setNewAuthRole('Administrator');
+                      setNewAuthDeptInput('Operations');
+                      setNewAuthPhoneInput('');
+                      setNewAuthTelegramInput('');
+                      setNewAuthNotesInput('');
+                      setNewAuthAvatarUrl('');
+                      setIsAddAuthModalOpen(true);
+                    }}
+                    className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                  >
+                    <Plus className="w-4 h-4" /> Grant Access
+                  </button>
+                </div>
+              </div>
+
+              {/* Upgraded Authorized Email Accounts Table */}
+              <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-4">
+                <div className="flex items-center justify-between font-mono text-xs">
+                  <h4 className="text-sm font-bold font-display text-white flex items-center gap-2">
+                    <Key className="w-4 h-4 text-emerald-400" /> Authorized Admin Accounts ({authorizedEmails.length})
+                  </h4>
+                  <span className="text-cyan-400 font-bold">
+                    {authorizedEmails.filter((a) => a.role === 'Super Admin').length} Super Admins
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.01]">
+                  <table className="w-full text-left font-mono text-xs">
+                    <thead className="bg-white/[0.03] text-slate-300 border-b border-white/10 uppercase text-[10px] tracking-wider font-bold">
+                      <tr>
+                        <th className="p-3.5">Profile</th>
+                        <th className="p-3.5">Email &amp; Name</th>
+                        <th className="p-3.5">Role</th>
+                        <th className="p-3.5">Department</th>
+                        <th className="p-3.5">Authorized By</th>
+                        <th className="p-3.5">Telegram</th>
+                        <th className="p-3.5">Status</th>
+                        <th className="p-3.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5 text-slate-200">
+                      {authorizedEmails.map((acc) => (
+                        <tr key={acc.id} className="hover:bg-white/[0.02]">
+                          <td className="p-3.5">
+                            <div className="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-purple-600 p-[1.5px] shrink-0 overflow-hidden">
+                              {acc.profile_photo_url ? (
+                                <img src={acc.profile_photo_url} alt={acc.email} className="w-full h-full object-cover rounded-[10px]" />
+                              ) : (
+                                <div className="w-full h-full rounded-[10px] bg-[#0d0e15] flex items-center justify-center text-xs font-black text-cyan-300 uppercase">
+                                  {acc.name ? acc.name.substring(0, 2) : acc.email.substring(0, 2).toUpperCase()}
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                          <td className="p-3.5">
+                            <div className="font-bold text-white font-sans text-xs">{acc.name || acc.email.split('@')[0]}</div>
+                            <div className="text-cyan-300 text-[11px] font-mono">{acc.email}</div>
+                          </td>
+                          <td className="p-3.5">
+                            <span
+                              className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${acc.role === 'Super Admin'
                                 ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
                                 : acc.role === 'Administrator'
-                                ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
-                                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                            }`}
-                          >
-                            {acc.role}
-                          </span>
-                        </td>
-                        <td className="p-3.5 text-[11px] text-slate-300">{acc.department || 'Operations'}</td>
-                        <td className="p-3.5 text-[11px] text-slate-400">
-                          <div>{acc.added_by}</div>
-                          <div className="text-[9px] text-slate-500">{acc.added_at}</div>
-                        </td>
-                        <td className="p-3.5">
-                          {acc.telegram_chat_id ? (
-                            <span className="text-[10px] font-bold text-emerald-400 flex items-center gap-1">
-                              <CheckCircle className="w-3 h-3 text-emerald-400" /> Linked
+                                  ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
+                                  : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                }`}
+                            >
+                              {acc.role}
                             </span>
-                          ) : (
-                            <span className="text-[10px] font-bold text-red-400 flex items-center gap-1">
-                              <XCircle className="w-3 h-3 text-red-400" /> Not Linked
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-3.5">
-                          <button
-                            onClick={async () => {
-                              const nextStatus = acc.status === 'disabled' ? 'active' : 'disabled';
-                              const updated = await updateAuthorizedEmailInSupabase(acc.id || acc.email, { status: nextStatus });
-                              setAuthorizedEmails(updated);
-                              addToast('Status Updated', `Changed account status to ${nextStatus.toUpperCase()}`, 'info');
-                            }}
-                            className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase cursor-pointer ${
-                              acc.status === 'disabled' ? 'bg-red-500/20 text-red-300 border border-red-500/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                            }`}
-                          >
-                            {acc.status || 'active'}
-                          </button>
-                        </td>
-                        <td className="p-3.5 text-right space-x-1.5">
-                          <button
-                            onClick={() => {
-                              setEditingAuthAccount(acc);
-                              setNewAuthEmailInput(acc.email);
-                              setNewAuthNameInput(acc.name || '');
-                              setNewAuthRole(acc.role);
-                              setNewAuthDeptInput(acc.department || 'Operations');
-                              setNewAuthPhoneInput(acc.phone || '');
-                              setNewAuthTelegramInput(acc.telegram_chat_id || '');
-                              setNewAuthNotesInput(acc.notes || '');
-                              setNewAuthAvatarUrl(acc.profile_photo_url || getStoredAdminPhoto(acc.email) || '');
-                              setIsAddAuthModalOpen(true);
-                            }}
-                            className="p-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/20 cursor-pointer"
-                            title="Edit Administrator Account"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
-                          <label className="p-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/20 cursor-pointer inline-flex items-center" title="Upload Cloudinary Photo">
-                            <Upload className="w-3.5 h-3.5" />
-                            <input type="file" accept="image/*" onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              setIsGlobalLoading(true);
-                              setGlobalLoadingText(`Uploading Cloudinary Photo for ${acc.email}...`);
-                              uploadImageToCloudinary(file, 'zenemoo/admin-avatars').then(async (url) => {
-                                const updated = await updateAuthorizedEmailInSupabase(acc.id || acc.email, { profile_photo_url: url });
+                          </td>
+                          <td className="p-3.5 text-[11px] text-slate-300">{acc.department || 'Operations'}</td>
+                          <td className="p-3.5 text-[11px] text-slate-400">
+                            <div>{acc.added_by}</div>
+                            <div className="text-[9px] text-slate-500">{acc.added_at}</div>
+                          </td>
+                          <td className="p-3.5">
+                            {acc.telegram_chat_id ? (
+                              <span className="text-[10px] font-bold text-emerald-400 flex items-center gap-1">
+                                <CheckCircle className="w-3 h-3 text-emerald-400" /> Linked
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-bold text-red-400 flex items-center gap-1">
+                                <XCircle className="w-3 h-3 text-red-400" /> Not Linked
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3.5">
+                            <button
+                              onClick={async () => {
+                                const nextStatus = acc.status === 'disabled' ? 'active' : 'disabled';
+                                const updated = await updateAuthorizedEmailInSupabase(acc.id || acc.email, { status: nextStatus });
                                 setAuthorizedEmails(updated);
-                                addToast('Photo Uploaded', `Saved profile photo for ${acc.email}`, 'success');
-                              }).catch(err => addToast('Upload Error', err.message, 'error')).finally(() => setIsGlobalLoading(false));
-                            }} className="hidden" />
-                          </label>
-                          <button
-                            onClick={async () => {
-                              if (acc.email === 'mr.prem2006@gmail.com') {
-                                addToast('Action Prohibited', 'Primary Owner Super Admin email (mr.prem2006@gmail.com) cannot be revoked.', 'warning');
-                                return;
-                              }
-                              showConfirm('Revoke Administrator Access?', `Do you really want to revoke administrator access for "${acc.email}"?`, async () => {
-                                const updated = await deleteAuthorizedEmailFromSupabase(acc.id || acc.email);
-                                setAuthorizedEmails(updated);
-                                addToast('Access Revoked', `Revoked access for ${acc.email} in Supabase DB`, 'warning');
-                              });
-                            }}
-                            className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
-                            title="Revoke Admin Access"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                                addToast('Status Updated', `Changed account status to ${nextStatus.toUpperCase()}`, 'info');
+                              }}
+                              className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase cursor-pointer ${acc.status === 'disabled' ? 'bg-red-500/20 text-red-300 border border-red-500/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                }`}
+                            >
+                              {acc.status || 'active'}
+                            </button>
+                          </td>
+                          <td className="p-3.5 text-right space-x-1.5">
+                            <button
+                              onClick={() => {
+                                setEditingAuthAccount(acc);
+                                setNewAuthEmailInput(acc.email);
+                                setNewAuthNameInput(acc.name || '');
+                                setNewAuthRole(acc.role);
+                                setNewAuthDeptInput(acc.department || 'Operations');
+                                setNewAuthPhoneInput(acc.phone || '');
+                                setNewAuthTelegramInput(acc.telegram_chat_id || '');
+                                setNewAuthNotesInput(acc.notes || '');
+                                setNewAuthAvatarUrl(acc.profile_photo_url || getStoredAdminPhoto(acc.email) || '');
+                                setIsAddAuthModalOpen(true);
+                              }}
+                              className="p-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/20 cursor-pointer"
+                              title="Edit Administrator Account"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                            <label className="p-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/20 cursor-pointer inline-flex items-center" title="Upload Cloudinary Photo">
+                              <Upload className="w-3.5 h-3.5" />
+                              <input type="file" accept="image/*" onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                setIsGlobalLoading(true);
+                                setGlobalLoadingText(`Uploading Cloudinary Photo for ${acc.email}...`);
+                                uploadImageToCloudinary(file, 'zenemoo/admin-avatars').then(async (url) => {
+                                  const updated = await updateAuthorizedEmailInSupabase(acc.id || acc.email, { profile_photo_url: url });
+                                  setAuthorizedEmails(updated);
+                                  addToast('Photo Uploaded', `Saved profile photo for ${acc.email}`, 'success');
+                                }).catch(err => addToast('Upload Error', err.message, 'error')).finally(() => setIsGlobalLoading(false));
+                              }} className="hidden" />
+                            </label>
+                            <button
+                              onClick={async () => {
+                                if (acc.email === 'mr.prem2006@gmail.com') {
+                                  addToast('Action Prohibited', 'Primary Owner Super Admin email (mr.prem2006@gmail.com) cannot be revoked.', 'warning');
+                                  return;
+                                }
+                                showConfirm('Revoke Administrator Access?', `Do you really want to revoke administrator access for "${acc.email}"?`, async () => {
+                                  const updated = await deleteAuthorizedEmailFromSupabase(acc.id || acc.email);
+                                  setAuthorizedEmails(updated);
+                                  addToast('Access Revoked', `Revoked access for ${acc.email} in Supabase DB`, 'warning');
+                                });
+                              }}
+                              className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 cursor-pointer"
+                              title="Revoke Admin Access"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
         {/* ENTERPRISE PROGRAM OPPORTUNITY EDITOR WORKSPACE */}
         <EnterpriseOpportunityEditorModal
@@ -7737,7 +8077,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
               ...payload,
             };
             const updated = await saveOpportunityToApi(finalPayload);
-            setOpportunitiesList(updated);
+            if (opportunitiesList.length > 0) setOpportunitiesList(updated);
+            await loadOpportunitiesPage(oppCurrentPage, oppPageSize, appliedOppSearch);
             setEditingOpportunity(null);
           }}
           onUploadImage={async (file, folder) => {
@@ -7746,17 +8087,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
           showToast={(msg, type) => showStatus(msg)}
         />
 
-        {/* CANDIDATE APPLICATIONS REDESIGNED DASHBOARD MODAL */}
-        <CandidateApplicationsModal
-          isOpen={!!selectedOppForApps}
-          onClose={() => setSelectedOppForApps(null)}
-          selectedOpp={selectedOppForApps}
-          allCandidateApps={allCandidateApps}
-          onUpdateApps={(updatedList) => setAllCandidateApps(updatedList)}
-          showToast={(msg) => showStatus(msg)}
-        />
+          {/* CANDIDATE APPLICATIONS REDESIGNED DASHBOARD MODAL */}
+          <CandidateApplicationsModal
+            isOpen={!!selectedOppForApps}
+            onClose={() => setSelectedOppForApps(null)}
+            selectedOpp={selectedOppForApps}
+            allCandidateApps={allCandidateApps}
+            onUpdateApps={(updatedList) => setAllCandidateApps(updatedList)}
+            showToast={(msg) => showStatus(msg)}
+          />
         </main>
-        
+
         {/* 5. CORPORATE FOOTER LAYOUT */}
         <footer className="border-t border-white/5 bg-[#08080b]/60 px-6 py-6 text-center md:flex md:items-center md:justify-between text-[11px] font-mono text-slate-500 shrink-0">
           <div className="space-y-1 text-left">
@@ -7970,7 +8311,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                       else if (ua.includes('Edg/')) browser = 'Microsoft Edge';
                       else if (ua.includes('Chrome/')) browser = 'Google Chrome';
                       else if (ua.includes('Safari/')) browser = 'Apple Safari';
-                      
+
                       if (ua.includes('Windows')) os = 'Windows';
                       else if (ua.includes('Mac')) os = 'macOS';
                       else if (ua.includes('Linux')) os = 'Linux';
@@ -8420,15 +8761,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
               initial={{ opacity: 0, y: -20, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, x: 100, scale: 0.8 }}
-              className={`p-4 rounded-2xl border shadow-2xl backdrop-blur-xl pointer-events-auto flex items-start gap-3 relative overflow-hidden font-sans ${
-                toast.type === 'success'
-                  ? 'bg-[#0a1b14]/90 border-emerald-500/30 text-emerald-300'
-                  : toast.type === 'error'
+              className={`p-4 rounded-2xl border shadow-2xl backdrop-blur-xl pointer-events-auto flex items-start gap-3 relative overflow-hidden font-sans ${toast.type === 'success'
+                ? 'bg-[#0a1b14]/90 border-emerald-500/30 text-emerald-300'
+                : toast.type === 'error'
                   ? 'bg-[#1b0a0a]/90 border-red-500/30 text-red-300'
                   : toast.type === 'warning'
-                  ? 'bg-[#1b150a]/90 border-amber-500/30 text-amber-300'
-                  : 'bg-[#0a151b]/90 border-cyan-500/30 text-cyan-300'
-              }`}
+                    ? 'bg-[#1b150a]/90 border-amber-500/30 text-amber-300'
+                    : 'bg-[#0a151b]/90 border-cyan-500/30 text-cyan-300'
+                }`}
             >
               <div className="text-lg shrink-0 mt-0.5">
                 {toast.type === 'success' && <CheckCircle2 className="w-5 h-5 text-emerald-400" />}
@@ -8454,9 +8794,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                 animate={{ width: '0%' }}
                 transition={{ duration: 5, ease: 'linear' }}
                 onAnimationComplete={() => removeToast(toast.id)}
-                className={`absolute bottom-0 left-0 h-0.5 ${
-                  toast.type === 'success' ? 'bg-emerald-500' : toast.type === 'error' ? 'bg-red-500' : toast.type === 'warning' ? 'bg-amber-500' : 'bg-cyan-500'
-                }`}
+                className={`absolute bottom-0 left-0 h-0.5 ${toast.type === 'success' ? 'bg-emerald-500' : toast.type === 'error' ? 'bg-red-500' : toast.type === 'warning' ? 'bg-amber-500' : 'bg-cyan-500'
+                  }`}
               />
             </motion.div>
           ))}
@@ -8482,9 +8821,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                 className="glass-panel p-6 sm:p-8 rounded-3xl border border-white/10 max-w-md w-full space-y-5 font-sans relative overflow-hidden"
               >
                 <div className="flex items-center gap-3">
-                  <div className={`p-3 rounded-2xl border ${
-                    confirmDialog.intent === 'danger' ? 'bg-red-500/10 border-red-500/30 text-red-400' : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                  }`}>
+                  <div className={`p-3 rounded-2xl border ${confirmDialog.intent === 'danger' ? 'bg-red-500/10 border-red-500/30 text-red-400' : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                    }`}>
                     <ShieldAlert className="w-6 h-6" />
                   </div>
                   <div>
@@ -8506,11 +8844,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
                   </button>
                   <button
                     onClick={confirmDialog.onConfirm}
-                    className={`px-5 py-2.5 rounded-xl text-white font-bold shadow-lg transition-all cursor-pointer ${
-                      confirmDialog.intent === 'danger'
-                        ? 'bg-red-500 hover:bg-red-600 shadow-red-500/20'
-                        : 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20'
-                    }`}
+                    className={`px-5 py-2.5 rounded-xl text-white font-bold shadow-lg transition-all cursor-pointer ${confirmDialog.intent === 'danger'
+                      ? 'bg-red-500 hover:bg-red-600 shadow-red-500/20'
+                      : 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20'
+                      }`}
                   >
                     {confirmDialog.confirmText || 'Confirm'}
                   </button>

@@ -4,6 +4,7 @@ import { ensureOpportunitySheetExists } from '../services/googleSheetsService.js
 import { sendZenemooNotification } from '../services/pushNotificationEngine.js';
 import { getOrGenerateOpportunityOgImageUrl, generateOpportunitySvg } from '../services/opportunityOgImageService.js';
 import { invalidateTalentOpportunitiesCache } from './talentHubController.js';
+import { sanitizePostgrestFilter } from '../utils/postgrestSanitizer.js';
 
 // In-Memory Public Cache (3-Minute TTL)
 let opportunitiesCache = {
@@ -115,9 +116,88 @@ export const getOpportunities = async (req, res) => {
   }
 };
 
-// 1B. GET ALL OPPORTUNITIES FOR ADMIN (Sorted by position ASC, includes all statuses: active, coming_soon, stopped, draft)
+const ADMIN_OPPORTUNITY_CARD_COLUMNS = 'id, position, title, partner_name, badge, status, description, about_project, poster_url, public_id, features, project_highlights, work_mode, payment_info, created_at, updated_at';
+
+// 1B. GET ALL OPPORTUNITIES FOR ADMIN (Supports low-egress DB pagination when page/pageSize supplied)
 export const getAdminOpportunities = async (req, res) => {
   try {
+    const { page, pageSize, limit, search, status } = req.query || {};
+    const isPaginated = page !== undefined || pageSize !== undefined || limit !== undefined;
+
+    if (isPaginated) {
+      const pageNum = Math.max(1, parseInt(page, 10) || 1);
+      const limitNum = Math.max(1, Math.min(50, parseInt(pageSize || limit, 10) || 3));
+      const from = (pageNum - 1) * limitNum;
+      const to = from + limitNum - 1;
+
+      let query = supabase
+        .from('opportunities')
+        .select(ADMIN_OPPORTUNITY_CARD_COLUMNS, { count: 'exact' });
+
+      if (status && String(status).trim() && String(status).toLowerCase() !== 'all') {
+        query = query.ilike('status', String(status).trim());
+      }
+
+      if (search && String(search).trim()) {
+        const q = sanitizePostgrestFilter(search);
+        if (q) {
+          query = query.or(`title.ilike.%${q}%,partner_name.ilike.%${q}%,public_id.ilike.%${q}%,status.ilike.%${q}%`);
+        }
+      }
+
+      query = query.order('position', { ascending: true }).range(from, to);
+
+      // Run paginated rows + zero-row head:true counts in parallel for minimal Supabase egress
+      const [mainRes, totalAllRes, activeRes, posterRes] = await Promise.all([
+        query,
+        supabase.from('opportunities').select('id', { count: 'exact', head: true }),
+        supabase.from('opportunities').select('id', { count: 'exact', head: true }).eq('status', 'active'),
+        supabase.from('opportunities').select('id', { count: 'exact', head: true }).not('poster_url', 'is', null).neq('poster_url', ''),
+      ]);
+
+      if (mainRes.error) {
+        console.error('Supabase fetch paginated admin opportunities error:', mainRes.error.message);
+        return res.status(500).json({ error: mainRes.error.message });
+      }
+
+      const pageRows = mainRes.data || [];
+
+      // Fetch applicant counts ONLY for the opportunities on this page using head:true (zero application rows transferred)
+      const countResults = await Promise.all(
+        pageRows.map((item) =>
+          supabase
+            .from('opportunity_applications')
+            .select('id', { count: 'exact', head: true })
+            .eq('opportunity_id', item.id)
+        )
+      );
+
+      const resultList = pageRows.map((item, idx) => ({
+        ...item,
+        project_code: item.public_id || '',
+        applicant_count: countResults[idx]?.count ?? 0,
+      }));
+
+      const total = typeof mainRes.count === 'number' ? mainRes.count : resultList.length;
+      const totalCount = typeof totalAllRes?.count === 'number' ? totalAllRes.count : total;
+      const activeCount = typeof activeRes?.count === 'number' ? activeRes.count : 0;
+      const posterCount = typeof posterRes?.count === 'number' ? posterRes.count : 0;
+
+      return res.json({
+        status: 'success',
+        success: true,
+        count: resultList.length,
+        total,
+        page: pageNum,
+        pageSize: limitNum,
+        totalPages: Math.max(1, Math.ceil(total / limitNum)),
+        totalCount,
+        activeCount,
+        posterCount,
+        data: resultList,
+      });
+    }
+
     const now = Date.now();
     if (adminOpportunitiesCache.data && now - adminOpportunitiesCache.timestamp < ADMIN_OPPORTUNITIES_CACHE_TTL) {
       return res.json({ status: 'success', data: adminOpportunitiesCache.data, cached: true });
@@ -146,6 +226,42 @@ export const getAdminOpportunities = async (req, res) => {
     return res.json({ status: 'success', data: resultList });
   } catch (err) {
     console.error('getAdminOpportunities controller exception:', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+// 1C. GET SINGLE OPPORTUNITY FULL DETAILS FOR ADMIN (On-demand fetch when editing to minimize list egress)
+export const getAdminOpportunityById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ error: 'Opportunity ID is required' });
+    }
+
+    const { data, error } = await supabase
+      .from('opportunities')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) {
+      console.error('Supabase fetch single admin opportunity error:', error.message);
+      return res.status(500).json({ error: error.message });
+    }
+
+    if (!data) {
+      return res.status(404).json({ error: 'Opportunity not found' });
+    }
+
+    return res.json({
+      status: 'success',
+      data: {
+        ...data,
+        project_code: data.public_id || '',
+      },
+    });
+  } catch (err) {
+    console.error('getAdminOpportunityById controller exception:', err.message);
     return res.status(500).json({ error: err.message });
   }
 };

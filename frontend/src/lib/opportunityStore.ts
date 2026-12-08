@@ -71,6 +71,7 @@ export interface OpportunityProgram {
   why_join?: string;
   important_notes?: string;
 
+  applicant_count?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -220,6 +221,7 @@ export const normalizeOpportunity = (op: any): OpportunityProgram => {
 
     custom_questions: normalizedQuestions,
     action_url: op.action_url || '#desicrew-contributors',
+    applicant_count: typeof op.applicant_count === 'number' ? op.applicant_count : undefined,
     created_at: op.created_at,
     updated_at: op.updated_at,
   };
@@ -344,6 +346,98 @@ export const getAllOpportunitiesForAdmin = async (forceRefresh = false): Promise
 
   // Fallback to getStoredOpportunities or local cache if offline
   return getStoredOpportunities(forceRefresh);
+};
+
+export interface PaginatedAdminOpportunitiesResult {
+  items: OpportunityProgram[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  totalCount: number;
+  activeCount: number;
+  posterCount: number;
+}
+
+// Fetch paginated opportunities for Admin (low Supabase egress: fetches only requested page + head:true counts)
+export const getPaginatedOpportunitiesForAdmin = async (params: {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  status?: string;
+} = {}): Promise<PaginatedAdminOpportunitiesResult> => {
+  const page = Math.max(1, params.page || 1);
+  const pageSize = Math.max(1, params.pageSize || 3);
+
+  try {
+    const res = await opportunityApi.getAllAdmin({
+      page,
+      pageSize,
+      search: params.search?.trim() || undefined,
+      status: params.status && params.status !== 'all' ? params.status : undefined,
+    });
+
+    if (res.data && Array.isArray(res.data.data)) {
+      const items = res.data.data.map(normalizeOpportunity);
+      const total = typeof res.data.total === 'number' ? res.data.total : items.length;
+      const totalCount = typeof res.data.totalCount === 'number' ? res.data.totalCount : total;
+      const activeCount = typeof res.data.activeCount === 'number' ? res.data.activeCount : items.filter((o: OpportunityProgram) => o.status === 'active').length;
+      const posterCount = typeof res.data.posterCount === 'number' ? res.data.posterCount : items.filter((o: OpportunityProgram) => Boolean(o.poster_url)).length;
+
+      return {
+        items,
+        page: typeof res.data.page === 'number' ? res.data.page : page,
+        pageSize: typeof res.data.pageSize === 'number' ? res.data.pageSize : pageSize,
+        total,
+        totalPages: typeof res.data.totalPages === 'number' ? res.data.totalPages : Math.max(1, Math.ceil(total / pageSize)),
+        totalCount,
+        activeCount,
+        posterCount,
+      };
+    }
+  } catch (err: any) {
+    console.warn('Paginated admin opportunities API error. Trying fallback:', err.message);
+  }
+
+  // Fallback client slice if offline
+  const all = await getAllOpportunitiesForAdmin();
+  const q = (params.search || '').trim().toLowerCase();
+  const filtered = all.filter((op) => {
+    if (params.status && params.status !== 'all' && op.status !== params.status) return false;
+    if (!q) return true;
+    return (
+      op.title.toLowerCase().includes(q) ||
+      op.partner_name.toLowerCase().includes(q) ||
+      (op.project_code || op.public_id || '').toLowerCase().includes(q) ||
+      op.status.toLowerCase().includes(q)
+    );
+  });
+  const total = filtered.length;
+  const start = (page - 1) * pageSize;
+  return {
+    items: filtered.slice(start, start + pageSize),
+    page,
+    pageSize,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    totalCount: all.length,
+    activeCount: all.filter((o) => o.status === 'active').length,
+    posterCount: all.filter((o) => Boolean(o.poster_url)).length,
+  };
+};
+
+// Fetch full details of a single opportunity on demand (used when opening Edit modal)
+export const getAdminOpportunityById = async (id: string): Promise<OpportunityProgram | null> => {
+  if (!id || isTempId(id)) return null;
+  try {
+    const res = await opportunityApi.getByIdAdmin(id);
+    if (res.data && res.data.data) {
+      return normalizeOpportunity(res.data.data);
+    }
+  } catch (err: any) {
+    console.warn('Fetch single admin opportunity note:', err.message);
+  }
+  return null;
 };
 
 // Fetch public opportunities excluding drafts

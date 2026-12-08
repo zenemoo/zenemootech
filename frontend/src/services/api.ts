@@ -182,7 +182,9 @@ export const partnerApi = {
 // Program Opportunities APIs
 export const opportunityApi = {
   getAll: () => deduplicatedGet('/opportunities'),
-  getAllAdmin: () => api.get('/opportunities/admin/all'),
+  getAllAdmin: (params?: { page?: number; pageSize?: number; limit?: number; search?: string; status?: string }) =>
+    api.get('/opportunities/admin/all', params ? { params } : undefined),
+  getByIdAdmin: (id: string) => api.get(`/opportunities/admin/${id}`),
   create: (data: any) => api.post('/opportunities', data),
   reorder: (id: string, newPosition: number) => api.put(`/opportunities/${id}/reorder`, { newPosition }),
   update: (id: string, data: any) => api.put(`/opportunities/${id}`, data),

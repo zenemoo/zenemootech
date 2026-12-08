@@ -2,6 +2,7 @@ import express from 'express';
 import {
   getOpportunities,
   getAdminOpportunities,
+  getAdminOpportunityById,
   createOpportunity,
   updateOpportunity,
   reorderOpportunity,
@@ -26,6 +27,7 @@ router.get('/:id/share-card', getOpportunityShareCard);
 
 // Admin-only management endpoints
 router.get('/admin/all', verifyToken, requireRole(['admin']), getAdminOpportunities);
+router.get('/admin/:id', verifyToken, requireRole(['admin']), getAdminOpportunityById);
 router.post('/', verifyToken, requireRole(['admin']), createOpportunity);
 router.put('/:id', verifyToken, requireRole(['admin']), updateOpportunity);
 router.put('/:id/reorder', verifyToken, requireRole(['admin']), reorderOpportunity);
