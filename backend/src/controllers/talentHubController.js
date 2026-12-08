@@ -426,7 +426,7 @@ export const submitTalentOpportunityApplication = async (req, res) => {
     // 2. Verify opportunity exists and is currently active
     const { data: oppRecord, error: oppError } = await supabase
       .from('opportunities')
-      .select('id, title, status, custom_questions')
+      .select('id, title, status, partner_name, public_id, whatsapp_group_url, custom_questions')
       .eq('id', opportunity_id)
       .maybeSingle();
 
@@ -613,13 +613,14 @@ export const submitTalentOpportunityApplication = async (req, res) => {
     const resolvedWhatsappGroupUrl = await resolveWhatsappGroupForApplication({
       ...savedApp,
       opportunity_id: oppRecord.id,
-      whatsapp_group_url: oppRecord?.whatsapp_group_url,
+      default_whatsapp_group_url: oppRecord?.whatsapp_group_url,
     });
 
     // 7. Asynchronously trigger background notifications (non-blocking)
     try {
       sendApplicationConfirmationEmail({
         ...savedApp,
+        project_code: oppRecord?.public_id || '',
         partner_name: oppRecord?.partner_name || 'Zenemoo',
         whatsapp_group_url: resolvedWhatsappGroupUrl,
       }).catch((err) => {

@@ -117,6 +117,7 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
     setIsDuplicate(false);
     setExistingApp(null);
     setSubmittedRef(null);
+    setResolvedWhatsappGroupUrl(null);
     setCopiedId(false);
 
     const activeRef = extractAndStoreReferralCode(op.id);

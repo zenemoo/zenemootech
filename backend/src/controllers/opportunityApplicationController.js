@@ -10,9 +10,9 @@ import { sanitizePostgrestFilter } from '../utils/postgrestSanitizer.js';
 
 /**
  * Helper to resolve Authoritative WhatsApp Group URL for an applicant
- * 1. Honors explicit whatsapp_group_url if already provided on appRecord
+ * 1. Honors explicit pre-resolved whatsapp_group_url if already provided on appRecord
  * 2. If applicant was referred (referred_by_id), queries referrer's custom group in `talent_opportunity_whatsapp_groups`
- * 3. Falls back to the opportunity's official default `whatsapp_group_url` from `opportunities`
+ * 3. Falls back to `default_whatsapp_group_url` (if supplied) or the opportunity's official `whatsapp_group_url` from `opportunities`
  * 4. Strictly scoped by opportunity_id to guarantee zero cross-opportunity conflicts
  */
 export const resolveWhatsappGroupForApplication = async (appRecord) => {
@@ -23,6 +23,7 @@ export const resolveWhatsappGroupForApplication = async (appRecord) => {
 
   let opportunityId = appRecord.opportunity_id;
   let referredById = appRecord.referred_by_id;
+  const fallbackDefaultUrl = (appRecord.default_whatsapp_group_url || '').trim();
 
   // If missing opportunity_id or referred_by_id but we have app record ID, query application record from Supabase
   if ((!opportunityId || referredById === undefined) && appRecord.id && supabase) {
@@ -40,7 +41,7 @@ export const resolveWhatsappGroupForApplication = async (appRecord) => {
     } catch (_) {}
   }
 
-  if (!opportunityId || !supabase) return '';
+  if (!opportunityId || !supabase) return fallbackDefaultUrl;
 
   try {
     // 1. If candidate was referred, look up referrer's custom group for this specific opportunity
@@ -58,7 +59,11 @@ export const resolveWhatsappGroupForApplication = async (appRecord) => {
       }
     }
 
-    // 2. Default to the Opportunity's official WhatsApp group link
+    // 2. Use pre-fetched official Opportunity default if supplied, else query Supabase
+    if (fallbackDefaultUrl) {
+      return fallbackDefaultUrl;
+    }
+
     const { data: oppRecord, error: oppErr } = await supabase
       .from('opportunities')
       .select('whatsapp_group_url')
@@ -72,7 +77,7 @@ export const resolveWhatsappGroupForApplication = async (appRecord) => {
     console.warn('[resolveWhatsappGroupForApplication Note]:', waErr.message);
   }
 
-  return '';
+  return fallbackDefaultUrl;
 };
 
 /**
@@ -691,7 +696,7 @@ export const submitApplication = async (req, res) => {
     const resolvedWhatsappGroupUrl = await resolveWhatsappGroupForApplication({
       ...savedRecord,
       opportunity_id,
-      whatsapp_group_url: oppRecord?.whatsapp_group_url,
+      default_whatsapp_group_url: oppRecord?.whatsapp_group_url,
     });
 
     sendApplicationNotification({

@@ -3,6 +3,7 @@ import { supabase } from '../config/supabase.js';
 import { ensureOpportunitySheetExists } from '../services/googleSheetsService.js';
 import { sendZenemooNotification } from '../services/pushNotificationEngine.js';
 import { getOrGenerateOpportunityOgImageUrl, generateOpportunitySvg } from '../services/opportunityOgImageService.js';
+import { invalidateTalentOpportunitiesCache } from './talentHubController.js';
 
 // In-Memory Public Cache (3-Minute TTL)
 let opportunitiesCache = {
@@ -21,6 +22,7 @@ const ADMIN_OPPORTUNITIES_CACHE_TTL = 30 * 1000; // 30 seconds
 export const invalidateOpportunitiesCache = () => {
   opportunitiesCache = { data: null, timestamp: 0 };
   adminOpportunitiesCache = { data: null, timestamp: 0 };
+  invalidateTalentOpportunitiesCache();
 };
 
 /**

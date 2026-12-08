@@ -223,6 +223,7 @@ ${opportunity.payment_info ? `💰 Compensation: ${opportunity.payment_info}\n` 
     setIsDuplicate(false);
     setExistingApp(null);
     setSubmittedAppId(null);
+    setResolvedWhatsappGroupUrl(null);
     setCopiedId(false);
 
     const activeRef = extractAndStoreReferralCode(opportunity.id);

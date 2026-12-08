@@ -447,6 +447,19 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
       return;
     }
 
+    const trimmedWaGroup = whatsappGroupUrl.trim().toLowerCase();
+    const trimmedWaChannel = whatsappChannelUrl.trim().toLowerCase();
+    if (trimmedWaGroup && trimmedWaGroup.includes('whatsapp.com/channel/')) {
+      showToast('WhatsApp Group Link contains a Channel URL. Please move it to WhatsApp Channel Link and put the chat.whatsapp.com group link here.', 'error');
+      setActiveTab('communication');
+      return;
+    }
+    if (trimmedWaChannel && trimmedWaChannel.includes('chat.whatsapp.com/')) {
+      showToast('WhatsApp Channel Link contains a Group Invite URL (chat.whatsapp.com). Please paste group invite links in WhatsApp Group Link so emails send the right group!', 'error');
+      setActiveTab('communication');
+      return;
+    }
+
     try {
       setIsSaving(true);
       const parsedFeatures = featuresInput.split('\n').map((s) => s.trim()).filter(Boolean);
@@ -1122,11 +1135,21 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
                   </label>
                   <input
                     type="url"
+                    name="opportunity-whatsapp-group-url"
+                    autoComplete="off"
                     value={whatsappGroupUrl}
                     onChange={(e) => setWhatsappGroupUrl(e.target.value)}
                     placeholder="https://chat.whatsapp.com/..."
                     className="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
                   />
+                  <p className="text-[10px] font-mono text-slate-400">
+                    Sent in applicant confirmation/acceptance emails &amp; shown after applying.
+                  </p>
+                  {whatsappGroupUrl.trim().toLowerCase().includes('whatsapp.com/channel/') && (
+                    <p className="text-[10px] font-mono text-amber-400">
+                      Warning: This looks like a Channel URL — paste https://chat.whatsapp.com/... group links here.
+                    </p>
+                  )}
                 </div>
 
                 {/* WhatsApp Channel Link */}
@@ -1136,11 +1159,21 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
                   </label>
                   <input
                     type="url"
+                    name="opportunity-whatsapp-channel-url"
+                    autoComplete="off"
                     value={whatsappChannelUrl}
                     onChange={(e) => setWhatsappChannelUrl(e.target.value)}
                     placeholder="https://whatsapp.com/channel/..."
                     className="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
                   />
+                  <p className="text-[10px] font-mono text-slate-400">
+                    Optional public broadcast channel shown on the opportunity page (not emailed).
+                  </p>
+                  {whatsappChannelUrl.trim().toLowerCase().includes('chat.whatsapp.com/') && (
+                    <p className="text-[10px] font-mono text-amber-400">
+                      Warning: This is a WhatsApp Group link (chat.whatsapp.com) — move it to WhatsApp Group Link on the left.
+                    </p>
+                  )}
                 </div>
 
                 {/* LinkedIn Post URL */}
