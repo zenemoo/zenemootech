@@ -115,6 +115,11 @@ public class MainActivity extends BridgeActivity {
         if (webView != null) {
             webView.setBackgroundColor(darkColor);
 
+            // Enable focus & touch mode so native context menus, text selection, and paste popups anchor properly
+            webView.setFocusable(true);
+            webView.setFocusableInTouchMode(true);
+            webView.requestFocus(View.FOCUS_DOWN);
+
             WebSettings settings = webView.getSettings();
             settings.setJavaScriptEnabled(true);
             settings.setDomStorageEnabled(true);
@@ -127,6 +132,9 @@ public class MainActivity extends BridgeActivity {
             CookieManager cookieManager = CookieManager.getInstance();
             cookieManager.setAcceptCookie(true);
             cookieManager.setAcceptThirdPartyCookies(webView, true);
+
+            // Expose Native Clipboard Bridge for reliable pasting across all admin fields
+            webView.addJavascriptInterface(new ZenemooAdminNativeBridge(), "ZenemooAdminNativeBridge");
 
             // WebChromeClient: File Chooser & Camera / Microphone WebRTC handling
             webView.setWebChromeClient(new WebChromeClient() {
@@ -202,6 +210,21 @@ public class MainActivity extends BridgeActivity {
                     if (defaultClient != null) {
                         defaultClient.onPageFinished(view, url);
                     }
+
+                    // Polyfill navigator.clipboard.readText using native Android clipboard bridge
+                    view.evaluateJavascript(
+                        "(function() {" +
+                        "  try {" +
+                        "    if (window.ZenemooAdminNativeBridge) {" +
+                        "      if (!navigator.clipboard) navigator.clipboard = {};" +
+                        "      navigator.clipboard.readText = function() {" +
+                        "        return Promise.resolve(window.ZenemooAdminNativeBridge.getClipboardText());" +
+                        "      };" +
+                        "    }" +
+                        "  } catch(e) {}" +
+                        "})();",
+                        null
+                    );
 
                     // Check if administrator has authenticated for the first time and ask to enable biometrics once
                     checkAndPromptBiometricEnable(view);
@@ -554,5 +577,24 @@ public class MainActivity extends BridgeActivity {
                 .build();
 
         biometricPrompt.authenticate(promptInfo);
+    }
+
+    // ==========================================
+    // NATIVE CLIPBOARD BRIDGE FOR RELIABLE PASTE
+    // ==========================================
+    public class ZenemooAdminNativeBridge {
+        @android.webkit.JavascriptInterface
+        public String getClipboardText() {
+            try {
+                android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboard != null && clipboard.hasPrimaryClip() && clipboard.getPrimaryClip().getItemCount() > 0) {
+                    CharSequence text = clipboard.getPrimaryClip().getItemAt(0).coerceToText(MainActivity.this);
+                    return text != null ? text.toString() : "";
+                }
+            } catch (Exception e) {
+                // Ignore exception
+            }
+            return "";
+        }
     }
 }

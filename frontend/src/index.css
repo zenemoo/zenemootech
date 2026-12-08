@@ -55,6 +55,13 @@
     max-width: 100%;
     height: auto;
   }
+
+  /* Ensure inputs, textareas, and editors allow native Android text selection, cursor handles, and paste menu */
+  input, textarea, [contenteditable="true"] {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+    -webkit-touch-callout: default !important;
+  }
 }
 
 /* Custom Scrollbar */
