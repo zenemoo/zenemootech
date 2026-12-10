@@ -45,6 +45,7 @@ import { AdminInvoicesTab } from './invoices/AdminInvoicesTab';
 import { AdminStaffIdCardGeneratorTab } from './AdminStaffIdCardGeneratorTab';
 import { AdminPrivateDocumentsVault } from './AdminPrivateDocumentsVault';
 import { AdminImageSitemapTab } from './AdminImageSitemapTab';
+import { AdminPeopleDirectoryTab } from './AdminPeopleDirectoryTab';
 import { toBrandedCdnUrl, toCloudinaryDirectUrl } from '../lib/cdnHelper';
 import { syncGlobalContactsDirectoryOncePerDay } from '../utils/recentContactsService';
 
@@ -56,6 +57,7 @@ export type AdminTabType =
   | 'subscribers'
   | 'announcements'
   | 'google-group'
+  | 'people-directory'
   | 'history'
   | 'telemetry'
   | 'keys'
@@ -101,6 +103,7 @@ export const VALID_ADMIN_TABS: AdminTabType[] = [
   'notifications-admin',
   'subscribers',
   'google-group',
+  'people-directory',
   'support-contributions',
   'payment-links',
   'payment-management',
@@ -163,6 +166,7 @@ export const ADMIN_TAB_TITLES: Record<string, string> = {
   'notifications-admin': 'Notification Dispatcher',
   'subscribers': 'Newsletter Subscribers',
   'google-group': 'Google Group Management',
+  'people-directory': 'People Directory',
   'support-contributions': 'Support Contributions',
   'payment-links': 'Payment Links',
   'payment-management': 'Payment Management',
@@ -3115,6 +3119,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
         { id: 'notifications-admin', name: 'Notification Dispatcher', icon: Send },
         { id: 'subscribers', name: 'Newsletter Subscribers', icon: Sparkles, count: subUnsubscribedCount },
         { id: 'google-group', name: 'Google Group Management', icon: Users },
+        { id: 'people-directory', name: 'People Directory', icon: Database },
       ],
     },
     {
@@ -6376,6 +6381,10 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
         {/* TAB 3: NEWSLETTER SUBSCRIBERS */}
         {activeTab === 'google-group' && (
           <AdminGoogleGroupTab showToast={addToast} showConfirm={showConfirm} />
+        )}
+
+        {activeTab === 'people-directory' && (
+          <AdminPeopleDirectoryTab showToast={addToast} showConfirm={showConfirm} />
         )}
 
         {activeTab === 'subscribers' && (() => {

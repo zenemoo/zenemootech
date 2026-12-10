@@ -115,7 +115,7 @@ api.interceptors.response.use(
             channel.postMessage({ type: 'ADMIN_SESSION_EXPIRED', reason: 'unauthorized_401' });
             channel.close();
           }
-        } catch (_) {}
+        } catch (_) { }
       }
     }
     return Promise.reject(error);
@@ -363,7 +363,7 @@ export const portfolioApi = {
       const workerUrl = getPortfolioApiBaseUrl();
       const res = await axios.get(`${workerUrl}/api/portfolio`, { timeout: 8000 });
       if (res.data) return res;
-    } catch (_) {}
+    } catch (_) { }
     return deduplicatedGet('/portfolio');
   },
 
@@ -377,7 +377,7 @@ export const portfolioApi = {
         timeout: 8000,
       });
       if (res.data) return res;
-    } catch (_) {}
+    } catch (_) { }
     return api.get('/portfolio/admin');
   },
 
@@ -392,7 +392,7 @@ export const portfolioApi = {
         timeout: 60000,
       });
       if (res.data) return res;
-    } catch (_) {}
+    } catch (_) { }
     return api.post('/portfolio/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 60000,
@@ -414,7 +414,7 @@ export const portfolioApi = {
         }
       );
       if (res.data) return res;
-    } catch (_) {}
+    } catch (_) { }
     return api.patch('/portfolio/status', { is_published: isPublished });
   },
 
@@ -428,7 +428,7 @@ export const portfolioApi = {
         timeout: 8000,
       });
       if (res.data) return res;
-    } catch (_) {}
+    } catch (_) { }
     return api.delete('/portfolio');
   },
 };
@@ -1256,6 +1256,104 @@ export interface StaffIdCardItem {
   created_at?: string;
   updated_at?: string;
 }
+
+export interface PeopleDirectoryItem {
+  personKey: string;
+  primaryName: string;
+  altNames: string[];
+  primaryEmail: string;
+  primaryPhone: string;
+  allPhones: string[];
+  sourceTags: string[];
+  activityCount: number;
+  firstSeenAt: string | null;
+  lastActivityAt: string | null;
+  isSuppressed: boolean;
+}
+
+export interface PersonTimelineActivity {
+  stepNumber: number;
+  uid: string;
+  source: string;
+  sourceLabel: string;
+  sourceShortLabel: string;
+  category: string;
+  protected: boolean;
+  removableActions: string[];
+  recordId: string;
+  referenceCode?: string | null;
+  title: string;
+  subtitle?: string;
+  timestamp: string | null;
+  status: string;
+  usedName?: string;
+  usedEmail?: string;
+  usedPhone?: string;
+  details?: Record<string, any>;
+}
+
+export interface PersonFootprintResponse {
+  success: boolean;
+  person: {
+    personKey: string;
+    primaryName: string;
+    allNames: string[];
+    primaryEmail: string;
+    allEmails: string[];
+    primaryPhone: string;
+    allPhones: string[];
+    firstSeenAt: string | null;
+    lastActivityAt: string | null;
+    totalActivities: number;
+    removableCount: number;
+    protectedCount: number;
+    isSuppressed: boolean;
+    suppression?: any;
+    googleGroupStatus?: {
+      configured: boolean;
+      isMember: boolean;
+      isExcluded: boolean;
+      excludedAt?: string | null;
+      joinedAt?: string | null;
+      groupEmail: string;
+    };
+  };
+  timeline: PersonTimelineActivity[];
+}
+
+export const peopleDirectoryApi = {
+  getDirectory: (
+    params?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      source?: string;
+      sort?: string;
+      forceRefresh?: boolean;
+      includeStats?: boolean;
+    },
+    signal?: AbortSignal
+  ) => api.get('/admin/people', { params, signal }),
+  getFootprint: (params: { personKey?: string; email?: string; phone?: string }, signal?: AbortSignal) =>
+    api.get<PersonFootprintResponse>('/admin/people/footprint', { params, signal }),
+  removeData: (data: {
+    mode: 'single' | 'bulk';
+    source?: string;
+    recordId?: string;
+    email?: string;
+    phone?: string;
+    fullName?: string;
+    action?: string;
+    items?: Array<{ source: string; recordId: string; email?: string; action?: string }>;
+    excludeGoogleGroup?: boolean;
+    addSuppression?: boolean;
+    reason?: string;
+  }) => api.post('/admin/people/remove', data),
+  suppressPerson: (data: { email: string; phone?: string; fullName?: string; reason?: string }) =>
+    api.post('/admin/people/suppression', data),
+  unsuppressPerson: (email: string) =>
+    api.delete(`/admin/people/suppression/${encodeURIComponent(email)}`),
+};
 
 export const staffIdCardApi = {
   lookup: (query: string) =>
