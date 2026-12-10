@@ -505,6 +505,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
     return (initialTab && isValidAdminTab(initialTab) ? initialTab : 'team') as AdminTabType;
   });
 
+  // Lazy Keep-Alive strictly for People Directory: mounts on first visit, preserves state across tab switches
+  const [hasVisitedPeopleDirectory, setHasVisitedPeopleDirectory] = useState<boolean>(
+    () => activeTab === 'people-directory'
+  );
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setHasVisitedPeopleDirectory(false);
+    } else if (activeTab === 'people-directory') {
+      setHasVisitedPeopleDirectory(true);
+    }
+  }, [activeTab, isAuthenticated]);
+
   // Persist active tab across page refreshes and keep URL clean (only when authenticated or after session check)
   useEffect(() => {
     if (typeof window !== 'undefined' && isValidAdminTab(activeTab)) {
@@ -6383,8 +6396,10 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
           <AdminGoogleGroupTab showToast={addToast} showConfirm={showConfirm} />
         )}
 
-        {activeTab === 'people-directory' && (
-          <AdminPeopleDirectoryTab showToast={addToast} showConfirm={showConfirm} />
+        {hasVisitedPeopleDirectory && (
+          <div className={activeTab === 'people-directory' ? 'block' : 'hidden'}>
+            <AdminPeopleDirectoryTab showToast={addToast} showConfirm={showConfirm} />
+          </div>
         )}
 
         {activeTab === 'subscribers' && (() => {
