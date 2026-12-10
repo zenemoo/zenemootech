@@ -410,13 +410,13 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
   const toRecord = Math.min(page * pageSize, total);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6 w-full max-w-full overflow-x-hidden">
       {/* Header Banner */}
-      <div className="modern-dashboard-card p-5 md:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border border-white/10">
-        <div className="space-y-1.5">
+      <div className="modern-dashboard-card p-4 sm:p-5 md:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border border-white/10 overflow-hidden">
+        <div className="space-y-1.5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-              <Users className="w-3 h-3" /> Unified People Directory
+              <Users className="w-3 h-3 shrink-0" /> Unified People Directory
             </span>
             {queryMode === 'postgres_rpc' && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
@@ -424,77 +424,85 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
               </span>
             )}
           </div>
-          <h2 className="text-xl md:text-2xl font-bold text-white tracking-tight">
+          <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-white tracking-tight break-words">
             People, Activity Timeline &amp; Removal Console
           </h2>
-          <p className="text-xs md:text-sm text-slate-400 max-w-3xl">
+          <p className="text-xs sm:text-sm text-slate-400 max-w-3xl leading-relaxed break-words">
             Search any person by <strong className="text-slate-200">name, email, or phone number</strong>. Click{' '}
             <strong className="text-cyan-300">Full View</strong> to inspect every registration and activity chronologically (1st -&gt; 2nd -&gt; 3rd) and remove their data safely on request.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => fetchDirectory({ forceRefresh: true })}
             disabled={isFetching}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-white transition cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-white transition cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isFetching ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 shrink-0 ${isFetching ? 'animate-spin' : ''}`} />
             Refresh Directory
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="modern-dashboard-card p-4 border border-white/10">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Matching Unique People</span>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl md:text-3xl font-extrabold text-white">{total}</span>
-            <span className="text-[11px] font-mono text-cyan-400">Deduplicated</span>
+      {/* KPI Cards (Overflow-Safe on Narrow Phones) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="modern-dashboard-card p-3.5 sm:p-4 border border-white/10 min-w-0 overflow-hidden">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block leading-snug break-words">
+            Matching Unique People
+          </span>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+            <span className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white leading-none">{total}</span>
+            <span className="text-[11px] font-mono text-cyan-400 truncate max-w-full">Unique</span>
           </div>
         </div>
-        <div className="modern-dashboard-card p-4 border border-white/10">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Talent Network + Applicants</span>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl md:text-3xl font-extrabold text-emerald-300">
+        <div className="modern-dashboard-card p-3.5 sm:p-4 border border-white/10 min-w-0 overflow-hidden">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block leading-snug break-words">
+            Talent Network + Applicants
+          </span>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+            <span className="text-xl sm:text-2xl md:text-3xl font-extrabold text-emerald-300 leading-none">
               {(stats?.recordsBySource?.talent_network || 0) + (stats?.recordsBySource?.applicant || 0)}
             </span>
-            <span className="text-[11px] font-mono text-slate-400">Records</span>
+            <span className="text-[11px] font-mono text-slate-400 truncate max-w-full">Records</span>
           </div>
         </div>
-        <div className="modern-dashboard-card p-4 border border-white/10">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Subscribers &amp; Inquiries</span>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl md:text-3xl font-extrabold text-blue-300">
+        <div className="modern-dashboard-card p-3.5 sm:p-4 border border-white/10 min-w-0 overflow-hidden">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block leading-snug break-words">
+            Subscribers &amp; Inquiries
+          </span>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+            <span className="text-xl sm:text-2xl md:text-3xl font-extrabold text-blue-300 leading-none">
               {(stats?.recordsBySource?.subscriber || 0) + (stats?.recordsBySource?.inquiry || 0)}
             </span>
-            <span className="text-[11px] font-mono text-slate-400">Records</span>
+            <span className="text-[11px] font-mono text-slate-400 truncate max-w-full">Records</span>
           </div>
         </div>
-        <div className="modern-dashboard-card p-4 border border-white/10">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Do-Not-Contact / Suppressed</span>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl md:text-3xl font-extrabold text-rose-300">
+        <div className="modern-dashboard-card p-3.5 sm:p-4 border border-white/10 min-w-0 overflow-hidden">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block leading-snug break-words">
+            Do-Not-Contact / Suppressed
+          </span>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+            <span className="text-xl sm:text-2xl md:text-3xl font-extrabold text-rose-300 leading-none">
               {stats?.suppressedCount ?? 0}
             </span>
-            <span className="text-[11px] font-mono text-slate-400">Blocked</span>
+            <span className="text-[11px] font-mono text-slate-400 truncate max-w-full">Blocked</span>
           </div>
         </div>
       </div>
 
       {/* Search, Filter & Sort Controls */}
-      <div className="modern-dashboard-card p-4 border border-white/10 space-y-3">
-        <div className="flex flex-col md:flex-row gap-3">
-          <div className="relative flex-1">
+      <div className="modern-dashboard-card p-3.5 sm:p-4 border border-white/10 space-y-3 overflow-hidden">
+        <div className="flex flex-col lg:flex-row gap-2.5 sm:gap-3">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search by full name, email address, or phone number (e.g. +91 98765...)..."
-              className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-black/40 border border-white/10 focus:border-cyan-500/60 focus:outline-none text-sm text-white placeholder:text-slate-500"
+              placeholder="Search name, email, or phone..."
+              className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-black/40 border border-white/10 focus:border-cyan-500/60 focus:outline-none text-xs sm:text-sm text-white placeholder:text-slate-500"
             />
             {searchInput && (
               <button
@@ -508,16 +516,16 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-300">
-              <Filter className="w-3.5 h-3.5 text-cyan-400" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-300 min-w-0">
+              <Filter className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
               <select
                 value={sourceFilter}
                 onChange={(e) => {
                   setSourceFilter(e.target.value);
                   setPage(1);
                 }}
-                className="bg-transparent text-xs text-white focus:outline-none cursor-pointer"
+                className="w-full bg-transparent text-xs text-white focus:outline-none cursor-pointer truncate"
               >
                 {FILTER_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id} className="bg-[#0b0e17] text-white">
@@ -527,15 +535,15 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
               </select>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-300">
-              <ArrowUpDown className="w-3.5 h-3.5 text-purple-400" />
+            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-300 min-w-0">
+              <ArrowUpDown className="w-3.5 h-3.5 text-purple-400 shrink-0" />
               <select
                 value={sortBy}
                 onChange={(e) => {
                   setSortBy(e.target.value as any);
                   setPage(1);
                 }}
-                className="bg-transparent text-xs text-white focus:outline-none cursor-pointer"
+                className="w-full bg-transparent text-xs text-white focus:outline-none cursor-pointer truncate"
               >
                 <option value="recent" className="bg-[#0b0e17] text-white">Sort: Latest Activity</option>
                 <option value="most_active" className="bg-[#0b0e17] text-white">Sort: Most Activities</option>
@@ -547,182 +555,324 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
         </div>
       </div>
 
-      {/* Main People Directory Table */}
-      <div className="modern-dashboard-card border border-white/10 overflow-hidden">
+      {/* Main People Directory (Cards on Mobile/Tablet, Table on Desktop) */}
+      <div className="modern-dashboard-card border border-white/10 overflow-hidden w-full">
         {isInitialLoading ? (
-          <div className="p-12 flex flex-col items-center justify-center gap-3 text-slate-400">
+          <div className="p-10 sm:p-12 flex flex-col items-center justify-center gap-3 text-slate-400">
             <RefreshCw className="w-6 h-6 text-cyan-400 animate-spin" />
-            <span className="text-sm font-mono">Loading deduplicated people directory...</span>
+            <span className="text-xs sm:text-sm font-mono text-center">Loading deduplicated people directory...</span>
           </div>
         ) : people.length === 0 ? (
-          <div className="p-12 text-center space-y-2">
+          <div className="p-10 sm:p-12 text-center space-y-2">
             <Users className="w-8 h-8 text-slate-500 mx-auto" />
             <p className="text-sm font-semibold text-white">No matching person records found</p>
             <p className="text-xs text-slate-400">Try a different name, email, phone digit sequence, or reset filters.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-white/10 bg-white/[0.02] text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                  <th className="py-3.5 px-4">Person</th>
-                  <th className="py-3.5 px-4">Email &amp; Phone</th>
-                  <th className="py-3.5 px-4">Where Present</th>
-                  <th className="py-3.5 px-4">Timeline Span</th>
-                  <th className="py-3.5 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5 text-sm">
-                {people.map((person) => {
-                  const visibleTags = person.sourceTags.slice(0, 3);
-                  const hiddenCount = Math.max(0, person.sourceTags.length - visibleTags.length);
+          <>
+            {/* Mobile & Tablet Card View (Zero Horizontal Scroll) */}
+            <div className="lg:hidden divide-y divide-white/10">
+              {people.map((person) => {
+                const visibleTags = person.sourceTags.slice(0, 3);
+                const hiddenCount = Math.max(0, person.sourceTags.length - visibleTags.length);
 
-                  return (
-                    <tr
-                      key={person.personKey}
-                      onClick={() => openFullView(person)}
-                      className="hover:bg-white/[0.03] transition cursor-pointer group"
-                    >
-                      {/* Column 1: Name & Alias */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-500/30 flex items-center justify-center text-xs font-bold text-cyan-300 shrink-0">
-                            {getInitials(person.primaryName)}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-semibold text-white truncate max-w-[200px]">
-                                {person.primaryName}
-                              </span>
-                              {person.isSuppressed && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-[10px] font-mono text-rose-300">
-                                  <ShieldAlert className="w-2.5 h-2.5" /> Suppressed
-                                </span>
-                              )}
-                            </div>
-                            {person.altNames.length > 0 && (
-                              <span className="text-[11px] text-slate-400 block truncate max-w-[220px]">
-                                Also seen as: {person.altNames.slice(0, 2).join(', ')}
-                                {person.altNames.length > 2 ? ` +${person.altNames.length - 2}` : ''}
+                return (
+                  <div
+                    key={person.personKey}
+                    onClick={() => openFullView(person)}
+                    className="p-3.5 sm:p-4 space-y-3 hover:bg-white/[0.03] active:bg-white/[0.05] transition cursor-pointer"
+                  >
+                    {/* Card Top: Avatar + Name + Full View Button */}
+                    <div className="flex items-start justify-between gap-2.5 min-w-0">
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-500/30 flex items-center justify-center text-xs font-bold text-cyan-300 shrink-0 mt-0.5">
+                          {getInitials(person.primaryName)}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-sm text-white break-words leading-snug">
+                              {person.primaryName}
+                            </span>
+                            {person.isSuppressed && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-[10px] font-mono text-rose-300 shrink-0">
+                                <ShieldAlert className="w-2.5 h-2.5" /> Suppressed
                               </span>
                             )}
                           </div>
-                        </div>
-                      </td>
-
-                      {/* Column 2: Email & Phone */}
-                      <td className="py-3.5 px-4" onClick={(e) => e.stopPropagation()}>
-                        <div className="space-y-1">
-                          {person.primaryEmail ? (
-                            <div className="flex items-center gap-1.5 text-xs text-slate-200">
-                              <Mail className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                              <span className="font-mono truncate max-w-[210px]">{person.primaryEmail}</span>
-                              <button
-                                type="button"
-                                onClick={() => copyText(person.primaryEmail, 'Email copied')}
-                                className="text-slate-500 hover:text-cyan-300 transition cursor-pointer"
-                                title="Copy email"
-                              >
-                                {copiedKey === person.primaryEmail ? (
-                                  <Check className="w-3 h-3 text-emerald-400" />
-                                ) : (
-                                  <Copy className="w-3 h-3" />
-                                )}
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-[11px] text-slate-500 font-mono">No email recorded</span>
-                          )}
-
-                          {person.primaryPhone && (
-                            <div className="flex items-center gap-1.5 text-xs text-slate-300">
-                              <Phone className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                              <span className="font-mono">{person.primaryPhone}</span>
-                              <button
-                                type="button"
-                                onClick={() => copyText(person.primaryPhone, 'Phone copied')}
-                                className="text-slate-500 hover:text-emerald-300 transition cursor-pointer"
-                                title="Copy phone"
-                              >
-                                {copiedKey === person.primaryPhone ? (
-                                  <Check className="w-3 h-3 text-emerald-400" />
-                                ) : (
-                                  <Copy className="w-3 h-3" />
-                                )}
-                              </button>
-                            </div>
+                          {person.altNames.length > 0 && (
+                            <span className="text-[11px] text-slate-400 block break-words mt-0.5">
+                              Also: {person.altNames.slice(0, 2).join(', ')}
+                              {person.altNames.length > 2 ? ` +${person.altNames.length - 2}` : ''}
+                            </span>
                           )}
                         </div>
-                      </td>
+                      </div>
 
-                      {/* Column 3: Sources */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {visibleTags.map((tag) => {
-                            const meta = SOURCE_BADGE_MAP[tag] || {
-                              label: tag,
-                              cls: 'bg-white/10 text-slate-300 border-white/15',
-                            };
-                            return (
-                              <span
-                                key={tag}
-                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium border ${meta.cls}`}
-                              >
-                                {meta.label}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openFullView(person);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-[11px] font-semibold text-cyan-300 transition cursor-pointer shrink-0"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        Full View
+                      </button>
+                    </div>
+
+                    {/* Contact Info Box */}
+                    <div
+                      className="rounded-xl bg-black/30 border border-white/5 px-3 py-2 space-y-1.5 min-w-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {person.primaryEmail ? (
+                        <div className="flex items-center justify-between gap-2 text-xs text-slate-200 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                            <Mail className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                            <span className="font-mono break-all leading-tight">{person.primaryEmail}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => copyText(person.primaryEmail, 'Email copied')}
+                            className="p-1 text-slate-400 hover:text-cyan-300 transition cursor-pointer shrink-0"
+                            title="Copy email"
+                          >
+                            {copiedKey === person.primaryEmail ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-slate-500 font-mono block">No email recorded</span>
+                      )}
+
+                      {person.primaryPhone && (
+                        <div className="flex items-center justify-between gap-2 text-xs text-slate-300 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                            <Phone className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <span className="font-mono break-all">{person.primaryPhone}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => copyText(person.primaryPhone, 'Phone copied')}
+                            className="p-1 text-slate-400 hover:text-emerald-300 transition cursor-pointer shrink-0"
+                            title="Copy phone"
+                          >
+                            {copiedKey === person.primaryPhone ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Sources & Activity Span */}
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        {visibleTags.map((tag) => {
+                          const meta = SOURCE_BADGE_MAP[tag] || {
+                            label: tag,
+                            cls: 'bg-white/10 text-slate-300 border-white/15',
+                          };
+                          return (
+                            <span
+                              key={tag}
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium border ${meta.cls}`}
+                            >
+                              {meta.label}
+                            </span>
+                          );
+                        })}
+                        {hiddenCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-white/5 text-slate-300 border border-white/10">
+                            +{hiddenCount} more
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] font-mono text-slate-400 shrink-0">
+                        <span className="inline-flex items-center gap-1 text-white font-semibold">
+                          <History className="w-3 h-3 text-purple-400" />
+                          {person.activityCount} {person.activityCount === 1 ? 'Activity' : 'Activities'}
+                        </span>
+                        <span>•</span>
+                        <span>1st: {formatShortDate(person.firstSeenAt)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-white/10 bg-white/[0.02] text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                    <th className="py-3.5 px-4">Person</th>
+                    <th className="py-3.5 px-4">Email &amp; Phone</th>
+                    <th className="py-3.5 px-4">Where Present</th>
+                    <th className="py-3.5 px-4">Timeline Span</th>
+                    <th className="py-3.5 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5 text-sm">
+                  {people.map((person) => {
+                    const visibleTags = person.sourceTags.slice(0, 3);
+                    const hiddenCount = Math.max(0, person.sourceTags.length - visibleTags.length);
+
+                    return (
+                      <tr
+                        key={person.personKey}
+                        onClick={() => openFullView(person)}
+                        className="hover:bg-white/[0.03] transition cursor-pointer group"
+                      >
+                        {/* Column 1: Name & Alias */}
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-500/30 flex items-center justify-center text-xs font-bold text-cyan-300 shrink-0">
+                              {getInitials(person.primaryName)}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-semibold text-white truncate max-w-[200px]">
+                                  {person.primaryName}
+                                </span>
+                                {person.isSuppressed && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-[10px] font-mono text-rose-300">
+                                    <ShieldAlert className="w-2.5 h-2.5" /> Suppressed
+                                  </span>
+                                )}
+                              </div>
+                              {person.altNames.length > 0 && (
+                                <span className="text-[11px] text-slate-400 block truncate max-w-[220px]">
+                                  Also seen as: {person.altNames.slice(0, 2).join(', ')}
+                                  {person.altNames.length > 2 ? ` +${person.altNames.length - 2}` : ''}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Column 2: Email & Phone */}
+                        <td className="py-3.5 px-4" onClick={(e) => e.stopPropagation()}>
+                          <div className="space-y-1">
+                            {person.primaryEmail ? (
+                              <div className="flex items-center gap-1.5 text-xs text-slate-200">
+                                <Mail className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                                <span className="font-mono truncate max-w-[210px]">{person.primaryEmail}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => copyText(person.primaryEmail, 'Email copied')}
+                                  className="text-slate-500 hover:text-cyan-300 transition cursor-pointer"
+                                  title="Copy email"
+                                >
+                                  {copiedKey === person.primaryEmail ? (
+                                    <Check className="w-3 h-3 text-emerald-400" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" />
+                                  )}
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-slate-500 font-mono">No email recorded</span>
+                            )}
+
+                            {person.primaryPhone && (
+                              <div className="flex items-center gap-1.5 text-xs text-slate-300">
+                                <Phone className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                <span className="font-mono">{person.primaryPhone}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => copyText(person.primaryPhone, 'Phone copied')}
+                                  className="text-slate-500 hover:text-emerald-300 transition cursor-pointer"
+                                  title="Copy phone"
+                                >
+                                  {copiedKey === person.primaryPhone ? (
+                                    <Check className="w-3 h-3 text-emerald-400" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" />
+                                  )}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Column 3: Sources */}
+                        <td className="py-3.5 px-4">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {visibleTags.map((tag) => {
+                              const meta = SOURCE_BADGE_MAP[tag] || {
+                                label: tag,
+                                cls: 'bg-white/10 text-slate-300 border-white/15',
+                              };
+                              return (
+                                <span
+                                  key={tag}
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium border ${meta.cls}`}
+                                >
+                                  {meta.label}
+                                </span>
+                              );
+                            })}
+                            {hiddenCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-white/5 text-slate-300 border border-white/10">
+                                +{hiddenCount} more
                               </span>
-                            );
-                          })}
-                          {hiddenCount > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-white/5 text-slate-300 border border-white/10">
-                              +{hiddenCount} more
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Column 4: Timeline Span */}
-                      <td className="py-3.5 px-4">
-                        <div className="space-y-0.5 text-xs">
-                          <div className="font-semibold text-white flex items-center gap-1.5">
-                            <History className="w-3.5 h-3.5 text-purple-400" />
-                            <span>
-                              {person.activityCount} {person.activityCount === 1 ? 'Activity' : 'Activities'}
-                            </span>
+                            )}
                           </div>
-                          <div className="text-[11px] font-mono text-slate-400">
-                            1st: {formatShortDate(person.firstSeenAt)} · Last: {formatShortDate(person.lastActivityAt)}
-                          </div>
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* Column 5: Full View Button */}
-                      <td className="py-3.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openFullView(person);
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-xs font-semibold text-cyan-300 transition cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          Full View
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {/* Column 4: Timeline Span */}
+                        <td className="py-3.5 px-4">
+                          <div className="space-y-0.5 text-xs">
+                            <div className="font-semibold text-white flex items-center gap-1.5">
+                              <History className="w-3.5 h-3.5 text-purple-400" />
+                              <span>
+                                {person.activityCount} {person.activityCount === 1 ? 'Activity' : 'Activities'}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-mono text-slate-400">
+                              1st: {formatShortDate(person.firstSeenAt)} · Last: {formatShortDate(person.lastActivityAt)}
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Column 5: Full View Button */}
+                        <td className="py-3.5 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openFullView(person);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-xs font-semibold text-cyan-300 transition cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            Full View
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {/* Pagination Footer */}
-        <div className="px-4 py-3.5 border-t border-white/10 bg-black/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center gap-3 text-xs text-slate-400">
+        <div className="px-3.5 sm:px-4 py-3.5 border-t border-white/10 bg-black/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2.5 text-xs text-slate-400">
             <span>
               Showing <strong className="text-white">{fromRecord}-{toRecord}</strong> of{' '}
-              <strong className="text-cyan-300">{total}</strong> unique people
+              <strong className="text-cyan-300">{total}</strong> people
             </span>
             <select
               value={pageSize}
@@ -738,17 +888,17 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
             </select>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between sm:justify-end gap-2">
             <button
               type="button"
               disabled={page <= 1 || isFetching}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-slate-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
             >
-              <ChevronLeft className="w-3.5 h-3.5" /> Previous
+              <ChevronLeft className="w-3.5 h-3.5" /> Prev
             </button>
-            <span className="px-3 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-xs font-mono text-cyan-300">
-              Page {page} of {totalPages}
+            <span className="px-3 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-xs font-mono text-cyan-300 text-center">
+              Page {page} / {totalPages}
             </span>
             <button
               type="button"
@@ -769,7 +919,7 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 md:p-6"
+            className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6"
             onClick={() => setIsFullViewOpen(false)}
           >
             <motion.div
@@ -778,17 +928,17 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
               exit={{ opacity: 0, scale: 0.96, y: 12 }}
               transition={{ duration: 0.18 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl bg-[#0b0e17] border border-white/15 shadow-2xl overflow-hidden"
+              className="w-full max-w-4xl max-h-[94vh] sm:max-h-[90vh] flex flex-col rounded-2xl bg-[#0b0e17] border border-white/15 shadow-2xl overflow-hidden"
             >
               {/* Modal Header */}
-              <div className="px-5 py-4 border-b border-white/10 bg-white/[0.02] flex items-start justify-between gap-4 shrink-0">
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-500/25 to-purple-600/25 border border-cyan-400/30 flex items-center justify-center text-sm font-bold text-cyan-200 shrink-0">
+              <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-white/10 bg-white/[0.02] flex items-start justify-between gap-3 shrink-0">
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-cyan-500/25 to-purple-600/25 border border-cyan-400/30 flex items-center justify-center text-xs sm:text-sm font-bold text-cyan-200 shrink-0">
                     {getInitials(footprint?.person?.primaryName || activePersonSummary?.primaryName || 'ZN')}
                   </div>
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-lg font-bold text-white truncate">
+                      <h3 className="text-base sm:text-lg font-bold text-white break-words">
                         {footprint?.person?.primaryName || activePersonSummary?.primaryName}
                       </h3>
                       {(footprint?.person?.isSuppressed || activePersonSummary?.isSuppressed) && (
@@ -808,31 +958,31 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300 min-w-0">
                       {(footprint?.person?.primaryEmail || activePersonSummary?.primaryEmail) && (
                         <button
                           type="button"
                           onClick={() => copyText(footprint?.person?.primaryEmail || activePersonSummary?.primaryEmail || '', 'Email copied')}
-                          className="inline-flex items-center gap-1 font-mono hover:text-cyan-300 cursor-pointer"
+                          className="inline-flex items-center gap-1 font-mono hover:text-cyan-300 cursor-pointer break-all text-left max-w-full"
                         >
-                          <Mail className="w-3.5 h-3.5 text-cyan-400" />
-                          {footprint?.person?.primaryEmail || activePersonSummary?.primaryEmail}
+                          <Mail className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                          <span className="break-all">{footprint?.person?.primaryEmail || activePersonSummary?.primaryEmail}</span>
                         </button>
                       )}
                       {(footprint?.person?.primaryPhone || activePersonSummary?.primaryPhone) && (
                         <button
                           type="button"
                           onClick={() => copyText(footprint?.person?.primaryPhone || activePersonSummary?.primaryPhone || '', 'Phone copied')}
-                          className="inline-flex items-center gap-1 font-mono hover:text-emerald-300 cursor-pointer"
+                          className="inline-flex items-center gap-1 font-mono hover:text-emerald-300 cursor-pointer break-all text-left max-w-full"
                         >
-                          <Phone className="w-3.5 h-3.5 text-emerald-400" />
-                          {footprint?.person?.primaryPhone || activePersonSummary?.primaryPhone}
+                          <Phone className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <span className="break-all">{footprint?.person?.primaryPhone || activePersonSummary?.primaryPhone}</span>
                         </button>
                       )}
                     </div>
 
                     {footprint?.person?.allNames && footprint.person.allNames.length > 1 && (
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-slate-400 break-words">
                         Names used across forms: {footprint.person.allNames.join(' · ')}
                       </p>
                     )}
@@ -849,21 +999,21 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
               </div>
 
               {/* Modal Body */}
-              <div className="flex-1 overflow-y-auto p-5 space-y-5">
+              <div className="flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 space-y-4 sm:space-y-5">
                 {isLoadingFootprint ? (
-                  <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-400">
+                  <div className="py-14 flex flex-col items-center justify-center gap-3 text-slate-400">
                     <RefreshCw className="w-6 h-6 text-cyan-400 animate-spin" />
-                    <p className="text-sm font-mono">Inspecting chronological activities across all Zenemoo systems...</p>
+                    <p className="text-xs sm:text-sm font-mono text-center">Inspecting chronological activities across all Zenemoo systems...</p>
                   </div>
                 ) : footprintError ? (
-                  <div className="p-5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm">
+                  <div className="p-4 sm:p-5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs sm:text-sm">
                     {footprintError}
                   </div>
                 ) : footprint ? (
                   <>
                     {/* Timeline Summary Strip + Order Controls */}
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
-                      <div className="flex flex-wrap items-center gap-4 text-xs">
+                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
                         <div>
                           <span className="text-slate-400">First Registered: </span>
                           <strong className="text-white">{formatDateTime(footprint.person.firstSeenAt)}</strong>
@@ -878,7 +1028,7 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() =>
@@ -919,9 +1069,9 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
                         No remaining database activities found for this contact.
                       </div>
                     ) : (
-                      <div className="relative pl-6 md:pl-8 space-y-4">
+                      <div className="relative pl-5 sm:pl-8 space-y-3.5 sm:space-y-4">
                         {/* Vertical connector line */}
-                        <div className="absolute left-3 md:left-4 top-3 bottom-3 w-px bg-gradient-to-b from-cyan-500/60 via-purple-500/40 to-white/10" />
+                        <div className="absolute left-2.5 sm:left-4 top-3 bottom-3 w-px bg-gradient-to-b from-cyan-500/60 via-purple-500/40 to-white/10" />
 
                         {displayedTimeline.map((item) => {
                           const badge = SOURCE_BADGE_MAP[item.source] || {
@@ -934,16 +1084,16 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
                           return (
                             <div
                               key={item.uid}
-                              className="relative rounded-xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.035] p-4 transition"
+                              className="relative rounded-xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.035] p-3.5 sm:p-4 transition min-w-0"
                             >
                               {/* Step Circle */}
-                              <div className="absolute -left-[22px] md:-left-[26px] top-4 w-6 h-6 rounded-full bg-[#0b0e17] border-2 border-cyan-400 flex items-center justify-center text-[10px] font-bold text-cyan-300 shadow">
+                              <div className="absolute -left-[20px] sm:-left-[26px] top-4 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#0b0e17] border-2 border-cyan-400 flex items-center justify-center text-[10px] font-bold text-cyan-300 shadow">
                                 {item.stepNumber}
                               </div>
 
-                              <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+                              <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3 min-w-0">
                                 <div className="space-y-1.5 min-w-0 flex-1">
-                                  <div className="flex items-center gap-2 flex-wrap">
+                                  <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                                     {!item.protected && (
                                       <input
                                         type="checkbox"
@@ -967,7 +1117,7 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
                                       {item.sourceLabel}
                                     </span>
                                     {item.referenceCode && (
-                                      <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-slate-300">
+                                      <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-slate-300 break-all">
                                         {item.referenceCode}
                                       </span>
                                     )}
@@ -981,19 +1131,19 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
                                     )}
                                   </div>
 
-                                  <h4 className="text-sm font-bold text-white">{item.title}</h4>
-                                  {item.subtitle && <p className="text-xs text-slate-300">{item.subtitle}</p>}
+                                  <h4 className="text-sm font-bold text-white break-words">{item.title}</h4>
+                                  {item.subtitle && <p className="text-xs text-slate-300 break-words">{item.subtitle}</p>}
 
-                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] font-mono text-slate-400">
-                                    {item.usedName && <span>Name: {item.usedName}</span>}
-                                    {item.usedEmail && <span>Email: {item.usedEmail}</span>}
-                                    {item.usedPhone && <span>Phone: {item.usedPhone}</span>}
+                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] font-mono text-slate-400 min-w-0">
+                                    {item.usedName && <span className="break-words">Name: {item.usedName}</span>}
+                                    {item.usedEmail && <span className="break-all">Email: {item.usedEmail}</span>}
+                                    {item.usedPhone && <span className="break-all">Phone: {item.usedPhone}</span>}
                                   </div>
                                 </div>
 
                                 {/* Per-Activity Actions */}
                                 {!item.protected && item.removableActions.length > 0 && (
-                                  <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                                  <div className="flex items-center gap-1.5 shrink-0 flex-wrap pt-1 md:pt-0">
                                     {item.removableActions.map((act) => {
                                       const isDestructive = act === 'delete' || act === 'exclude';
                                       const labelMap: Record<string, string> = {
@@ -1043,8 +1193,8 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
 
               {/* Modal Footer: Bulk Removal Controls */}
               {footprint && !isLoadingFootprint && (
-                <div className="px-5 py-4 border-t border-white/10 bg-white/[0.02] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 shrink-0">
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+                <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-t border-white/10 bg-white/[0.02] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 shrink-0">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-slate-300">
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
@@ -1066,14 +1216,14 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
                     <select
                       value={bulkActionMode}
                       onChange={(e) => setBulkActionMode(e.target.value as 'delete' | 'anonymize')}
-                      className="px-2.5 py-1 rounded-lg bg-black/50 border border-white/10 text-xs text-white focus:outline-none cursor-pointer"
+                      className="w-full sm:w-auto px-2.5 py-1.5 rounded-lg bg-black/50 border border-white/10 text-xs text-white focus:outline-none cursor-pointer"
                     >
                       <option value="delete">Mode: Hard Delete Selected</option>
                       <option value="anonymize">Mode: Anonymize Operational PII</option>
                     </select>
                   </div>
 
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -1082,7 +1232,7 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
                           prev.size === removable.length ? new Set() : new Set(removable)
                         );
                       }}
-                      className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer text-center"
                     >
                       {selectedUids.size > 0 ? 'Clear Selection' : 'Select All Removable'}
                     </button>
@@ -1091,7 +1241,7 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
                       type="button"
                       disabled={isBulkRemoving || (selectedUids.size === 0 && !footprint.person.primaryEmail)}
                       onClick={handleBulkRemove}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-xs font-bold text-white shadow-lg shadow-rose-900/30 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-xs font-bold text-white shadow-lg shadow-rose-900/30 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       {isBulkRemoving
