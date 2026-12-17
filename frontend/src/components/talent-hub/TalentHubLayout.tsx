@@ -32,8 +32,10 @@ import {
   Info,
   ChevronRight,
   ArrowUpRight,
+  Calendar,
 } from 'lucide-react';
 import { useTalentHubAuth } from './TalentHubAuthContext';
+import { BirthdayWheelModal } from '../ui/BirthdayWheelPicker';
 import { NotificationCenter } from '../NotificationCenter';
 import { ZenemooAiDrawer } from '../ZenemooAiDrawer';
 import { SeoImage } from '../../seo/components/SeoImage';
@@ -66,6 +68,7 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
     refreshTalentHubData,
     isRefreshing,
     session,
+    updateDateOfBirth,
   } = useTalentHubAuth();
   const [talentTotalPaid, setTalentTotalPaid] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -77,6 +80,10 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [isDobModalOpen, setIsDobModalOpen] = useState(false);
+  const [isSavingDob, setIsSavingDob] = useState(false);
+  const [dobErrorMsg, setDobErrorMsg] = useState<string | null>(null);
+  const [dobSavedToast, setDobSavedToast] = useState(false);
 
   // Monitor window scroll for Back-to-Top button visibility & progress calculation
   useEffect(() => {
@@ -837,6 +844,74 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
 
       {/* ── Main Content Area (Compact, Snug, Perfectly Proportioned Spacing) ── */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] sm:pt-4 sm:pb-8 min-w-0">
+        {talentProfile && !talentProfile.date_of_birth && (
+          <div className="mb-4 sm:mb-5 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-cyan-500/10 via-[#0d1a2d] to-amber-500/10 border border-cyan-400/30 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-cyan-300 shrink-0">
+                <Calendar className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-xs sm:text-sm font-bold text-white">
+                    Upload / Update Your Date of Birth
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[10px] font-mono font-bold uppercase tracking-wider">
+                    Action Required
+                  </span>
+                </div>
+                <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5">
+                  Your contributor profile is missing a date of birth. Add it once to complete your profile — this notice disappears automatically once saved.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDobErrorMsg(null);
+                setIsDobModalOpen(true);
+              }}
+              className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-black font-extrabold text-xs font-mono shadow-md shadow-cyan-500/20 active:scale-95 transition-all cursor-pointer"
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Add Date of Birth</span>
+            </button>
+          </div>
+        )}
+
+        {dobSavedToast && (
+          <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-[175] px-4 py-3 rounded-2xl bg-[#09151f] border border-emerald-500/40 text-emerald-300 flex items-center gap-2.5 shadow-2xl animate-in slide-in-from-bottom-4">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="text-xs font-bold font-mono">Date of birth saved to your profile!</span>
+          </div>
+        )}
+
+        <BirthdayWheelModal
+          isOpen={isDobModalOpen}
+          initialValue={talentProfile?.date_of_birth || null}
+          title="SET BIRTHDAY"
+          subtitle="Select your birth year, month, and day to complete your contributor profile."
+          submitLabel="SUBMIT"
+          isSubmitting={isSavingDob}
+          errorMessage={dobErrorMsg}
+          onClose={() => {
+            if (!isSavingDob) setIsDobModalOpen(false);
+          }}
+          onSubmit={async (isoDate) => {
+            setIsSavingDob(true);
+            setDobErrorMsg(null);
+            const res = await updateDateOfBirth(isoDate);
+            setIsSavingDob(false);
+            if (res.success) {
+              setIsDobModalOpen(false);
+              setDobSavedToast(true);
+              window.setTimeout(() => setDobSavedToast(false), 4000);
+            } else {
+              setDobErrorMsg(res.error || 'Failed to save date of birth.');
+            }
+          }}
+        />
+
         {children}
       </main>
 

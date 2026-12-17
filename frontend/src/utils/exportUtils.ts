@@ -105,6 +105,7 @@ export const EXPORT_SECTION_METADATA: Record<string, SectionMeta> = {
       { key: 'availability', label: 'Availability' },
       { key: 'capacity', label: 'Capacity' },
       { key: 'gender', label: 'Gender' },
+      { key: 'date_of_birth', label: 'Date of Birth' },
       { key: 'age_group', label: 'Age Group' },
       { key: 'preferred_contact', label: 'Preferred Contact' },
       { key: 'experiences', label: 'Past Experience' },

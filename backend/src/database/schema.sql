@@ -203,6 +203,7 @@ CREATE TABLE IF NOT EXISTS talent_registrations (
   registration_code TEXT UNIQUE,
   full_name TEXT NOT NULL,
   gender TEXT DEFAULT 'Male',
+  date_of_birth DATE DEFAULT NULL,
   email TEXT NOT NULL,
   phone TEXT NOT NULL,
   country_code TEXT DEFAULT '+91',

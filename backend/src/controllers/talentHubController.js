@@ -7,7 +7,9 @@ import { sendApplicationConfirmationEmail, resolveWhatsappGroupForApplication } 
 import {
   loadDiskRegistrations,
   saveDiskRegistrations,
+  invalidateAdminRegistrationsCache,
 } from './talentRegistrationController.js';
+import { normalizeValidDateOfBirth, isMissingDateOfBirthColumnError } from '../utils/dateOfBirthUtils.js';
 
 
 
@@ -950,6 +952,8 @@ export const updateTalentProfile = async (req, res) => {
     const {
       full_name,
       gender,
+      date_of_birth,
+      dateOfBirth,
       phone,
       country = 'India',
       country_code,
@@ -986,6 +990,16 @@ export const updateTalentProfile = async (req, res) => {
     }
     if (!primary_role || !String(primary_role).trim()) {
       return res.status(400).json({ success: false, message: 'Primary role selection is required.' });
+    }
+
+    const rawDobInput = date_of_birth !== undefined ? date_of_birth : dateOfBirth;
+    let resolvedDobUpdate;
+    if (rawDobInput !== undefined) {
+      const dobCheck = normalizeValidDateOfBirth(rawDobInput);
+      if (dobCheck.error) {
+        return res.status(400).json({ success: false, message: dobCheck.error });
+      }
+      resolvedDobUpdate = dobCheck.value;
     }
 
     // 2. Load existing talent record strictly by authenticated email
@@ -1026,6 +1040,9 @@ export const updateTalentProfile = async (req, res) => {
     if (gender && gender !== oldRecord.gender) {
       changedFields.push(`Gender ("${oldRecord.gender || ''}" -> "${gender}")`);
     }
+    if (resolvedDobUpdate !== undefined && resolvedDobUpdate !== (oldRecord.date_of_birth || null)) {
+      changedFields.push(`Date of Birth ("${oldRecord.date_of_birth || ''}" -> "${resolvedDobUpdate || ''}")`);
+    }
     if (state !== undefined && state.trim() !== (oldRecord.state || '').trim()) {
       changedFields.push(`State ("${oldRecord.state || ''}" -> "${state.trim()}")`);
     }
@@ -1060,6 +1077,7 @@ export const updateTalentProfile = async (req, res) => {
     const updatedDbPayload = {
       full_name: full_name.trim(),
       gender: gender || oldRecord.gender || 'Male',
+      ...(resolvedDobUpdate !== undefined ? { date_of_birth: resolvedDobUpdate } : {}),
       phone: phone.trim(),
       country: normalizedCountry,
       country_code: country_code ? country_code.trim() : (oldRecord.country_code || '+91'),
@@ -1079,10 +1097,18 @@ export const updateTalentProfile = async (req, res) => {
 
     // 5. Update Database Record
     if (realUuid) {
-      const { error: updateErr } = await supabase
+      let { error: updateErr } = await supabase
         .from('talent_registrations')
         .update(updatedDbPayload)
         .eq('id', realUuid);
+
+      if (updateErr && isMissingDateOfBirthColumnError(updateErr)) {
+        const { date_of_birth: _omittedDob, ...fallbackUpdatePayload } = updatedDbPayload;
+        ({ error: updateErr } = await supabase
+          .from('talent_registrations')
+          .update(fallbackUpdatePayload)
+          .eq('id', realUuid));
+      }
 
       if (updateErr) {
         console.error('[TalentHub Profile Update DB Error]:', updateErr.message);
@@ -1172,6 +1198,7 @@ export const updateTalentProfile = async (req, res) => {
     ]);
 
     const sanitizedResult = sanitizeTalentRecord(freshTalent.data || { ...oldRecord, ...updatedDbPayload });
+    invalidateAdminRegistrationsCache();
 
     return res.json({
       success: true,
@@ -1184,6 +1211,116 @@ export const updateTalentProfile = async (req, res) => {
   } catch (err) {
     console.error('[TalentHub updateTalentProfile Exception]:', err.message);
     return res.status(500).json({ success: false, message: 'Failed to update profile. Please try again.' });
+  }
+};
+
+/**
+ * PATCH /api/talent-hub/profile/dob
+ * Ultra-low-egress targeted endpoint to set or update only date_of_birth for an authenticated member.
+ * Avoids touching languages/experiences or returning full profile rows.
+ */
+export const updateTalentDateOfBirth = async (req, res) => {
+  try {
+    const email = req.talentEmail;
+    if (!email) {
+      return res.status(401).json({ success: false, message: 'Unauthenticated session email' });
+    }
+
+    if (!supabase) {
+      return res.status(500).json({ success: false, message: 'Database connection unavailable' });
+    }
+
+    const rawDob = req.body?.date_of_birth ?? req.body?.dateOfBirth;
+    const dobCheck = normalizeValidDateOfBirth(rawDob);
+    if (dobCheck.empty) {
+      return res.status(400).json({ success: false, message: 'Please select your date of birth.' });
+    }
+    if (dobCheck.error) {
+      return res.status(400).json({ success: false, message: dobCheck.error });
+    }
+    const normalizedDob = dobCheck.value;
+    const timestamp = new Date().toISOString();
+
+    // Minimal projection lookup: only id + existing date_of_birth
+    let existingRow = null;
+    const { data: rowData, error: lookupErr } = await supabase
+      .from('talent_registrations')
+      .select('id, date_of_birth')
+      .ilike('email', email)
+      .maybeSingle();
+
+    if (lookupErr) {
+      if (isMissingDateOfBirthColumnError(lookupErr)) {
+        return res.status(503).json({
+          success: false,
+          message: 'Date of birth column is pending database migration. Please run add_date_of_birth_migration.sql in Supabase.',
+        });
+      }
+      console.error('[TalentHub DOB Lookup Error]:', lookupErr.message);
+      return res.status(500).json({ success: false, message: 'Failed to access talent record.' });
+    }
+
+    existingRow = rowData;
+    const diskList = loadDiskRegistrations();
+    const diskIdx = diskList.findIndex((r) => (r.email || '').toLowerCase() === email.toLowerCase());
+
+    if (!existingRow && diskIdx === -1) {
+      return res.status(404).json({ success: false, message: 'Registered talent profile not found for this account.' });
+    }
+
+    if (existingRow?.id) {
+      const { error: updateErr } = await supabase
+        .from('talent_registrations')
+        .update({ date_of_birth: normalizedDob, updated_at: timestamp })
+        .eq('id', existingRow.id);
+
+      if (updateErr) {
+        if (isMissingDateOfBirthColumnError(updateErr)) {
+          return res.status(503).json({
+            success: false,
+            message: 'Date of birth column is pending database migration. Please run add_date_of_birth_migration.sql in Supabase.',
+          });
+        }
+        console.error('[TalentHub DOB Update Error]:', updateErr.message);
+        return res.status(500).json({ success: false, message: 'Failed to save date of birth.' });
+      }
+
+      if (normalizedDob !== (existingRow.date_of_birth || null)) {
+        try {
+          await supabase.from('talent_admin_notes').insert([
+            {
+              registration_id: existingRow.id,
+              admin_email: 'Self (Talent)',
+              note: `[SELF-EDIT] Contributor updated Date of Birth ("${existingRow.date_of_birth || ''}" -> "${normalizedDob}")`,
+              created_at: timestamp,
+            },
+          ]);
+        } catch (auditErr) {
+          console.warn('[TalentHub DOB Audit Warning]:', auditErr.message);
+        }
+      }
+    }
+
+    if (diskIdx !== -1) {
+      diskList[diskIdx] = {
+        ...diskList[diskIdx],
+        date_of_birth: normalizedDob,
+        updated_at: timestamp,
+      };
+      saveDiskRegistrations(diskList);
+    }
+
+    invalidateAdminRegistrationsCache();
+
+    return res.json({
+      success: true,
+      date_of_birth: normalizedDob,
+      updated_at: timestamp,
+      message: 'Date of birth updated successfully!',
+    });
+  } catch (err) {
+    console.error('[TalentHub updateTalentDateOfBirth Exception]:', err.message);
+    return res.status(500).json({ success: false, message: 'Failed to save date of birth.' });
   }
 };
 

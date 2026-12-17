@@ -33,6 +33,7 @@ import { SeoImage } from '../seo/components/SeoImage';
 import { TurnstileWidget } from './TurnstileWidget';
 import { ZenemooSupportPortalModal } from './ZenemooFooterModals';
 import { COUNTRIES, getCountryByName } from '../utils/countryData';
+import { BirthdayFieldTrigger } from './ui/BirthdayWheelPicker';
 
 interface ZenemooTalentRegistrationPageProps {
   onBack?: () => void;
@@ -321,6 +322,7 @@ export const ZenemooTalentRegistrationPage: React.FC<ZenemooTalentRegistrationPa
   // Step 1: Personal & Contact
   const [fullName, setFullName] = useState<string>('');
   const [gender, setGender] = useState<string>('Male');
+  const [dateOfBirth, setDateOfBirth] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [country, setCountry] = useState<string>('India');
   const [customCountryName, setCustomCountryName] = useState<string>('');
@@ -521,6 +523,9 @@ export const ZenemooTalentRegistrationPage: React.FC<ZenemooTalentRegistrationPa
       if (!fullName.trim()) {
         return triggerValidationError('Please enter your full name.', 'field-fullName');
       }
+      if (!dateOfBirth) {
+        return triggerValidationError('Please select your date of birth.', 'field-dateOfBirth');
+      }
       if (country === 'Other' && !customCountryName.trim()) {
         return triggerValidationError('Please enter your country name.', 'field-customCountryName');
       }
@@ -627,6 +632,7 @@ export const ZenemooTalentRegistrationPage: React.FC<ZenemooTalentRegistrationPa
       const payload = {
         fullName,
         gender,
+        dateOfBirth,
         email,
         phone,
         country: resolvedCountry,
@@ -947,6 +953,21 @@ export const ZenemooTalentRegistrationPage: React.FC<ZenemooTalentRegistrationPa
                         </button>
                       ))}
                     </div>
+                  </div>
+
+                  {/* Date of Birth */}
+                  <div className="space-y-2">
+                    <label className="text-slate-300 font-bold flex items-center justify-between">
+                      <span>Date of Birth *</span>
+                      <span className="text-[10px] text-slate-400 font-normal">DD MMM YYYY</span>
+                    </label>
+                    <BirthdayFieldTrigger
+                      id="field-dateOfBirth"
+                      value={dateOfBirth}
+                      onChange={setDateOfBirth}
+                      placeholder="Tap to pick your birth date"
+                      isHighlighted={highlightedFieldId === 'field-dateOfBirth'}
+                    />
                   </div>
 
                   {/* Country / Region Selector */}

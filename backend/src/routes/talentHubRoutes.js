@@ -4,6 +4,7 @@ import {
   getTalentProfile,
   getTalentProfileFormConfig,
   updateTalentProfile,
+  updateTalentDateOfBirth,
   getTalentOpportunities,
   getTalentOpportunityById,
   getTalentApplications,
@@ -34,6 +35,7 @@ router.use(supabaseAuthMiddleware);
 router.get('/me', getTalentProfile);
 router.get('/profile-form-config', getTalentProfileFormConfig);
 router.put('/profile', updateTalentProfile);
+router.patch('/profile/dob', updateTalentDateOfBirth);
 
 // Opportunities endpoints
 router.get('/opportunities', getTalentOpportunities);

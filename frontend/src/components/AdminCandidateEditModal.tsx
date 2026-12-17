@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { talentRegistrationApi } from '../services/api';
 import { COUNTRIES, getCountryByName } from '../utils/countryData';
+import { BirthdayFieldTrigger } from './ui/BirthdayWheelPicker';
 
 interface AdminCandidateEditModalProps {
   candidate: any;
@@ -35,6 +36,7 @@ export const AdminCandidateEditModal: React.FC<AdminCandidateEditModalProps> = (
   const [customCountryName, setCustomCountryName] = useState<string>('');
   const [countryCode, setCountryCode] = useState<string>(candidate.country_code || '+91');
   const [gender, setGender] = useState<string>(candidate.gender || 'Male');
+  const [dateOfBirth, setDateOfBirth] = useState<string>(candidate.date_of_birth || '');
   const [state, setState] = useState<string>(candidate.state || '');
   const [cityDistrict, setCityDistrict] = useState<string>(candidate.city_district || '');
   const [preferredContact, setPreferredContact] = useState<string>(candidate.preferred_contact || 'WhatsApp');
@@ -107,6 +109,7 @@ export const AdminCandidateEditModal: React.FC<AdminCandidateEditModalProps> = (
         country: resolvedCountry,
         country_code: countryCode.trim(),
         gender,
+        date_of_birth: dateOfBirth || null,
         state: state.trim(),
         city_district: cityDistrict.trim(),
         preferred_contact: preferredContact,
@@ -189,6 +192,16 @@ export const AdminCandidateEditModal: React.FC<AdminCandidateEditModalProps> = (
                   <option value="Female">Female</option>
                   <option value="Other">Other</option>
                 </select>
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <label className="text-slate-400 block text-[11px]">Date of Birth</label>
+                <BirthdayFieldTrigger
+                  compact
+                  value={dateOfBirth}
+                  onChange={setDateOfBirth}
+                  placeholder="Not set — click to pick birthday"
+                />
               </div>
 
               <div className="space-y-1">

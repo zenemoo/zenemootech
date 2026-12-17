@@ -12,6 +12,7 @@ export interface TalentProfile {
   registration_code: string;
   full_name: string;
   gender: string;
+  date_of_birth?: string | null;
   email: string;
   phone: string;
   country?: string;
@@ -168,6 +169,7 @@ interface TalentHubAuthContextType {
   refreshTalentHubData: (isManual?: boolean) => Promise<void>;
   mutateApplications: (newOrUpdatedApp: ApplicationItem) => void;
   updateProfile: (payload: Record<string, any>) => Promise<{ success: boolean; message?: string; error?: string }>;
+  updateDateOfBirth: (dateOfBirth: string) => Promise<{ success: boolean; date_of_birth?: string; message?: string; error?: string }>;
   reloadProfile: () => Promise<void>;
 }
 
@@ -887,6 +889,40 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [session]
   );
 
+  const updateDateOfBirth = useCallback(
+    async (dateOfBirth: string) => {
+      const accessToken = session?.access_token;
+      if (!accessToken) {
+        return { success: false, error: 'Authentication required' };
+      }
+      try {
+        const res = await talentHubApi.updateDateOfBirth(dateOfBirth, accessToken);
+        if (res && res.success) {
+          const savedDob = res.date_of_birth || dateOfBirth;
+          setTalentProfile((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  date_of_birth: savedDob,
+                  updated_at: res.updated_at || prev.updated_at,
+                }
+              : prev
+          );
+          return {
+            success: true,
+            date_of_birth: savedDob,
+            message: res.message || 'Date of birth updated successfully!',
+          };
+        }
+        return { success: false, error: res?.message || 'Failed to update date of birth' };
+      } catch (err: any) {
+        const msg = err?.response?.data?.message || err?.message || 'Failed to update date of birth';
+        return { success: false, error: msg };
+      }
+    },
+    [session]
+  );
+
   const reloadProfile = useCallback(async () => {
     const accessToken = session?.access_token;
     if (accessToken) {
@@ -931,6 +967,7 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
         refreshTalentHubData,
         mutateApplications,
         updateProfile,
+        updateDateOfBirth,
         reloadProfile,
       }}
     >

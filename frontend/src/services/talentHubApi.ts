@@ -60,6 +60,22 @@ export const talentHubApi = {
     return response.data;
   },
 
+  /**
+   * Lightweight update for only date_of_birth (low-egress).
+   */
+  async updateDateOfBirth(dateOfBirth: string, token: string) {
+    if (isInvalidToken(token)) {
+      return { success: false, message: 'Missing or empty auth token' };
+    }
+    const baseUrl = getApiBaseUrl();
+    const response = await axios.patch(
+      `${baseUrl}/talent-hub/profile/dob`,
+      { date_of_birth: dateOfBirth },
+      createAuthHeaders(token)
+    );
+    return response.data;
+  },
+
 
   /**
    * Fetch all active opportunities.

@@ -7,6 +7,7 @@ import { supabaseService } from '../services/supabaseService.js';
 import { sendMailViaBrevo } from '../services/emailService.js';
 import { normalizeLanguageKey, formatLanguageDisplayName, isSameLanguage } from '../utils/languageUtils.js';
 import { sanitizePostgrestFilter, sanitizePostgrestExact } from '../utils/postgrestSanitizer.js';
+import { normalizeValidDateOfBirth, isMissingDateOfBirthColumnError } from '../utils/dateOfBirthUtils.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -89,6 +90,8 @@ export const registerTalent = async (req, res) => {
     const {
       fullName,
       gender = 'Male',
+      dateOfBirth,
+      date_of_birth,
       email,
       phone,
       country = 'India',
@@ -119,6 +122,14 @@ export const registerTalent = async (req, res) => {
     if (!gender || !['Male', 'Female', 'Other'].includes(gender)) {
       return res.status(400).json({ success: false, message: 'Please select a valid gender selection (Male, Female, or Other).' });
     }
+    const dobResult = normalizeValidDateOfBirth(dateOfBirth ?? date_of_birth);
+    if (dobResult.empty) {
+      return res.status(400).json({ success: false, message: 'Date of birth is required.' });
+    }
+    if (dobResult.error) {
+      return res.status(400).json({ success: false, message: dobResult.error });
+    }
+    const normalizedDob = dobResult.value;
     if (!email || !email.includes('@')) {
       return res.status(400).json({ success: false, message: 'A valid email address is required.' });
     }
@@ -191,6 +202,7 @@ export const registerTalent = async (req, res) => {
       registration_code: registrationCode,
       full_name: fullName.trim(),
       gender: gender.trim(),
+      date_of_birth: normalizedDob,
       email: normalizedEmail,
       phone: phone.trim(),
       country: normalizedCountry,
@@ -233,6 +245,7 @@ export const registerTalent = async (req, res) => {
         registration_code: registrationRecord.registration_code,
         full_name: registrationRecord.full_name,
         gender: registrationRecord.gender,
+        date_of_birth: registrationRecord.date_of_birth,
         email: registrationRecord.email,
         phone: registrationRecord.phone,
         country: registrationRecord.country,
@@ -257,7 +270,18 @@ export const registerTalent = async (req, res) => {
         updated_at: timestamp,
       };
 
-      const inserted = await supabaseService.insert('talent_registrations', dbPayload);
+      let inserted = null;
+      try {
+        inserted = await supabaseService.insert('talent_registrations', dbPayload);
+      } catch (insertErr) {
+        if (isMissingDateOfBirthColumnError(insertErr)) {
+          console.warn('Supabase talent_registrations missing date_of_birth column; retrying insert without date_of_birth:', insertErr.message);
+          const { date_of_birth: _omittedDob, ...fallbackDbPayload } = dbPayload;
+          inserted = await supabaseService.insert('talent_registrations', fallbackDbPayload);
+        } else {
+          throw insertErr;
+        }
+      }
       if (inserted && inserted.id) {
         savedSupabaseId = inserted.id;
         registrationRecord.id = savedSupabaseId;
@@ -406,6 +430,10 @@ export const registerTalent = async (req, res) => {
                       <tr>
                         <td style="padding:6px 0; color:#64748b; font-weight:600;">Gender:</td>
                         <td style="padding:6px 0; color:#0f172a; font-weight:700;">${gender}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding:6px 0; color:#64748b; font-weight:600;">Date of Birth:</td>
+                        <td style="padding:6px 0; color:#0f172a; font-weight:700;">${normalizedDob}</td>
                       </tr>
                       <tr>
                         <td style="padding:6px 0; color:#64748b; font-weight:600;">Primary Role:</td>
@@ -621,7 +649,8 @@ export const getRegistrationsAdmin = async (req, res) => {
     const from = (pageNum - 1) * limitNum;
     const to = from + limitNum - 1;
 
-    const EXPLICIT_COLUMNS = 'id, registration_code, full_name, gender, email, phone, country, country_code, state, city_district, preferred_contact, primary_role, availability, working_preference, status, internal_notes, internal_scoring, is_archived, created_at, updated_at, work_capabilities';
+    const EXPLICIT_COLUMNS_BASE = 'id, registration_code, full_name, gender, email, phone, country, country_code, state, city_district, preferred_contact, primary_role, availability, working_preference, status, internal_notes, internal_scoring, is_archived, created_at, updated_at, work_capabilities';
+    const EXPLICIT_COLUMNS = `${EXPLICIT_COLUMNS_BASE}, date_of_birth`;
 
     let finalItems = [];
     let totalCount = 0;
@@ -629,63 +658,8 @@ export const getRegistrationsAdmin = async (req, res) => {
 
     if (supabase) {
       try {
-        let query = supabase.from('talent_registrations').select(EXPLICIT_COLUMNS, { count: 'exact' });
-
-        // 1. Archive Filter (Database-side)
-        if (isArchived === 'true') {
-          query = query.eq('is_archived', true);
-        } else {
-          query = query.eq('is_archived', false);
-        }
-
-        // 2. Status Filter (Database-side)
-        if (status && status.trim().length > 0 && status.toLowerCase() !== 'all') {
-          query = query.ilike('status', status.trim());
-        }
-
-        // 2B. Country Filter (Database-side)
-        if (country && country.trim().length > 0 && country.toLowerCase() !== 'all' && country.toLowerCase() !== 'all countries') {
-          query = query.ilike('country', `%${country.trim()}%`);
-        }
-
-        // 3. State Filter (Database-side)
-        if (state && state.trim().length > 0 && state.toLowerCase() !== 'all' && state.toLowerCase() !== 'all states') {
-          const targetState = state.replace(/\([^)]*\)/g, '').trim();
-          query = query.ilike('state', `%${targetState}%`);
-        }
-
-        // 4. City Filter (Database-side)
-        if (city && city.trim().length > 0) {
-          query = query.ilike('city_district', `%${city.trim()}%`);
-        }
-
-        // 5. Role Filter (Database-side with alias normalization)
-        if (role && role.trim().length > 0 && role.toLowerCase() !== 'all' && role.toLowerCase() !== 'all roles') {
-          let roleSearch = role.trim();
-          const lowerRole = roleSearch.toLowerCase();
-          if (lowerRole.startsWith('coordinator')) roleSearch = 'Coordinator';
-          else if (lowerRole.startsWith('vendor') || lowerRole.startsWith('agency')) roleSearch = 'Vendor';
-          else if (lowerRole.startsWith('singer') || lowerRole.startsWith('vocal')) roleSearch = 'Singer';
-          else if (lowerRole.startsWith('recording')) roleSearch = 'Recording';
-          else if (lowerRole.startsWith('speaker')) roleSearch = 'Speaker';
-          else if (lowerRole.startsWith('individual')) roleSearch = 'Individual';
-          query = query.ilike('primary_role', `%${roleSearch}%`);
-        }
-
-        // 6. Availability Filter (Database-side)
-        if (availability && availability.trim().length > 0 && availability.toLowerCase() !== 'all') {
-          query = query.ilike('availability', `%${availability.trim()}%`);
-        }
-
-        // 7. Search Filter (Database-side multi-column search)
-        if (search && search.trim().length > 0) {
-          const q = sanitizePostgrestFilter(search);
-          if (q) {
-            query = query.or(`full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%,country.ilike.%${q}%,state.ilike.%${q}%,city_district.ilike.%${q}%,registration_code.ilike.%${q}%,primary_role.ilike.%${q}%`);
-          }
-        }
-
-        // 8. Language Filter (Targeted ID pre-filter via talent_languages)
+        // Pre-resolve language filter IDs once so fallback queries never re-scan talent_languages
+        let matchedLangIds = null;
         if (language && language.trim().length > 0 && language.toLowerCase() !== 'all' && language.toLowerCase() !== 'all languages') {
           const targetLang = sanitizePostgrestFilter(language.trim());
           const canonicalLang = sanitizePostgrestFilter(formatLanguageDisplayName(targetLang));
@@ -695,10 +669,8 @@ export const getRegistrationsAdmin = async (req, res) => {
             .or(`language.ilike.%${targetLang}%,language.ilike.%${canonicalLang}%`)
             .limit(1000);
 
-          const matchedIds = (matchedLangRows || []).map((r) => r.registration_id).filter(Boolean);
-          if (matchedIds.length > 0) {
-            query = query.in('id', matchedIds);
-          } else {
+          matchedLangIds = (matchedLangRows || []).map((r) => r.registration_id).filter(Boolean);
+          if (matchedLangIds.length === 0) {
             return res.status(200).json({
               success: true,
               stats: {
@@ -721,13 +693,69 @@ export const getRegistrationsAdmin = async (req, res) => {
           }
         }
 
-        // 9. Server-Side Dynamic Sorting & Range Pagination Execution
-        const validSortFields = ['created_at', 'full_name', 'status', 'primary_role', 'state', 'availability'];
-        const sortColumn = validSortFields.includes(sortField) ? sortField : 'created_at';
-        const isAscending = String(sortOrder).toLowerCase() === 'asc';
-        query = query.order(sortColumn, { ascending: isAscending }).range(from, to);
+        const runPaginatedQuery = async (selectCols) => {
+          let qBuilder = supabase.from('talent_registrations').select(selectCols, { count: 'exact' });
 
-        const { data: pageRecords, count: dbTotalCount, error: queryError } = await query;
+          if (isArchived === 'true') {
+            qBuilder = qBuilder.eq('is_archived', true);
+          } else {
+            qBuilder = qBuilder.eq('is_archived', false);
+          }
+
+          if (status && status.trim().length > 0 && status.toLowerCase() !== 'all') {
+            qBuilder = qBuilder.ilike('status', status.trim());
+          }
+
+          if (country && country.trim().length > 0 && country.toLowerCase() !== 'all' && country.toLowerCase() !== 'all countries') {
+            qBuilder = qBuilder.ilike('country', `%${country.trim()}%`);
+          }
+
+          if (state && state.trim().length > 0 && state.toLowerCase() !== 'all' && state.toLowerCase() !== 'all states') {
+            const targetState = state.replace(/\([^)]*\)/g, '').trim();
+            qBuilder = qBuilder.ilike('state', `%${targetState}%`);
+          }
+
+          if (city && city.trim().length > 0) {
+            qBuilder = qBuilder.ilike('city_district', `%${city.trim()}%`);
+          }
+
+          if (role && role.trim().length > 0 && role.toLowerCase() !== 'all' && role.toLowerCase() !== 'all roles') {
+            let roleSearch = role.trim();
+            const lowerRole = roleSearch.toLowerCase();
+            if (lowerRole.startsWith('coordinator')) roleSearch = 'Coordinator';
+            else if (lowerRole.startsWith('vendor') || lowerRole.startsWith('agency')) roleSearch = 'Vendor';
+            else if (lowerRole.startsWith('singer') || lowerRole.startsWith('vocal')) roleSearch = 'Singer';
+            else if (lowerRole.startsWith('recording')) roleSearch = 'Recording';
+            else if (lowerRole.startsWith('speaker')) roleSearch = 'Speaker';
+            else if (lowerRole.startsWith('individual')) roleSearch = 'Individual';
+            qBuilder = qBuilder.ilike('primary_role', `%${roleSearch}%`);
+          }
+
+          if (availability && availability.trim().length > 0 && availability.toLowerCase() !== 'all') {
+            qBuilder = qBuilder.ilike('availability', `%${availability.trim()}%`);
+          }
+
+          if (search && search.trim().length > 0) {
+            const q = sanitizePostgrestFilter(search);
+            if (q) {
+              qBuilder = qBuilder.or(`full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%,country.ilike.%${q}%,state.ilike.%${q}%,city_district.ilike.%${q}%,registration_code.ilike.%${q}%,primary_role.ilike.%${q}%`);
+            }
+          }
+
+          if (Array.isArray(matchedLangIds) && matchedLangIds.length > 0) {
+            qBuilder = qBuilder.in('id', matchedLangIds);
+          }
+
+          const validSortFields = ['created_at', 'full_name', 'status', 'primary_role', 'state', 'availability'];
+          const sortColumn = validSortFields.includes(sortField) ? sortField : 'created_at';
+          const isAscending = String(sortOrder).toLowerCase() === 'asc';
+          return qBuilder.order(sortColumn, { ascending: isAscending }).range(from, to);
+        };
+
+        let { data: pageRecords, count: dbTotalCount, error: queryError } = await runPaginatedQuery(EXPLICIT_COLUMNS);
+        if (queryError && isMissingDateOfBirthColumnError(queryError)) {
+          ({ data: pageRecords, count: dbTotalCount, error: queryError } = await runPaginatedQuery(EXPLICIT_COLUMNS_BASE));
+        }
 
         if (!queryError && Array.isArray(pageRecords)) {
           queryExecutedOnDb = true;
@@ -1105,6 +1133,8 @@ export const exportRegistrationsAdmin = async (req, res) => {
     const headers = [
       'ID',
       'Full Name',
+      'Gender',
+      'Date of Birth',
       'Email',
       'Phone',
       'Country',
@@ -1129,6 +1159,8 @@ export const exportRegistrationsAdmin = async (req, res) => {
       return [
         `"${item.id}"`,
         `"${(item.full_name || '').replace(/"/g, '""')}"`,
+        `"${item.gender || ''}"`,
+        `"${item.date_of_birth || ''}"`,
         `"${(item.email || '').replace(/"/g, '""')}"`,
         `"${item.phone || ''}"`,
         `"${(item.country || 'India').replace(/"/g, '""')}"`,
@@ -1595,6 +1627,8 @@ export const updateAdminCandidateProfile = async (req, res) => {
       country,
       country_code,
       gender,
+      date_of_birth,
+      dateOfBirth,
       state,
       city_district,
       preferred_contact,
@@ -1655,12 +1689,25 @@ export const updateAdminCandidateProfile = async (req, res) => {
     // Resolve real Supabase UUID for DB queries
     let realUuid = isUuid(oldRecord?.id) ? oldRecord.id : null;
 
+    const rawDobInput = date_of_birth !== undefined ? date_of_birth : dateOfBirth;
+    let resolvedDobUpdate;
+    if (rawDobInput !== undefined) {
+      const dobCheck = normalizeValidDateOfBirth(rawDobInput);
+      if (dobCheck.error) {
+        return res.status(400).json({ success: false, message: dobCheck.error });
+      }
+      resolvedDobUpdate = dobCheck.value;
+    }
+
     const changedFields = [];
     if (full_name && full_name !== oldRecord.full_name) changedFields.push(`Name ("${oldRecord.full_name || ''}" -> "${full_name}")`);
     if (email && email !== oldRecord.email) changedFields.push(`Email ("${oldRecord.email || ''}" -> "${email}")`);
     if (phone && phone !== oldRecord.phone) changedFields.push(`Phone ("${oldRecord.phone || ''}" -> "${phone}")`);
     if (country && country !== (oldRecord.country || 'India')) changedFields.push(`Country ("${oldRecord.country || 'India'}" -> "${country}")`);
     if (gender && gender !== oldRecord.gender) changedFields.push(`Gender ("${oldRecord.gender || ''}" -> "${gender}")`);
+    if (resolvedDobUpdate !== undefined && resolvedDobUpdate !== (oldRecord.date_of_birth || null)) {
+      changedFields.push(`Date of Birth ("${oldRecord.date_of_birth || ''}" -> "${resolvedDobUpdate || ''}")`);
+    }
     if (state !== undefined && state !== oldRecord.state) changedFields.push(`State ("${oldRecord.state || ''}" -> "${state}")`);
     if (city_district && city_district !== oldRecord.city_district) changedFields.push(`City ("${oldRecord.city_district || ''}" -> "${city_district}")`);
     if (primary_role && primary_role !== oldRecord.primary_role) changedFields.push(`Role ("${oldRecord.primary_role || ''}" -> "${primary_role}")`);
@@ -1679,6 +1726,7 @@ export const updateAdminCandidateProfile = async (req, res) => {
     if (country) updatedRecord.country = String(country).trim();
     if (country_code) updatedRecord.country_code = String(country_code).trim();
     if (gender) updatedRecord.gender = gender;
+    if (resolvedDobUpdate !== undefined) updatedRecord.date_of_birth = resolvedDobUpdate;
     if (state !== undefined) updatedRecord.state = String(state).trim();
     if (city_district) updatedRecord.city_district = String(city_district).trim();
     if (preferred_contact) updatedRecord.preferred_contact = preferred_contact;
@@ -1746,6 +1794,7 @@ export const updateAdminCandidateProfile = async (req, res) => {
         country: updatedRecord.country || 'India',
         country_code: updatedRecord.country_code || '+91',
         gender: updatedRecord.gender,
+        ...(updatedRecord.date_of_birth !== undefined ? { date_of_birth: updatedRecord.date_of_birth } : {}),
         state: updatedRecord.state,
         city_district: updatedRecord.city_district,
         preferred_contact: updatedRecord.preferred_contact,
@@ -1763,7 +1812,14 @@ export const updateAdminCandidateProfile = async (req, res) => {
       };
 
       if (realUuid) {
-        await supabaseService.update('talent_registrations', realUuid, dbUpdatePayload).catch(() => {});
+        try {
+          await supabaseService.update('talent_registrations', realUuid, dbUpdatePayload);
+        } catch (updateErr) {
+          if (isMissingDateOfBirthColumnError(updateErr)) {
+            const { date_of_birth: _omittedDob, ...fallbackPayload } = dbUpdatePayload;
+            await supabaseService.update('talent_registrations', realUuid, fallbackPayload).catch(() => {});
+          }
+        }
 
         if (Array.isArray(languages)) {
           await supabaseService.deleteByField('talent_languages', 'registration_id', realUuid).catch(() => {});

@@ -15,13 +15,18 @@ import {
   Clock,
   Award,
   Check,
+  Calendar,
 } from 'lucide-react';
 import { useTalentHubAuth } from './TalentHubAuthContext';
 import { TalentHubProfileEditModal } from './TalentHubProfileEditModal';
+import { BirthdayWheelModal, formatBirthdayDisplay, calculateAgeFromDob } from '../ui/BirthdayWheelPicker';
 
 export const TalentHubProfile: React.FC = () => {
-  const { talentProfile, languages, experiences, isProfileLoading, reloadProfile } = useTalentHubAuth();
+  const { talentProfile, languages, experiences, isProfileLoading, reloadProfile, updateDateOfBirth } = useTalentHubAuth();
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
+  const [isDobQuickModalOpen, setIsDobQuickModalOpen] = useState<boolean>(false);
+  const [isSavingDob, setIsSavingDob] = useState<boolean>(false);
+  const [dobError, setDobError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string>('');
 
   if (isProfileLoading && !talentProfile) {
@@ -48,8 +53,9 @@ export const TalentHubProfile: React.FC = () => {
 
   // Profile Completeness calculation
   let totalScore = 0;
-  const maxScore = 7;
+  const maxScore = 8;
   if (talentProfile.full_name?.trim()) totalScore += 1;
+  if (talentProfile.date_of_birth?.trim()) totalScore += 1;
   if (talentProfile.phone?.trim()) totalScore += 1;
   if (talentProfile.state?.trim() && talentProfile.city_district?.trim()) totalScore += 1;
   if (talentProfile.primary_role?.trim()) totalScore += 1;
@@ -57,6 +63,8 @@ export const TalentHubProfile: React.FC = () => {
   if (workCapabilities.length > 0) totalScore += 1;
   if (Object.keys(equipmentResources).length > 0) totalScore += 1;
   const completenessPercent = Math.round((totalScore / maxScore) * 100);
+  const formattedDob = formatBirthdayDisplay(talentProfile.date_of_birth);
+  const computedAge = calculateAgeFromDob(talentProfile.date_of_birth);
 
   const handleEditSuccess = (msg: string) => {
     setToastMessage(msg);
@@ -171,6 +179,43 @@ export const TalentHubProfile: React.FC = () => {
             <div>
               <span className="text-slate-500 uppercase tracking-wider text-[10px] font-mono">Gender</span>
               <p className="text-sm font-medium text-slate-200 mt-0.5 capitalize">{talentProfile.gender || '—'}</p>
+            </div>
+            <div>
+              <span className="text-slate-500 uppercase tracking-wider text-[10px] font-mono">Date of Birth</span>
+              {formattedDob ? (
+                <div className="flex items-center gap-2 mt-0.5">
+                  <p className="text-sm font-medium text-slate-200">
+                    {formattedDob}
+                    {computedAge !== null && (
+                      <span className="text-xs text-slate-400 font-mono ml-1.5">({computedAge} yrs)</span>
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDobError(null);
+                      setIsDobQuickModalOpen(true);
+                    }}
+                    className="text-[10px] font-mono text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
+                  >
+                    Update
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDobError(null);
+                      setIsDobQuickModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/25 text-xs font-mono font-bold transition-colors cursor-pointer"
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>Add Date of Birth</span>
+                  </button>
+                </div>
+              )}
             </div>
             <div>
               <span className="text-slate-500 uppercase tracking-wider text-[10px] font-mono">Email Address</span>
@@ -519,6 +564,33 @@ export const TalentHubProfile: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* ── Quick Date of Birth Picker Modal (Low-Egress) ── */}
+      <BirthdayWheelModal
+        isOpen={isDobQuickModalOpen}
+        initialValue={talentProfile.date_of_birth || null}
+        title="SET BIRTHDAY"
+        subtitle="Select your birth year, month, and day."
+        submitLabel="SUBMIT"
+        isSubmitting={isSavingDob}
+        errorMessage={dobError}
+        onClose={() => {
+          if (!isSavingDob) setIsDobQuickModalOpen(false);
+        }}
+        onSubmit={async (isoDate) => {
+          setIsSavingDob(true);
+          setDobError(null);
+          const res = await updateDateOfBirth(isoDate);
+          setIsSavingDob(false);
+          if (res.success) {
+            setIsDobQuickModalOpen(false);
+            setToastMessage('Date of birth saved successfully!');
+            setTimeout(() => setToastMessage(''), 4000);
+          } else {
+            setDobError(res.error || 'Failed to save date of birth.');
+          }
+        }}
+      />
 
       {/* ── Profile Edit Modal ── */}
       {isEditModalOpen && (

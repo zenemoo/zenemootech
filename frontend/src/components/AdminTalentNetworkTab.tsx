@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 import { talentRegistrationApi } from '../services/api';
 import { AdminNetworkAnalytics } from './AdminNetworkAnalytics';
+import { formatBirthdayDisplay, calculateAgeFromDob } from './ui/BirthdayWheelPicker';
 import { AdminLanguageManagement } from './AdminLanguageManagement';
 import { AdminCandidateEditModal } from './AdminCandidateEditModal';
 import { ExportModal } from './ExportModal';
@@ -1484,6 +1485,18 @@ export const AdminTalentNetworkTab: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                   <div>Full Name: <span className="text-white font-bold">{selectedCandidate.full_name}</span></div>
                   <div>Gender: <span className="text-cyan-300 font-bold">{selectedCandidate.gender || 'Male'}</span></div>
+                  <div>
+                    Date of Birth:{' '}
+                    <span className="text-white font-bold">
+                      {selectedCandidate.date_of_birth
+                        ? `${formatBirthdayDisplay(selectedCandidate.date_of_birth)}${
+                            calculateAgeFromDob(selectedCandidate.date_of_birth) !== null
+                              ? ` (${calculateAgeFromDob(selectedCandidate.date_of_birth)} yrs)`
+                              : ''
+                          }`
+                        : '—'}
+                    </span>
+                  </div>
                   <div>Email Address: <span className="text-white font-bold">{selectedCandidate.email}</span></div>
                   <div>Phone / WhatsApp: <span className="text-cyan-300 font-bold">{selectedCandidate.country_code || '+91'} {selectedCandidate.phone}</span></div>
                   <div>Country: <span className="text-white font-bold">{selectedCandidate.country || 'India'}</span></div>

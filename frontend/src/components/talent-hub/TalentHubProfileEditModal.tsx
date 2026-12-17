@@ -35,6 +35,7 @@ import {
 import { useTalentHubAuth } from './TalentHubAuthContext';
 import { talentHubApi } from '../../services/talentHubApi';
 import { COUNTRIES, getCountryByName } from '../../utils/countryData';
+import { BirthdayFieldTrigger } from '../ui/BirthdayWheelPicker';
 
 interface TalentHubProfileEditModalProps {
   onClose: () => void;
@@ -122,6 +123,7 @@ export const TalentHubProfileEditModal: React.FC<TalentHubProfileEditModalProps>
   // Form State: Personal
   const [fullName, setFullName] = useState<string>(talentProfile?.full_name || '');
   const [gender, setGender] = useState<string>(talentProfile?.gender || 'Male');
+  const [dateOfBirth, setDateOfBirth] = useState<string>(talentProfile?.date_of_birth || '');
   const [phone, setPhone] = useState<string>(talentProfile?.phone || '');
   const [country, setCountry] = useState<string>(talentProfile?.country || 'India');
   const [customCountryName, setCustomCountryName] = useState<string>('');
@@ -254,6 +256,7 @@ export const TalentHubProfileEditModal: React.FC<TalentHubProfileEditModalProps>
         if (parsed && typeof parsed === 'object') {
           if (parsed.fullName !== undefined) setFullName(parsed.fullName);
           if (parsed.gender !== undefined) setGender(parsed.gender);
+          if (parsed.dateOfBirth !== undefined) setDateOfBirth(parsed.dateOfBirth);
           if (parsed.phone !== undefined) setPhone(parsed.phone);
           if (parsed.countryCode !== undefined) setCountryCode(parsed.countryCode);
           if (parsed.state !== undefined) setState(parsed.state);
@@ -290,6 +293,7 @@ export const TalentHubProfileEditModal: React.FC<TalentHubProfileEditModalProps>
       const draftPayload = {
         fullName,
         gender,
+        dateOfBirth,
         phone,
         countryCode,
         state,
@@ -320,6 +324,7 @@ export const TalentHubProfileEditModal: React.FC<TalentHubProfileEditModalProps>
     draftStorageKey,
     fullName,
     gender,
+    dateOfBirth,
     phone,
     countryCode,
     state,
@@ -532,6 +537,7 @@ export const TalentHubProfileEditModal: React.FC<TalentHubProfileEditModalProps>
       const payload = {
         full_name: fullName.trim(),
         gender,
+        date_of_birth: dateOfBirth || null,
         phone: phone.trim(),
         country: resolvedCountry,
         country_code: countryCode.trim(),
@@ -790,6 +796,22 @@ export const TalentHubProfileEditModal: React.FC<TalentHubProfileEditModalProps>
                           <option value="Female">Female</option>
                           <option value="Other">Other</option>
                         </select>
+                      </div>
+
+                      {/* Date of Birth */}
+                      <div className="space-y-1 sm:col-span-2">
+                        <label className="text-slate-300 font-bold flex items-center justify-between text-xs">
+                          <span>Date of Birth</span>
+                          {!dateOfBirth && (
+                            <span className="text-[10px] font-mono text-amber-300">Recommended</span>
+                          )}
+                        </label>
+                        <BirthdayFieldTrigger
+                          compact
+                          value={dateOfBirth}
+                          onChange={setDateOfBirth}
+                          placeholder="Tap to set your birthday"
+                        />
                       </div>
 
                       {/* Email Address (Read-Only Authentication Identity) */}
