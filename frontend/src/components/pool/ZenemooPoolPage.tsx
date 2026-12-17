@@ -15,7 +15,6 @@ import {
   Search,
   RefreshCw,
   HelpCircle,
-  Menu,
   X,
   Vote,
   Edit3,
@@ -30,6 +29,7 @@ import {
 } from 'lucide-react';
 import { poolApi, PoolItem, PoolHistoryItem } from '../../services/poolApi';
 import { SeoImage } from '../../seo/components/SeoImage';
+import { Navbar } from '../Navbar';
 import { supabase } from '../../lib/supabaseClient';
 import { setAuthReturnDestination } from '../../lib/authReturnRouting';
 import { useActiveLogo } from '../../lib/useActiveLogo';
@@ -108,6 +108,7 @@ interface ZenemooPoolPageProps {
   onBack?: () => void;
   onNavigateTalentRegistration?: () => void;
   onNavigateHistory?: () => void;
+  onOpenAiDrawer?: () => void;
 }
 
 export const ZenemooPoolPage: React.FC<ZenemooPoolPageProps> = ({
@@ -116,9 +117,9 @@ export const ZenemooPoolPage: React.FC<ZenemooPoolPageProps> = ({
   onBack,
   onNavigateTalentRegistration,
   onNavigateHistory,
+  onOpenAiDrawer,
 }) => {
-  const { logoUrl, isLoading: isLogoLoading } = useActiveLogo();
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const { logoUrl } = useActiveLogo();
 
   // Auth & Profile
   const [sessionUser, setSessionUser] = useState<any>(null);
@@ -737,264 +738,17 @@ export const ZenemooPoolPage: React.FC<ZenemooPoolPageProps> = ({
     poolMetrics.open > 0 ? Math.min(100, Math.round((poolMetrics.openAnswered / poolMetrics.open) * 100)) : 0;
 
   return (
-    <div className="min-h-screen bg-[#05060b] text-slate-100 flex flex-col justify-between selection:bg-cyan-500/30 selection:text-cyan-200 font-sans overflow-x-hidden">
-      {/* ── Public Navbar ── */}
-      <header className="sticky top-0 z-40 bg-[#070913]/95 backdrop-blur-xl border-b border-white/10 px-4 sm:px-8 py-3.5 shadow-xl shadow-black/50">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
-          <a
-            href="/"
-            onClick={(e) => {
-              if (onNavigateHome) {
-                e.preventDefault();
-                onNavigateHome();
-              }
-            }}
-            className="flex items-center gap-3 group cursor-pointer shrink-0"
-            aria-label="Zenemoo Home"
-          >
-            {isLogoLoading ? (
-              <div className="w-10 h-10 rounded-full bg-slate-900 animate-pulse border border-white/10 shrink-0" />
-            ) : (
-              <div className="relative w-10 h-10 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 p-[2px] shadow-lg shadow-cyan-500/30 group-hover:scale-105 transition-all shrink-0">
-                <SeoImage
-                  src={logoUrl || '/assets/logo.png'}
-                  alt="Zenemoo Official Logo"
-                  width={40}
-                  height={40}
-                  className="w-full h-full object-contain rounded-full bg-white p-0.5"
-                  fallbackSrc="/assets/logo.png"
-                />
-              </div>
-            )}
-            <div className="flex flex-col">
-              <span className="text-lg sm:text-xl font-black tracking-wider font-display text-white group-hover:text-cyan-400 transition-colors leading-none">
-                ZENEMOO
-              </span>
-              <span className="text-[9px] font-mono text-cyan-400 tracking-wider uppercase mt-0.5">
-                TALENT INTEREST POOLS
-              </span>
-            </div>
-          </a>
+    <div className="min-h-screen bg-[#050505] text-slate-100 flex flex-col justify-between relative selection:bg-cyan-500/30 selection:text-cyan-200 font-sans overflow-x-clip">
+      {/* Shared Fixed Top Navbar (Matches All Other Pages) */}
+      <Navbar
+        onBack={onBack || onNavigateHome}
+        showBackButton={Boolean(initialPublicId)}
+        backButtonLabel="All Talent Pools"
+        onOpenAiDrawer={onOpenAiDrawer}
+      />
 
-          <nav className="hidden md:flex items-center gap-7 text-xs font-semibold tracking-wide">
-            <a
-              href="/pool"
-              onClick={(e) => {
-                if (initialPublicId && onBack) {
-                  e.preventDefault();
-                  onBack();
-                }
-              }}
-              className="text-cyan-400 font-bold transition-colors cursor-pointer"
-            >
-              Pools
-            </a>
-            <a href="/opportunities" className="text-slate-300 hover:text-cyan-400 transition-colors">
-              Opportunities
-            </a>
-            <a href="/#services" className="text-slate-300 hover:text-cyan-400 transition-colors">
-              Services
-            </a>
-            <a href="/#contact" className="text-slate-300 hover:text-cyan-400 transition-colors">
-              Contact
-            </a>
-          </nav>
-
-          <div className="hidden md:flex items-center gap-2.5">
-            {sessionUser ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => openProfileEditor('google_type')}
-                  className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer transition"
-                  title="Edit participant category"
-                >
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <span className="uppercase tracking-wider truncate max-w-[140px]">{displayName}</span>
-                </button>
-                {onNavigateHistory && (
-                  <button
-                    type="button"
-                    onClick={onNavigateHistory}
-                    className="px-4 py-1.5 rounded-xl bg-[#00c5ff] hover:bg-[#38d4ff] text-slate-950 font-bold text-xs transition-all flex items-center gap-1.5 shadow-md shadow-cyan-500/20 cursor-pointer active:scale-95"
-                  >
-                    <Vote className="w-3.5 h-3.5" />
-                    <span>My History</span>
-                  </button>
-                )}
-              </>
-            ) : (
-              <>
-                {onNavigateHistory && (
-                  <button
-                    type="button"
-                    onClick={onNavigateHistory}
-                    className="px-3.5 py-1.5 rounded-xl border border-white/10 hover:border-cyan-500/40 text-xs text-slate-300 hover:text-white bg-white/5 transition-all flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Vote className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>My History</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleStartGoogleAuth}
-                  disabled={isGoogleAuthLoading}
-                  className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-950 font-bold text-xs transition-all flex items-center gap-2 shadow-md cursor-pointer disabled:opacity-50 active:scale-95"
-                >
-                  {isGoogleAuthLoading ? (
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <User className="w-3.5 h-3.5 text-blue-600" />
-                  )}
-                  <span>Sign In</span>
-                </button>
-
-                {onNavigateTalentRegistration && (
-                  <button
-                    type="button"
-                    onClick={onNavigateTalentRegistration}
-                    className="px-3.5 py-1.5 rounded-xl border border-cyan-500/30 hover:border-cyan-500/60 bg-cyan-500/10 text-cyan-300 font-semibold text-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <span>Register Profile</span>
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(!mobileNavOpen)}
-            className="md:hidden p-2 rounded-xl border border-white/10 text-slate-300 hover:text-white bg-white/5 cursor-pointer"
-            aria-label="Toggle Navigation Menu"
-          >
-            {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-        </div>
-
-        <AnimatePresence>
-          {mobileNavOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="md:hidden border-t border-white/10 mt-3 pt-4 pb-2 space-y-3 overflow-hidden"
-            >
-              <nav className="flex flex-col space-y-1.5 text-sm font-semibold">
-                <a
-                  href="/pool"
-                  onClick={() => setMobileNavOpen(false)}
-                  className="px-3 py-2 rounded-lg bg-cyan-500/10 text-cyan-300 font-bold"
-                >
-                  Pools
-                </a>
-                <a
-                  href="/opportunities"
-                  onClick={() => setMobileNavOpen(false)}
-                  className="px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 hover:text-cyan-400"
-                >
-                  Opportunities
-                </a>
-                <a
-                  href="/#services"
-                  onClick={() => setMobileNavOpen(false)}
-                  className="px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 hover:text-cyan-400"
-                >
-                  Services
-                </a>
-                <a
-                  href="/#contact"
-                  onClick={() => setMobileNavOpen(false)}
-                  className="px-3 py-2 rounded-lg hover:bg-white/5 text-slate-200 hover:text-cyan-400"
-                >
-                  Contact
-                </a>
-              </nav>
-
-              <div className="pt-3 border-t border-white/10 space-y-2">
-                {sessionUser ? (
-                  <div className="space-y-2">
-                    <div className="p-3 rounded-xl bg-white/5 text-xs text-slate-300 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-bold text-white truncate">{displayName}</p>
-                        <p className="text-[11px] text-cyan-300 font-mono truncate">{sessionUser.email}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileNavOpen(false);
-                          openProfileEditor('google_type');
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-white/10 text-[11px] text-white shrink-0"
-                      >
-                        Role
-                      </button>
-                    </div>
-
-                    {onNavigateHistory && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileNavOpen(false);
-                          onNavigateHistory();
-                        }}
-                        className="w-full py-2.5 rounded-xl bg-cyan-500 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <Vote className="w-3.5 h-3.5" />
-                        <span>My Pool History</span>
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileNavOpen(false);
-                        handleStartGoogleAuth();
-                      }}
-                      className="w-full py-2.5 rounded-xl bg-white text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <span>Continue with Google</span>
-                    </button>
-
-                    {onNavigateHistory && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileNavOpen(false);
-                          onNavigateHistory();
-                        }}
-                        className="w-full py-2.5 rounded-xl border border-white/10 hover:border-cyan-500/40 text-slate-200 text-xs font-semibold bg-white/5 flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <Vote className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>My Pool History</span>
-                      </button>
-                    )}
-
-                    {onNavigateTalentRegistration && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileNavOpen(false);
-                          onNavigateTalentRegistration();
-                        }}
-                        className="w-full py-2.5 rounded-xl border border-cyan-500/30 text-cyan-300 text-xs font-semibold bg-cyan-500/10 flex items-center justify-center cursor-pointer"
-                      >
-                        <span>Register Profile</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </header>
-
-      {/* ── Main Content Container ── */}
-      <main className={`${initialPublicId ? 'max-w-3xl' : 'max-w-6xl'} mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-9 flex-1 space-y-6 sm:space-y-8`}>
+      {/* ── Main Content Container (Offset for Fixed Navbar) ── */}
+      <main className={`${initialPublicId ? 'max-w-3xl' : 'max-w-6xl'} mx-auto w-full px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-10 flex-1 space-y-6 sm:space-y-8 relative z-10`}>
         {/* Back button when inspecting single shared pool */}
         {initialPublicId && onBack && (
           <div className="flex items-center justify-between gap-3">
@@ -1070,6 +824,25 @@ export const ZenemooPoolPage: React.FC<ZenemooPoolPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
+            {onNavigateHistory && (
+              <button
+                type="button"
+                onClick={onNavigateHistory}
+                className="px-3 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-xs font-semibold text-cyan-300 inline-flex items-center gap-1.5 cursor-pointer transition"
+              >
+                <Vote className="w-3.5 h-3.5" />
+                <span>My History</span>
+              </button>
+            )}
+            {onNavigateTalentRegistration && !sessionUser && (
+              <button
+                type="button"
+                onClick={onNavigateTalentRegistration}
+                className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer transition"
+              >
+                Register Profile
+              </button>
+            )}
             {profile?.email ? (
               <>
                 <button
@@ -1162,21 +935,21 @@ export const ZenemooPoolPage: React.FC<ZenemooPoolPageProps> = ({
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 flex-1 sm:w-64">
+                <div className="flex items-center gap-2 flex-1 sm:w-72">
                   <div className="relative flex-1 min-w-0">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search pools or ID..."
-                      className="w-full pl-8.5 pr-8 py-1.5 rounded-xl bg-black/40 border border-white/10 focus:border-cyan-500/60 text-xs text-white placeholder:text-slate-500 outline-none"
+                      className="w-full pl-10 pr-9 py-2 rounded-xl bg-black/40 border border-white/10 focus:border-cyan-500/60 text-xs text-white placeholder:text-slate-500 outline-none"
                     />
                     {searchQuery && (
                       <button
                         type="button"
                         onClick={() => setSearchQuery('')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -1279,7 +1052,7 @@ export const ZenemooPoolPage: React.FC<ZenemooPoolPageProps> = ({
         ) : (
           /* ── Responsive Pool Cards Grid ── */
           <>
-            <div className={`grid gap-5 sm:gap-6 ${initialPublicId ? 'grid-cols-1 max-w-2xl mx-auto' : 'grid-cols-1 lg:grid-cols-2'}`}>
+            <div className={`grid gap-5 sm:gap-6 ${initialPublicId || visiblePools.length === 1 ? 'grid-cols-1 max-w-2xl mx-auto w-full' : 'grid-cols-1 lg:grid-cols-2'}`}>
               {visiblePools.map((pool) => {
                 const { isClosed, isPaused, isLocked, isOpen } = getPoolLockState(pool);
 

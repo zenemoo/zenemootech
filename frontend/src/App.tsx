@@ -1431,6 +1431,7 @@ function AppInner() {
         <ZenemooPoolPage
           initialPublicId={currentRoute === 'pool-detail' ? selectedPoolPublicId : undefined}
           onBack={handleBackToHome}
+          onOpenAiDrawer={() => setIsAiDrawerOpen(true)}
           onNavigateHistory={() => {
             window.history.pushState(null, '', '/pool/history');
             setCurrentRoute('pool-history');
