@@ -428,50 +428,88 @@ export default {
       // 1. PUBLIC POOL ENDPOINTS
       // ----------------------------------------------------------------------
 
-      // GET /api/pools/public/active OR GET /api/pools (Active published pools)
+      // GET /api/pools/public/active OR GET /api/pools (Public pools: active first, plus paused/closed shown read-only)
       if (method === 'GET' && (path === '/api/pools/public/active' || path === '/api/pools' || path === '/api/pools/')) {
         const pools = await env.DB.prepare(`
           SELECT id, public_id, title, description, category, allow_multiple, status, start_time, end_time, total_responses_count, created_at
           FROM pools
-          WHERE status = 'published' AND is_archived = 0
+          WHERE status IN ('published', 'paused', 'closed') AND is_archived = 0
           ORDER BY created_at DESC
         `).all();
 
-        const activePools = (pools.results || []).filter((p) => isPoolActiveAndOpen(p));
+        const now = new Date();
+        const visiblePools = (pools.results || []).filter((p) => {
+          if (p.start_time && new Date(p.start_time) > now) return false;
+          return true;
+        });
 
-        if (activePools.length === 0) {
+        if (visiblePools.length === 0) {
           return jsonResponse({ success: true, count: 0, pools: [] }, 200, corsHeaders);
         }
 
-        const poolIds = activePools.map((p) => p.id);
+        const poolIds = visiblePools.map((p) => p.id);
         const placeholders = poolIds.map(() => '?').join(',');
-        const optionsQuery = `
-          SELECT id, pool_id, option_text, sort_order, response_count
-          FROM pool_options
-          WHERE pool_id IN (${placeholders})
-          ORDER BY sort_order ASC
-        `;
-        const optionsRes = await env.DB.prepare(optionsQuery).bind(...poolIds).all();
+
+        const [optionsRes, countsRes] = await Promise.all([
+          env.DB.prepare(`
+            SELECT id, pool_id, option_text, sort_order, response_count
+            FROM pool_options
+            WHERE pool_id IN (${placeholders})
+            ORDER BY sort_order ASC
+          `).bind(...poolIds).all(),
+          env.DB.prepare(`
+            SELECT pool_id, COUNT(DISTINCT LOWER(TRIM(email))) as unique_count
+            FROM pool_responses
+            WHERE pool_id IN (${placeholders})
+            GROUP BY pool_id
+          `).bind(...poolIds).all(),
+        ]);
+
         const optionsMap = new Map();
         for (const opt of optionsRes.results || []) {
           if (!optionsMap.has(opt.pool_id)) optionsMap.set(opt.pool_id, []);
           optionsMap.get(opt.pool_id).push(opt);
         }
 
-        const enriched = activePools.map((p) => ({
-          id: p.id,
-          public_id: p.public_id,
-          title: p.title,
-          description: p.description,
-          category: p.category || 'General',
-          allow_multiple: Boolean(p.allow_multiple),
-          status: p.status,
-          start_time: p.start_time,
-          end_time: p.end_time,
-          total_responses_count: p.total_responses_count || 0,
-          options: optionsMap.get(p.id) || [],
-          created_at: p.created_at,
-        }));
+        const liveCountMap = new Map();
+        for (const c of countsRes.results || []) {
+          liveCountMap.set(c.pool_id, Number(c.unique_count || 0));
+        }
+
+        const enriched = visiblePools.map((p) => {
+          const isExpired = Boolean(p.end_time && new Date(p.end_time) < now);
+          const isClosed = p.status === 'closed' || isExpired;
+          const isPaused = !isClosed && p.status === 'paused';
+          const isOpen = p.status === 'published' && !isClosed && !isPaused;
+          const liveCount = liveCountMap.has(p.id) ? liveCountMap.get(p.id) : (p.total_responses_count || 0);
+
+          return {
+            id: p.id,
+            public_id: p.public_id,
+            title: p.title,
+            description: p.description,
+            category: p.category || 'General',
+            allow_multiple: Boolean(p.allow_multiple),
+            status: isExpired && p.status === 'published' ? 'closed' : p.status,
+            is_closed: isClosed,
+            is_paused: isPaused,
+            is_draft: false,
+            is_open: isOpen,
+            start_time: p.start_time,
+            end_time: p.end_time,
+            total_responses_count: liveCount,
+            options: optionsMap.get(p.id) || [],
+            created_at: p.created_at,
+          };
+        });
+
+        // Sort: Open pools first -> Paused -> Closed (newest first within each tier)
+        enriched.sort((a, b) => {
+          const rank = (x) => (x.is_open ? 0 : x.is_paused ? 1 : 2);
+          const diff = rank(a) - rank(b);
+          if (diff !== 0) return diff;
+          return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+        });
 
         return jsonResponse({ success: true, count: enriched.length, pools: enriched }, 200, corsHeaders);
       }
@@ -625,8 +663,10 @@ export default {
             ? 'Your response was updated successfully.'
             : 'Thank you! Your interest has been submitted successfully.',
           is_update: isUpdate,
+          updated: isUpdate,
           pool_id: pool.public_id,
           selected_count: finalOptionIds.length,
+          total_responses_count: totalUnique,
         }, 200, corsHeaders);
       }
 
@@ -975,13 +1015,20 @@ export default {
           const pools = poolsRes.results || [];
 
           let optionsMap = new Map();
+          const liveCountMap = new Map();
           if (pools.length > 0) {
             const poolIds = pools.map((p) => p.id);
             const placeholders = poolIds.map(() => '?').join(',');
-            const optionsRes = await env.DB.prepare(`SELECT id, pool_id, option_text, sort_order, response_count FROM pool_options WHERE pool_id IN (${placeholders}) ORDER BY sort_order ASC`).bind(...poolIds).all();
+            const [optionsRes, countsRes] = await Promise.all([
+              env.DB.prepare(`SELECT id, pool_id, option_text, sort_order, response_count FROM pool_options WHERE pool_id IN (${placeholders}) ORDER BY sort_order ASC`).bind(...poolIds).all(),
+              env.DB.prepare(`SELECT pool_id, COUNT(DISTINCT LOWER(TRIM(email))) as unique_count FROM pool_responses WHERE pool_id IN (${placeholders}) GROUP BY pool_id`).bind(...poolIds).all(),
+            ]);
             for (const opt of optionsRes.results || []) {
               if (!optionsMap.has(opt.pool_id)) optionsMap.set(opt.pool_id, []);
               optionsMap.get(opt.pool_id).push(opt);
+            }
+            for (const c of countsRes.results || []) {
+              liveCountMap.set(c.pool_id, Number(c.unique_count || 0));
             }
           }
 
@@ -989,12 +1036,34 @@ export default {
             ...p,
             allow_multiple: Boolean(p.allow_multiple),
             is_archived: Boolean(p.is_archived),
+            total_responses_count: liveCountMap.has(p.id) ? liveCountMap.get(p.id) : (p.total_responses_count || 0),
             options: optionsMap.get(p.id) || [],
           }));
+
+          const statsRow = await env.DB.prepare(`
+            SELECT 
+              COUNT(*) as total_pools,
+              SUM(CASE WHEN status = 'published' AND is_archived = 0 THEN 1 ELSE 0 END) as active_pools,
+              SUM(CASE WHEN status = 'draft' AND is_archived = 0 THEN 1 ELSE 0 END) as draft_pools,
+              SUM(CASE WHEN status = 'paused' AND is_archived = 0 THEN 1 ELSE 0 END) as paused_pools,
+              SUM(CASE WHEN status = 'closed' AND is_archived = 0 THEN 1 ELSE 0 END) as closed_pools
+            FROM pools
+            WHERE is_archived = 0
+          `).first();
+
+          const totalUniqueAcrossPools = enriched.reduce((sum, item) => sum + Number(item.total_responses_count || 0), 0);
 
           return jsonResponse({
             success: true,
             count: enriched.length,
+            summary: {
+              total_pools: Number(statsRow?.total_pools || enriched.length),
+              active_pools: Number(statsRow?.active_pools || 0),
+              draft_pools: Number(statsRow?.draft_pools || 0),
+              paused_pools: Number(statsRow?.paused_pools || 0),
+              closed_pools: Number(statsRow?.closed_pools || 0),
+              total_responses: totalUniqueAcrossPools,
+            },
             pools: enriched,
           }, 200, corsHeaders);
         }

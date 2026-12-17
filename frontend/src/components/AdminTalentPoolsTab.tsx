@@ -43,7 +43,10 @@ export const AdminTalentPoolsTab: React.FC = () => {
 
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [isLoading, setIsLoading] = useState(true);
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [busyPoolId, setBusyPoolId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Share Modal State
@@ -68,9 +71,12 @@ export const AdminTalentPoolsTab: React.FC = () => {
   const [selectedOptionFilter, setSelectedOptionFilter] = useState<string>('all');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('all');
   const [responseSearch, setResponseSearch] = useState<string>('');
+  const [debouncedResponseSearch, setDebouncedResponseSearch] = useState<string>('');
   const [selectedEmails, setSelectedEmails] = useState<Set<string>>(new Set());
-  const [isResponsesLoading, setIsResponsesLoading] = useState(false);
+  const [isResponsesInitialLoading, setIsResponsesInitialLoading] = useState(false);
+  const [isResponsesFiltering, setIsResponsesFiltering] = useState(false);
   const [emailSeparator, setEmailSeparator] = useState<',' | ';'>(';');
+  const skipNextResponseFilterEffectRef = React.useRef(false);
 
   // Action confirmations
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -80,27 +86,87 @@ export const AdminTalentPoolsTab: React.FC = () => {
     setTimeout(() => setToastMsg(null), 3000);
   };
 
-  const loadPools = async () => {
-    setIsLoading(true);
+  // Debounce top search input (300ms) so typing never flashes/reloads per keystroke
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
+  // Debounce modal search input (300ms)
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedResponseSearch(responseSearch.trim()), 300);
+    return () => clearTimeout(t);
+  }, [responseSearch]);
+
+  const computeSummaryFromPools = (list: PoolItem[], serverSummary?: any) => {
+    const totalResponsesSum = list.reduce((sum, p) => sum + Number(p.total_responses_count || 0), 0);
+    return {
+      total_pools: serverSummary?.total_pools ?? list.length,
+      active_pools: serverSummary?.active_pools ?? list.filter((p) => p.status === 'published').length,
+      draft_pools: serverSummary?.draft_pools ?? list.filter((p) => p.status === 'draft').length,
+      paused_pools: serverSummary?.paused_pools ?? list.filter((p) => p.status === 'paused').length,
+      closed_pools: serverSummary?.closed_pools ?? list.filter((p) => p.status === 'closed').length,
+      total_responses: totalResponsesSum > 0 ? totalResponsesSum : Number(serverSummary?.total_responses || 0),
+    };
+  };
+
+  const syncLiveCountsInBackground = async (loadedPools: PoolItem[], serverSummary?: any) => {
+    if (loadedPools.length === 0) return;
+    // Reconcile accurate unique-respondent counts from /responses endpoint in background (zero flicker)
+    const checks = await Promise.allSettled(
+      loadedPools.slice(0, 20).map((p) => poolApi.getPoolResponses(p.id, { limit: 1 }))
+    );
+
+    const updatedCountMap = new Map<string, number>();
+    checks.forEach((result) => {
+      if (result.status === 'fulfilled' && result.value?.success && result.value?.pool?.id) {
+        const liveCount = Number(result.value.pool.total_responses_count);
+        if (!Number.isNaN(liveCount)) {
+          updatedCountMap.set(result.value.pool.id, liveCount);
+        }
+      }
+    });
+
+    if (updatedCountMap.size > 0) {
+      setPools((prev) => {
+        const next = prev.map((p) =>
+          updatedCountMap.has(p.id)
+            ? { ...p, total_responses_count: updatedCountMap.get(p.id)! }
+            : p
+        );
+        setSummary(computeSummaryFromPools(next, serverSummary));
+        return next;
+      });
+    }
+  };
+
+  const loadPools = async (opts?: { silent?: boolean }) => {
+    const showFullLoader = isInitialLoading && pools.length === 0 && !opts?.silent;
+    if (!showFullLoader) setIsRefreshing(true);
+
     try {
       const res = await poolApi.getAdminPools({
         status: statusFilter,
-        search: searchQuery,
+        search: debouncedSearch,
       });
       if (res.success) {
-        setPools(res.pools || []);
-        if (res.summary) setSummary(res.summary);
+        const fetchedPools = res.pools || [];
+        setPools(fetchedPools);
+        setSummary(computeSummaryFromPools(fetchedPools, res.summary));
+        // Quietly reconcile live unique counts if worker count column was stale
+        syncLiveCountsInBackground(fetchedPools, res.summary).catch(() => {});
       }
     } catch (err: any) {
       showToast('error', err?.response?.data?.message || 'Failed to load talent pools.');
     } finally {
-      setIsLoading(false);
+      setIsInitialLoading(false);
+      setIsRefreshing(false);
     }
   };
 
   useEffect(() => {
     loadPools();
-  }, [statusFilter, searchQuery]);
+  }, [statusFilter, debouncedSearch]);
 
   // Lock background scrolling while response modal is open
   useEffect(() => {
@@ -161,6 +227,21 @@ export const AdminTalentPoolsTab: React.FC = () => {
           status: formStatus,
           options: cleanOptions.map((text, idx) => ({ text, sort_order: idx })),
         });
+        // Optimistically update in-place without wiping the list
+        setPools((prev) =>
+          prev.map((p) =>
+            p.id === editingPool.id
+              ? {
+                  ...p,
+                  title: formTitle.trim(),
+                  description: formDesc.trim() || undefined,
+                  category: formCategory.trim(),
+                  allow_multiple: formAllowMultiple,
+                  status: formStatus as PoolItem['status'],
+                }
+              : p
+          )
+        );
         showToast('success', 'Talent Pool updated successfully.');
       } else {
         await poolApi.createPool({
@@ -174,7 +255,7 @@ export const AdminTalentPoolsTab: React.FC = () => {
         showToast('success', 'Talent Pool created and published.');
       }
       setIsEditorOpen(false);
-      loadPools();
+      loadPools({ silent: true });
     } catch (err: any) {
       showToast('error', err?.response?.data?.message || 'Failed to save pool.');
     } finally {
@@ -182,71 +263,107 @@ export const AdminTalentPoolsTab: React.FC = () => {
     }
   };
 
-  // Handle Quick Status Change
+  // Handle Quick Status Change (smooth optimistic in-place update — no page flash)
   const handleStatusChange = async (pool: PoolItem, newStatus: string) => {
+    setBusyPoolId(pool.id);
+    const prevPools = pools;
+    setPools((prev) => {
+      const next = prev
+        .map((p) => (p.id === pool.id ? { ...p, status: newStatus as PoolItem['status'] } : p))
+        .filter((p) => statusFilter === 'all' || p.status === statusFilter);
+      setSummary(computeSummaryFromPools(next));
+      return next;
+    });
+
     try {
       await poolApi.updatePoolStatus(pool.id, newStatus);
       showToast('success', `Pool status updated to ${newStatus}.`);
-      loadPools();
+      loadPools({ silent: true });
     } catch (err: any) {
+      setPools(prevPools);
       showToast('error', 'Failed to update pool status.');
+    } finally {
+      setBusyPoolId(null);
     }
   };
 
   // Handle Duplicate Pool
   const handleDuplicate = async (pool: PoolItem) => {
+    setBusyPoolId(pool.id);
     try {
       await poolApi.duplicatePool(pool.id);
       showToast('success', `Pool "${pool.title}" cloned as draft.`);
-      loadPools();
+      loadPools({ silent: true });
     } catch (err: any) {
       showToast('error', 'Failed to clone pool.');
+    } finally {
+      setBusyPoolId(null);
     }
   };
 
   // Handle Delete Pool
   const handleDelete = async (poolId: string) => {
+    setBusyPoolId(poolId);
     try {
       await poolApi.deletePool(poolId);
+      setPools((prev) => {
+        const next = prev.filter((p) => p.id !== poolId);
+        setSummary(computeSummaryFromPools(next));
+        return next;
+      });
       showToast('success', 'Pool archived successfully.');
       setDeleteConfirmId(null);
-      loadPools();
+      loadPools({ silent: true });
     } catch (err: any) {
       showToast('error', 'Failed to archive pool.');
+    } finally {
+      setBusyPoolId(null);
     }
   };
 
   // Open Responses Viewer
   const handleOpenResponses = async (pool: PoolItem) => {
+    skipNextResponseFilterEffectRef.current = true;
     setSelectedPoolForResponses(pool);
     setSelectedOptionFilter('all');
     setSelectedTypeFilter('all');
     setResponseSearch('');
+    setDebouncedResponseSearch('');
     setSelectedEmails(new Set());
-    setIsResponsesLoading(true);
+    setIsResponsesInitialLoading(true);
 
     try {
       const res = await poolApi.getPoolResponses(pool.id);
       if (res.success) {
         setPoolResponses(res.responses || []);
         setOptionPills(res.options || []);
+        // Sync accurate live count back onto the card immediately
+        if (typeof res.pool?.total_responses_count === 'number') {
+          const liveCount = res.pool.total_responses_count;
+          setPools((prev) => {
+            const next = prev.map((p) => (p.id === pool.id ? { ...p, total_responses_count: liveCount } : p));
+            setSummary(computeSummaryFromPools(next));
+            return next;
+          });
+          setSelectedPoolForResponses((prev) => (prev ? { ...prev, total_responses_count: liveCount } : prev));
+        }
       }
     } catch (err) {
       showToast('error', 'Failed to load pool responses.');
     } finally {
-      setIsResponsesLoading(false);
+      setIsResponsesInitialLoading(false);
     }
   };
 
-  // Refresh responses inside modal
+  // Refresh responses inside modal smoothly (without wiping visible table)
   const reloadResponses = async () => {
     if (!selectedPoolForResponses) return;
-    setIsResponsesLoading(true);
+    setIsResponsesFiltering(true);
     try {
       const res = await poolApi.getPoolResponses(selectedPoolForResponses.id, {
         optionId: selectedOptionFilter,
         participantType: selectedTypeFilter,
-        search: responseSearch,
+        search: debouncedResponseSearch,
       });
       if (res.success) {
         setPoolResponses(res.responses || []);
@@ -255,15 +372,18 @@ export const AdminTalentPoolsTab: React.FC = () => {
     } catch (err) {
       showToast('error', 'Failed to filter responses.');
     } finally {
-      setIsResponsesLoading(false);
+      setIsResponsesFiltering(false);
     }
   };
 
   useEffect(() => {
-    if (selectedPoolForResponses) {
-      reloadResponses();
+    if (!selectedPoolForResponses) return;
+    if (skipNextResponseFilterEffectRef.current) {
+      skipNextResponseFilterEffectRef.current = false;
+      return;
     }
-  }, [selectedOptionFilter, selectedTypeFilter, responseSearch]);
+    reloadResponses();
+  }, [selectedOptionFilter, selectedTypeFilter, debouncedResponseSearch]);
 
   // Toggle Email Selection
   const toggleSelectEmail = (email: string) => {
@@ -386,13 +506,26 @@ export const AdminTalentPoolsTab: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => handleOpenEditor()}
-          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-black font-bold text-xs tracking-wide transition-all shadow-lg shadow-cyan-500/25 flex items-center gap-2 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Create New Pool</span>
-        </button>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => loadPools()}
+            disabled={isRefreshing}
+            className="px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            title="Refresh pools & response counts"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+
+          <button
+            onClick={() => handleOpenEditor()}
+            className="flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-black font-bold text-xs tracking-wide transition-all shadow-lg shadow-cyan-500/25 flex items-center gap-2 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Create New Pool</span>
+          </button>
+        </div>
       </div>
 
       {/* Metric Cards */}
@@ -453,7 +586,7 @@ export const AdminTalentPoolsTab: React.FC = () => {
       </div>
 
       {/* Pools Table / Cards List */}
-      {isLoading ? (
+      {isInitialLoading && pools.length === 0 ? (
         <div className="py-12 text-center text-slate-400 text-xs">
           <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-cyan-400" />
           <span>Loading talent pools...</span>
@@ -553,24 +686,60 @@ export const AdminTalentPoolsTab: React.FC = () => {
                 )}
 
                 {pool.status === 'published' && (
-                  <button
-                    onClick={() => handleStatusChange(pool, 'paused')}
-                    className="px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-semibold flex items-center gap-1"
-                    title="Pause submissions temporarily"
-                  >
-                    <PauseCircle className="w-3.5 h-3.5" />
-                    <span>Pause</span>
-                  </button>
+                  <>
+                    <button
+                      onClick={() => handleStatusChange(pool, 'paused')}
+                      disabled={busyPoolId === pool.id}
+                      className="px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      title="Pause submissions temporarily"
+                    >
+                      <PauseCircle className="w-3.5 h-3.5" />
+                      <span>Pause</span>
+                    </button>
+                    <button
+                      onClick={() => handleStatusChange(pool, 'closed')}
+                      disabled={busyPoolId === pool.id}
+                      className="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      title="Close/Stop pool (shows as stopped on /pool)"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Stop</span>
+                    </button>
+                  </>
                 )}
 
                 {pool.status === 'paused' && (
+                  <>
+                    <button
+                      onClick={() => handleStatusChange(pool, 'published')}
+                      disabled={busyPoolId === pool.id}
+                      className="px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      title="Resume submissions"
+                    >
+                      <PlayCircle className="w-3.5 h-3.5" />
+                      <span>Resume</span>
+                    </button>
+                    <button
+                      onClick={() => handleStatusChange(pool, 'closed')}
+                      disabled={busyPoolId === pool.id}
+                      className="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      title="Stop / Close pool"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Stop</span>
+                    </button>
+                  </>
+                )}
+
+                {pool.status === 'closed' && (
                   <button
                     onClick={() => handleStatusChange(pool, 'published')}
-                    className="px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1"
-                    title="Resume submissions"
+                    disabled={busyPoolId === pool.id}
+                    className="px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    title="Reopen pool"
                   >
                     <PlayCircle className="w-3.5 h-3.5" />
-                    <span>Resume</span>
+                    <span>Reopen</span>
                   </button>
                 )}
 
@@ -959,17 +1128,18 @@ export const AdminTalentPoolsTab: React.FC = () => {
               </div>
 
               {/* Independently Scrollable Table of Respondents */}
-              <div className="flex-1 min-h-0 overflow-auto bg-slate-950/50">
-                {isResponsesLoading ? (
+              <div className="flex-1 min-h-0 overflow-auto bg-slate-950/50 relative">
+                {isResponsesInitialLoading ? (
                   <div className="py-16 text-center text-xs text-slate-400">
                     <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-cyan-400" />
-                    <span>Filtering respondents...</span>
+                    <span>Loading respondents...</span>
                   </div>
                 ) : poolResponses.length === 0 ? (
                   <div className="py-16 text-center text-xs text-slate-400">
                     <span>No responses matching this filter.</span>
                   </div>
                 ) : (
+                  <div className={`transition-opacity duration-150 ${isResponsesFiltering ? 'opacity-60 pointer-events-none' : 'opacity-100'}`}>
                   <table className="w-full min-w-[700px] text-left text-xs text-slate-300">
                     <thead className="sticky top-0 bg-[#0d1024] text-slate-400 font-semibold border-b border-white/10 text-[11px] uppercase tracking-wider z-10 shadow-sm">
                       <tr>
@@ -1025,6 +1195,7 @@ export const AdminTalentPoolsTab: React.FC = () => {
                       })}
                     </tbody>
                   </table>
+                  </div>
                 )}
               </div>
 

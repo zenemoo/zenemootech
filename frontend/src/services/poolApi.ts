@@ -128,8 +128,23 @@ const normalizeHistoryItem = (item: any): PoolHistoryItem => {
 };
 
 const normalizePoolItem = (p: any): PoolItem => {
+  const status = String(p?.status || 'published').toLowerCase() as PoolItem['status'];
+  const isExpired = Boolean(p?.end_time && new Date(p.end_time).getTime() < Date.now());
+  const isClosed = Boolean(p?.is_closed) || status === 'closed' || isExpired;
+  const isPaused = Boolean(!isClosed && (Boolean(p?.is_paused) || status === 'paused'));
+  const isDraft = Boolean(p?.is_draft) || status === 'draft';
+  const isOpen =
+    p?.is_open !== undefined
+      ? Boolean(p.is_open) && !isClosed && !isPaused && !isDraft
+      : status === 'published' && !isClosed && !isPaused && !isDraft;
+
   return {
     ...p,
+    status: isClosed && status === 'published' ? 'closed' : status,
+    is_closed: isClosed,
+    is_paused: isPaused,
+    is_draft: isDraft,
+    is_open: isOpen,
     options: Array.isArray(p?.options) ? p.options : [],
     total_responses_count: typeof p?.total_responses_count === 'number' ? p.total_responses_count : 0,
     allow_multiple: Boolean(p?.allow_multiple),
@@ -164,7 +179,7 @@ export const poolApi = {
     participantType: string;
     selectedOptionIds: string[];
     customText?: string;
-  }): Promise<{ success: boolean; message: string; updated?: boolean }> {
+  }): Promise<{ success: boolean; message: string; updated?: boolean; is_update?: boolean; total_responses_count?: number }> {
     const baseUrl = getPoolApiBaseUrl();
     const res = await axios.post(`${baseUrl}/pools/public/${payload.publicId}/submit`, payload);
     return res.data;
@@ -238,7 +253,8 @@ export const poolApi = {
       headers: getAdminHeaders(),
       params,
     });
-    return res.data;
+    const pools = Array.isArray(res.data?.pools) ? res.data.pools.map(normalizePoolItem) : [];
+    return { ...res.data, pools };
   },
 
   async createPool(payload: {
