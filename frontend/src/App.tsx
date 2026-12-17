@@ -1452,6 +1452,12 @@ function AppInner() {
             window.history.pushState(null, '', '/pool');
             setCurrentRoute('pool');
           }}
+          onNavigateTalentRegistration={() => {
+            window.history.pushState(null, '', '/talent-registration');
+            window.location.hash = 'talent-registration';
+            setCurrentRoute('talent-registration');
+          }}
+          onOpenAiDrawer={() => setIsAiDrawerOpen(true)}
         />
       ) : currentRoute === 'redirect-gateway' ? (
         <ZenemooRedirectGateway code={selectedShortCode} />
