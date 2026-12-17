@@ -20,6 +20,25 @@ interface TalentHubDashboardProps {
   onNavigate: (tab: 'dashboard' | 'profile' | 'opportunities' | 'applications') => void;
 }
 
+const isTodaysBirthday = (isoDob?: string | null): boolean => {
+  if (!isoDob || !/^\d{4}-\d{2}-\d{2}$/.test(isoDob)) return false;
+  const parts = isoDob.split('-').map(Number);
+  const birthMonth = parts[1];
+  const birthDay = parts[2];
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  const currentDay = now.getDate();
+
+  if (birthMonth === currentMonth && birthDay === currentDay) return true;
+
+  const isLeapYear = (currentYear % 4 === 0 && currentYear % 100 !== 0) || currentYear % 400 === 0;
+  if (!isLeapYear && birthMonth === 2 && birthDay === 29 && currentMonth === 2 && currentDay === 28) {
+    return true;
+  }
+  return false;
+};
+
 export const TalentHubDashboard: React.FC<TalentHubDashboardProps> = ({ onNavigate }) => {
   const {
     user,
@@ -38,44 +57,121 @@ export const TalentHubDashboard: React.FC<TalentHubDashboardProps> = ({ onNaviga
     ? talentProfile.full_name.trim().split(' ')[0]
     : user?.user_metadata?.full_name?.split(' ')[0] || user?.user_metadata?.name?.split(' ')[0] || 'Contributor';
 
-  return (
-    <div className="space-y-4 sm:space-y-6 lg:space-y-8 animate-in fade-in duration-300 w-full max-w-full min-w-0">
-      {/* ── App Welcome Hero Banner ── */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#080d19] via-[#0f172a]/60 to-[#080d19] border border-cyan-500/20 p-4 sm:p-6 lg:p-8 shadow-2xl">
-        <div className="absolute top-0 right-0 -mt-12 -mr-12 w-80 h-80 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 w-60 h-60 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+  const isBirthdayToday = isTodaysBirthday(talentProfile?.date_of_birth);
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4 sm:gap-6">
-          <div>
-            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[11px] sm:text-xs font-mono font-semibold uppercase tracking-wider mb-2 sm:mb-3 shadow-sm">
-              <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-cyan-400" />
-              <span>Zenemoo Contributor Network</span>
-            </div>
-            <h1 className="text-xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight font-display">
-              Hello, {firstName} 👋
-            </h1>
-            <p className="text-sm sm:text-base text-slate-300 mt-2 font-normal max-w-2xl leading-relaxed">
-              Welcome back to your Zenemoo Talent Hub. Manage your contributor profile, discover new opportunities, and track your applications — all in one place.
-            </p>
-          </div>
-
-          {talentProfile?.registration_code && (
-            <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end gap-2 shrink-0">
-              <div className="px-4 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md shadow-lg">
-                <p className="text-[10px] uppercase font-mono font-bold text-slate-400 tracking-wider">Registration Code</p>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  <span className="font-mono text-sm font-bold text-cyan-300">{talentProfile.registration_code}</span>
-                </div>
-              </div>
-              <div className="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-mono font-semibold capitalize flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Status: {talentProfile.status || 'Active'}</span>
-              </div>
-            </div>
-          )}
+  const registrationBadgeBlock = talentProfile?.registration_code ? (
+    <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end gap-2 shrink-0 relative z-10">
+      <div className="px-4 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md shadow-lg">
+        <p className="text-[10px] uppercase font-mono font-bold text-slate-400 tracking-wider">Registration Code</p>
+        <div className="flex items-center gap-2 mt-0.5">
+          <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          <span className="font-mono text-sm font-bold text-cyan-300">{talentProfile.registration_code}</span>
         </div>
       </div>
+      <div className="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-mono font-semibold capitalize flex items-center gap-1.5">
+        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+        <span>Status: {talentProfile.status || 'Active'}</span>
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <div className="space-y-4 sm:space-y-6 lg:space-y-8 animate-in fade-in duration-300 w-full max-w-full min-w-0">
+      {/* ── App Welcome Hero Banner (Transforms into Festive Zenemoo Card on Member Birthday) ── */}
+      {isBirthdayToday ? (
+        <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 bg-gradient-to-br from-[#0c2247] via-[#153162] to-[#0b2447] border border-cyan-400/35 shadow-2xl">
+          {/* Outer Frame Balloons (Top-Left) */}
+          <svg className="absolute -top-2 -left-1 w-24 h-24 sm:w-28 sm:h-28 pointer-events-none opacity-95 z-0" viewBox="0 0 120 120" fill="none">
+            <ellipse cx="26" cy="34" rx="18" ry="22" fill="#0ea5e9" />
+            <ellipse cx="20" cy="26" rx="4" ry="7" fill="#bae6fd" opacity="0.55" />
+            <path d="M26 56 Q22 76 30 98" stroke="#7dd3fc" strokeWidth="1.3" fill="none" />
+            <ellipse cx="56" cy="24" rx="15" ry="19" fill="#eab308" />
+            <ellipse cx="51" cy="18" rx="3.5" ry="5.5" fill="#fef08a" opacity="0.65" />
+            <path d="M56 43 Q61 62 54 84" stroke="#fde047" strokeWidth="1.3" fill="none" />
+            <rect x="78" y="14" width="6" height="3" rx="1" transform="rotate(25 78 14)" fill="#22d3ee" />
+            <circle cx="96" cy="26" r="2.5" fill="#fbbf24" />
+          </svg>
+
+          <div className="relative overflow-hidden rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#080d19] via-[#0f1a2e] to-[#080d19] border border-white/10 p-4 sm:p-6 lg:p-7">
+            <div className="absolute -top-10 -right-10 w-64 h-64 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-10 left-1/3 w-56 h-56 bg-purple-500/15 rounded-full blur-3xl pointer-events-none" />
+
+            {/* Subtle Balloons inside Right-Center Area */}
+            <svg className="hidden sm:block absolute -top-2 right-48 w-24 h-24 pointer-events-none opacity-85" viewBox="0 0 100 100" fill="none">
+              <ellipse cx="64" cy="24" rx="14" ry="18" fill="#1d4ed8" />
+              <ellipse cx="59" cy="18" rx="3" ry="5" fill="#93c5fd" opacity="0.5" />
+              <path d="M64 42 Q59 60 66 76" stroke="#38bdf8" strokeWidth="1.2" />
+              <ellipse cx="38" cy="18" rx="11" ry="14" fill="#f59e0b" />
+              <ellipse cx="34" cy="13" rx="2.5" ry="4" fill="#fde68a" opacity="0.6" />
+              <path d="M38 32 Q42 46 36 60" stroke="#fbbf24" strokeWidth="1.2" />
+            </svg>
+
+            <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4 sm:gap-6">
+              <div className="flex items-center gap-3.5 sm:gap-5 min-w-0">
+                {/* Illustrated Birthday Cupcake inside Zenemoo Dark Glass Halo */}
+                <motion.div
+                  animate={{ y: [0, -4, 0] }}
+                  transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
+                  className="shrink-0 w-16 h-16 sm:w-24 sm:h-24 rounded-2xl flex items-center justify-center border border-cyan-400/25 bg-gradient-to-b from-cyan-500/15 to-slate-900/80 shadow-lg"
+                >
+                  <svg className="w-14 h-14 sm:w-20 sm:h-20" viewBox="0 0 100 100" fill="none">
+                    <ellipse cx="50" cy="89" rx="25" ry="4.5" fill="rgba(0,0,0,0.45)" />
+                    <path d="M27 56 L33 84 Q50 89 67 84 L73 56 Z" fill="#b89f85" />
+                    <path d="M34 57 L38 85 M42 58 L44 86 M50 58 L50 87 M58 58 L56 86 M66 57 L62 85" stroke="#8c7157" strokeWidth="1.5" />
+                    <path d="M24 54 Q50 61 76 54 Q76 47 68 46 L32 46 Q24 47 24 54 Z" fill="#8b7ec8" />
+                    <path d="M28 47 Q26 35 38 32 Q40 22 51 22 Q63 22 65 33 Q75 36 72 47 Q50 52 28 47 Z" fill="#fff7e6" stroke="#e2d2b5" strokeWidth="1.2" />
+                    <path d="M34 40 Q50 44 66 39" stroke="#e2d2b5" strokeWidth="1.5" strokeLinecap="round" />
+                    <rect x="38" y="34" width="4.5" height="1.8" rx="0.9" transform="rotate(-20 38 34)" fill="#f472b6" />
+                    <rect x="49" y="29" width="4.5" height="1.8" rx="0.9" transform="rotate(28 49 29)" fill="#22d3ee" />
+                    <rect x="59" y="35" width="4.5" height="1.8" rx="0.9" transform="rotate(-12 59 35)" fill="#fbbf24" />
+                    <rect x="43" y="42" width="4.5" height="1.8" rx="0.9" transform="rotate(15 43 42)" fill="#34d399" />
+                    <rect x="54" y="42" width="4.5" height="1.8" rx="0.9" transform="rotate(-30 54 42)" fill="#a78bfa" />
+                    <circle cx="50" cy="19" r="7" fill="#f43f5e" />
+                    <circle cx="47.5" cy="16.5" r="2" fill="#fda4af" opacity="0.85" />
+                    <path d="M51 13 Q54 6 60 4" stroke="#a16207" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
+                </motion.div>
+
+                <div className="min-w-0">
+                  <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-cyan-500/10 border border-cyan-400/35 text-cyan-300 text-[11px] sm:text-xs font-mono font-semibold uppercase tracking-wider mb-1.5 sm:mb-2 shadow-sm">
+                    <span>🎂 Today is your special day</span>
+                  </div>
+                  <h1 className="text-xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight font-display">
+                    Happy Birthday, <span className="text-cyan-400">{firstName}!</span>
+                  </h1>
+                  <p className="text-xs sm:text-sm lg:text-base text-slate-300 mt-1.5 font-normal max-w-2xl leading-relaxed">
+                    Wishing you a joyful birthday filled with good health, happiness, and an amazing year ahead — thank you for being part of the Zenemoo community.
+                  </p>
+                </div>
+              </div>
+
+              {registrationBadgeBlock}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#080d19] via-[#0f172a]/60 to-[#080d19] border border-cyan-500/20 p-4 sm:p-6 lg:p-8 shadow-2xl">
+          <div className="absolute top-0 right-0 -mt-12 -mr-12 w-80 h-80 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute bottom-0 left-1/3 w-60 h-60 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4 sm:gap-6">
+            <div>
+              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[11px] sm:text-xs font-mono font-semibold uppercase tracking-wider mb-2 sm:mb-3 shadow-sm">
+                <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-cyan-400" />
+                <span>Zenemoo Contributor Network</span>
+              </div>
+              <h1 className="text-xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight font-display">
+                Hello, {firstName} 👋
+              </h1>
+              <p className="text-sm sm:text-base text-slate-300 mt-2 font-normal max-w-2xl leading-relaxed">
+                Welcome back to your Zenemoo Talent Hub. Manage your contributor profile, discover new opportunities, and track your applications — all in one place.
+              </p>
+            </div>
+
+            {registrationBadgeBlock}
+          </div>
+        </div>
+      )}
 
       {/* ── Real Statistics Metric Grid ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
