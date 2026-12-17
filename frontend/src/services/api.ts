@@ -1384,6 +1384,98 @@ export const staffIdCardApi = {
     ),
 };
 
+export interface BirthdaySettings {
+  id: string;
+  is_enabled: boolean;
+  sender_name: string;
+  sender_email: string;
+  send_window_start_ist: string;
+  send_window_end_ist: string;
+  feb29_fallback: '02-28' | '03-01';
+  subject_template: string;
+  message_template: string;
+  last_processed_ist_date: string | null;
+}
+
+export interface BirthdayCandidate {
+  id: string;
+  full_name: string;
+  email: string;
+  date_of_birth: string;
+  member_status: string;
+  turning_age: number | null;
+  is_suppressed: boolean;
+  effective_status: 'pending' | 'sent' | 'failed' | 'skipped_dnc';
+  sent_status: string | null;
+  sent_at: string | null;
+  error_message: string | null;
+}
+
+export interface BirthdayEmailLog {
+  id: string;
+  registration_id: string;
+  full_name: string;
+  email: string;
+  sent_year: number;
+  sent_ist_date: string;
+  status: string;
+  message_id: string;
+  error_message: string;
+  trigger_source: string;
+  sent_at: string;
+}
+
+export const birthdayWishesApi = {
+  getOverview: () =>
+    api.get<{
+      success: boolean;
+      migrationPending?: boolean;
+      todayIstDate: string;
+      currentIstTime: string;
+      settings: BirthdaySettings;
+      todayCandidates: BirthdayCandidate[];
+      stats: {
+        todayCount: number;
+        sentTodayCount: number;
+        pendingTodayCount: number;
+        suppressedTodayCount: number;
+        sentThisYearCount: number;
+      };
+    }>('/admin/birthdays/overview'),
+  updateSettings: (data: Partial<BirthdaySettings>) =>
+    api.put<{ success: boolean; message: string; settings: BirthdaySettings }>('/admin/birthdays/settings', data),
+  getLogs: (page = 1, pageSize = 10) =>
+    api.get<{
+      success: boolean;
+      data: BirthdayEmailLog[];
+      page: number;
+      pageSize: number;
+      total: number;
+      totalPages: number;
+    }>('/admin/birthdays/logs', { params: { page, pageSize } }),
+  sendTest: (data: {
+    testEmail: string;
+    sampleName?: string;
+    subject_template?: string;
+    message_template?: string;
+    sender_name?: string;
+    sender_email?: string;
+  }) => api.post<{ success: boolean; message: string; messageId?: string }>('/admin/birthdays/send-test', data),
+  sendIndividual: (registrationId: string) =>
+    api.post<{ success: boolean; message: string; messageId?: string }>('/admin/birthdays/send-individual', {
+      registrationId,
+    }),
+  runNow: () =>
+    api.post<{
+      success: boolean;
+      message: string;
+      processed: number;
+      sent: number;
+      skippedDnc: number;
+      failed: number;
+    }>('/admin/birthdays/run-now'),
+};
+
 
 
 

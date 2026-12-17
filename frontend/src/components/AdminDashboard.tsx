@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles, Users, Key, Database, Cloud, Activity, CheckCircle, ShieldAlert, ArrowLeft, Save, Plus, Edit, Trash2, Upload, RefreshCw, Eye, Lock, X, Mail, MessageSquare, Phone, Building, ArrowUp, ArrowDown, Search, Filter, EyeOff, Hash, FileText, Handshake, Globe, ExternalLink, Briefcase, FileCheck, Linkedin, FileSpreadsheet, HelpCircle, CheckSquare, PlusCircle, UserCheck, UserX, LogOut, Menu, ChevronLeft, ChevronRight, Bell, User, ShieldCheck, Clock, Monitor, Smartphone, KeyRound, History, Zap, Check, AlertTriangle, Download, Send, Inbox, CheckCircle2, XCircle, AlertCircle, Info, Sliders, ArrowUpDown, ChevronDown, ChevronUp, Layers, Radio, Terminal, Image, Power, Copy, Bot, LifeBuoy, Star, Calendar, CreditCard, Link2, Vote, QrCode, IdCard, Share2 } from 'lucide-react';
+import { Sparkles, Users, Key, Database, Cloud, Activity, CheckCircle, ShieldAlert, ArrowLeft, Save, Plus, Edit, Trash2, Upload, RefreshCw, Eye, Lock, X, Mail, MessageSquare, Phone, Building, ArrowUp, ArrowDown, Search, Filter, EyeOff, Hash, FileText, Handshake, Globe, ExternalLink, Briefcase, FileCheck, Linkedin, FileSpreadsheet, HelpCircle, CheckSquare, PlusCircle, UserCheck, UserX, LogOut, Menu, ChevronLeft, ChevronRight, Bell, User, ShieldCheck, Clock, Monitor, Smartphone, KeyRound, History, Zap, Check, AlertTriangle, Download, Send, Inbox, CheckCircle2, XCircle, AlertCircle, Info, Sliders, ArrowUpDown, ChevronDown, ChevronUp, Layers, Radio, Terminal, Image, Power, Copy, Bot, LifeBuoy, Star, Calendar, CreditCard, Link2, Vote, QrCode, IdCard, Share2, Cake } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TeamMember, getStoredTeamMembers, saveTeamMemberToApi, deleteTeamMemberFromApi, reorderTeamMemberInApi } from '../lib/teamStore';
 import { PartnerCompany, getStoredPartners, savePartnerToApi, deletePartnerFromApi, reorderPartnerInApi } from '../lib/partnerStore';
@@ -46,6 +46,7 @@ import { AdminStaffIdCardGeneratorTab } from './AdminStaffIdCardGeneratorTab';
 import { AdminPrivateDocumentsVault } from './AdminPrivateDocumentsVault';
 import { AdminImageSitemapTab } from './AdminImageSitemapTab';
 import { AdminPeopleDirectoryTab } from './AdminPeopleDirectoryTab';
+import { AdminBirthdayWishesTab } from './AdminBirthdayWishesTab';
 import { toBrandedCdnUrl, toCloudinaryDirectUrl } from '../lib/cdnHelper';
 import { syncGlobalContactsDirectoryOncePerDay } from '../utils/recentContactsService';
 
@@ -58,6 +59,7 @@ export type AdminTabType =
   | 'announcements'
   | 'google-group'
   | 'people-directory'
+  | 'birthday-wishes'
   | 'history'
   | 'telemetry'
   | 'keys'
@@ -104,6 +106,7 @@ export const VALID_ADMIN_TABS: AdminTabType[] = [
   'subscribers',
   'google-group',
   'people-directory',
+  'birthday-wishes',
   'support-contributions',
   'payment-links',
   'payment-management',
@@ -167,6 +170,7 @@ export const ADMIN_TAB_TITLES: Record<string, string> = {
   'subscribers': 'Newsletter Subscribers',
   'google-group': 'Google Group Management',
   'people-directory': 'People Directory',
+  'birthday-wishes': 'Birthday Wishes',
   'support-contributions': 'Support Contributions',
   'payment-links': 'Payment Links',
   'payment-management': 'Payment Management',
@@ -3133,6 +3137,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
         { id: 'subscribers', name: 'Newsletter Subscribers', icon: Sparkles, count: subUnsubscribedCount },
         { id: 'google-group', name: 'Google Group Management', icon: Users },
         { id: 'people-directory', name: 'People Directory', icon: Database },
+        { id: 'birthday-wishes', name: 'Birthday Wishes', icon: Cake },
       ],
     },
     {
@@ -6400,6 +6405,10 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
           <div className={activeTab === 'people-directory' ? 'block' : 'hidden'}>
             <AdminPeopleDirectoryTab showToast={addToast} showConfirm={showConfirm} />
           </div>
+        )}
+
+        {activeTab === 'birthday-wishes' && (
+          <AdminBirthdayWishesTab showToast={addToast} />
         )}
 
         {activeTab === 'subscribers' && (() => {

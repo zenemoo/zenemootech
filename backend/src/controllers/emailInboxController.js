@@ -117,6 +117,21 @@ const DEFAULT_VERIFIED_ADDRESSES = [
     incoming_enabled: false,
     outgoing_enabled: true,
   },
+  {
+    id: 'addr_greetings',
+    display_name: 'Zenemoo Greetings',
+    email: 'greetings@zenemoo.in',
+    domain: 'zenemoo.in',
+    description: 'Automated birthday wishes and community celebration greetings',
+    mailbox_type: 'greetings',
+    status: 'verified',
+    spf_status: true,
+    dkim_status: true,
+    dmarc_status: true,
+    domain_verified: true,
+    incoming_enabled: true,
+    outgoing_enabled: true,
+  },
 ];
 
 // In-Memory Fallback Caches for Seamless Dev/Testing Operation
@@ -1710,6 +1725,7 @@ export const sendInboxEmail = async (req, res, next) => {
       'hemanta@zenemoo.in',
       'sangita@zenemoo.in',
       'noreply@zenemoo.in',
+      'greetings@zenemoo.in',
     ];
 
     const fromSender = (from || 'contact@zenemoo.in').toLowerCase().trim();

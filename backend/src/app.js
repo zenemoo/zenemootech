@@ -43,6 +43,7 @@ import poolRoutes from './routes/poolRoutes.js';
 import shortenerRoutes from './routes/shortenerRoutes.js';
 import invoiceRoutes from './routes/invoiceRoutes.js';
 import staffIdCardRoutes from './routes/staffIdCardRoutes.js';
+import birthdayRoutes from './routes/birthdayRoutes.js';
 import privateDocumentRoutes from './routes/privateDocumentRoutes.js';
 import { kvShortenerService } from './services/kvShortenerService.js';
 import { handleCashfreeWebhook } from './controllers/supportPaymentController.js';
@@ -248,6 +249,7 @@ app.use('/api/admin/invoices', invoiceRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api/staff-id-cards', staffIdCardRoutes);
 app.use('/api/admin/staff-id-cards', staffIdCardRoutes);
+app.use('/api/admin/birthdays', birthdayRoutes);
 app.use('/api/private-documents', privateDocumentRoutes);
 
 // Dedicated Cashfree Webhook Handler

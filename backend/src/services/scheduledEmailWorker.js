@@ -4,6 +4,7 @@ import { sendMailViaBrevo, parseRecipients } from './emailService.js';
 import { encrypt, decrypt } from './encryptionService.js';
 import { memoryScheduledEmails } from '../controllers/scheduledEmailController.js';
 import { emailR2Service } from './emailR2Service.js';
+import { runBirthdayEmailAutomationTick } from './birthdayEmailService.js';
 
 let isProcessingTick = false;
 let workerIntervalHandle = null;
@@ -325,6 +326,12 @@ export const runScheduledEmailProcessorTick = async () => {
       if (success) sent++;
       else failed++;
     }
+
+    // Piggyback automated birthday wishes safely inside the 12:30 AM - 1:30 AM IST window
+    // (Runs 0 Supabase queries outside that 1-hour window or once completed for the day)
+    await runBirthdayEmailAutomationTick({ respectWindow: true, triggerSource: 'cron' }).catch((bErr) => {
+      console.warn('[Scheduled Email Worker Birthday Tick Warning]:', bErr.message);
+    });
   } catch (err) {
     console.error('[Scheduled Email Worker] Processor tick error:', err.message);
   } finally {
