@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Vote,
@@ -29,6 +29,8 @@ import {
 } from 'lucide-react';
 import { poolApi, PoolItem, PoolOptionItem, PoolResponseItem } from '../services/poolApi';
 import { PoolShareModal } from './pool/PoolShareModal';
+import { ExportButton } from './ExportButton';
+import { ExportModal } from './ExportModal';
 
 export const AdminTalentPoolsTab: React.FC = () => {
   const [pools, setPools] = useState<PoolItem[]>([]);
@@ -66,6 +68,7 @@ export const AdminTalentPoolsTab: React.FC = () => {
 
   // Response Viewer State
   const [selectedPoolForResponses, setSelectedPoolForResponses] = useState<PoolItem | null>(null);
+  const [allPoolResponses, setAllPoolResponses] = useState<PoolResponseItem[]>([]);
   const [poolResponses, setPoolResponses] = useState<PoolResponseItem[]>([]);
   const [optionPills, setOptionPills] = useState<Array<{ id: string; option_text: string; count: number }>>([]);
   const [selectedOptionFilter, setSelectedOptionFilter] = useState<string>('all');
@@ -77,6 +80,13 @@ export const AdminTalentPoolsTab: React.FC = () => {
   const [isResponsesFiltering, setIsResponsesFiltering] = useState(false);
   const [emailSeparator, setEmailSeparator] = useState<',' | ';'>(';');
   const skipNextResponseFilterEffectRef = React.useRef(false);
+
+  // Master Export Modal State (for direct Pool Card export button)
+  const [exportLoadingPoolId, setExportLoadingPoolId] = useState<string | null>(null);
+  const [cardExportData, setCardExportData] = useState<{
+    pool: PoolItem;
+    rows: Record<string, any>[];
+  } | null>(null);
 
   // Action confirmations
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -325,6 +335,7 @@ export const AdminTalentPoolsTab: React.FC = () => {
   const handleOpenResponses = async (pool: PoolItem) => {
     skipNextResponseFilterEffectRef.current = true;
     setSelectedPoolForResponses(pool);
+    setAllPoolResponses([]);
     setSelectedOptionFilter('all');
     setSelectedTypeFilter('all');
     setResponseSearch('');
@@ -333,9 +344,11 @@ export const AdminTalentPoolsTab: React.FC = () => {
     setIsResponsesInitialLoading(true);
 
     try {
-      const res = await poolApi.getPoolResponses(pool.id);
+      const res = await poolApi.getPoolResponses(pool.id, { limit: 100 });
       if (res.success) {
-        setPoolResponses(res.responses || []);
+        const list = res.responses || [];
+        setAllPoolResponses(list);
+        setPoolResponses(list);
         setOptionPills(res.options || []);
         // Sync accurate live count back onto the card immediately
         if (typeof res.pool?.total_responses_count === 'number') {
@@ -417,57 +430,78 @@ export const AdminTalentPoolsTab: React.FC = () => {
     showToast('success', `${list.length} email(s) copied to clipboard!`);
   };
 
-  // Master Download as Excel
-  const handleExportExcel = async (pool: PoolItem) => {
+  const formatResponsesForExport = (rows: PoolResponseItem[], pool: PoolItem | null) => {
+    return (rows || []).map((r) => ({
+      name: r.name || '',
+      email: r.email || '',
+      participant_type: r.participant_type || 'Individual',
+      selected_choice: r.selected_choice || r.option_text || 'N/A',
+      custom_text: r.custom_text || '',
+      source: r.source || 'public_web',
+      pool_title: pool?.title || '',
+      pool_public_id: pool?.public_id || '',
+      category: pool?.category || 'General',
+      submitted_at: r.submitted_at || r.created_at || '',
+    }));
+  };
+
+  const exportDataset = useMemo(
+    () => formatResponsesForExport(allPoolResponses.length > 0 ? allPoolResponses : poolResponses, selectedPoolForResponses),
+    [allPoolResponses, poolResponses, selectedPoolForResponses]
+  );
+
+  const exportFilteredDataset = useMemo(
+    () => formatResponsesForExport(poolResponses, selectedPoolForResponses),
+    [poolResponses, selectedPoolForResponses]
+  );
+
+  // Master Export (Opens Enterprise ExportModal with Preview, Scope & CSV/Excel/PDF Download)
+  const handleOpenCardMasterExport = async (pool: PoolItem) => {
+    setExportLoadingPoolId(pool.id);
     try {
-      const res = await poolApi.exportPoolResponses(pool.id);
-      if (!res.success || !res.data || res.data.length === 0) {
-        showToast('error', 'No responses to export for this pool.');
+      // Fetch using the reliable responses endpoint (with pagination cap 1000 -> fallback to /export)
+      let rows: PoolResponseItem[] = [];
+      try {
+        const resp = await poolApi.getPoolResponses(pool.id, { limit: 1000 });
+        if (resp?.success && Array.isArray(resp.responses)) {
+          rows = resp.responses;
+        }
+      } catch (_) {}
+
+      if (rows.length === 0) {
+        try {
+          const expRes = await poolApi.exportPoolResponses(pool.id);
+          if (expRes?.success && Array.isArray(expRes.data) && expRes.data.length > 0) {
+            rows = expRes.data.map((d: any, idx: number) => ({
+              id: d['Response ID'] || String(idx),
+              name: d['Respondent Name'] || '',
+              email: d['Respondent Email'] || '',
+              participant_type: d['Participant Type'] || 'Individual',
+              option_id: '',
+              option_text: d['Selected Option'] || '',
+              selected_choice: d['Selected Option'] || '',
+              custom_text: d['Custom Text / Other'] || '',
+              source: d['Submission Source'] || 'public_web',
+              created_at: d['Submitted At'] || '',
+              submitted_at: d['Submitted At'] || '',
+            }));
+          }
+        } catch (_) {}
+      }
+
+      if (rows.length === 0) {
+        showToast('error', 'No responses recorded for this pool yet.');
         return;
       }
 
-      const ExcelJSModule = await import('exceljs');
-      const ExcelJS = (ExcelJSModule as any).default || ExcelJSModule;
-      const workbook = new ExcelJS.Workbook();
-      workbook.creator = 'ZENEMOO AI Data Solutions';
-      workbook.created = new Date();
-
-      const worksheet = workbook.addWorksheet('Responses');
-
-      // Setup Columns
-      const headers = Object.keys(res.data[0]);
-      worksheet.columns = headers.map((key) => ({
-        header: key,
-        key: key,
-        width: Math.max(15, key.length + 5),
-      }));
-
-      // Header Row Style
-      const headerRow = worksheet.getRow(1);
-      headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-      headerRow.fill = {
-        type: 'pattern',
-        pattern: 'solid',
-        fgColor: { argb: 'FF0F172A' },
-      };
-      headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
-
-      // Add Data Rows
-      res.data.forEach((row) => {
-        worksheet.addRow(row);
+      setCardExportData({
+        pool,
+        rows: formatResponsesForExport(rows, pool),
       });
-
-      const buffer = await workbook.xlsx.writeBuffer();
-      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Zenemoo_Pool_${pool.public_id}_Responses_${new Date().toISOString().slice(0, 10)}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('success', 'Master Excel file exported successfully.');
     } catch (err: any) {
-      showToast('error', 'Failed to export responses.');
+      showToast('error', err?.response?.data?.message || 'Unable to load responses for export.');
+    } finally {
+      setExportLoadingPoolId(null);
     }
   };
 
@@ -761,13 +795,19 @@ export const AdminTalentPoolsTab: React.FC = () => {
                   <Copy className="w-3.5 h-3.5" />
                 </button>
 
-                {/* Master Export Button */}
+                {/* Master Export Button (Preview & Download) */}
                 <button
-                  onClick={() => handleExportExcel(pool)}
-                  className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs transition-colors"
-                  title="Download Master Excel"
+                  type="button"
+                  disabled={exportLoadingPoolId === pool.id}
+                  onClick={() => handleOpenCardMasterExport(pool)}
+                  className="p-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs transition-colors cursor-pointer disabled:opacity-50"
+                  title="Master Export (Preview & Download CSV / Excel / PDF)"
                 >
-                  <Download className="w-3.5 h-3.5" />
+                  {exportLoadingPoolId === pool.id ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
                 </button>
 
                 {/* 1-Click Option Links Share Modal Trigger */}
@@ -1220,13 +1260,19 @@ export const AdminTalentPoolsTab: React.FC = () => {
                     <span>Share 1-Click Message</span>
                   </button>
 
-                  <button
-                    onClick={() => handleExportExcel(selectedPoolForResponses)}
-                    className="px-3.5 py-2 rounded-xl border border-white/15 hover:border-cyan-500/30 text-slate-300 hover:text-white bg-white/5 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Download Master Excel</span>
-                  </button>
+                  <ExportButton
+                    sectionId="pool-responses"
+                    sectionName={
+                      selectedPoolForResponses
+                        ? `Pool Responses — ${selectedPoolForResponses.public_id}`
+                        : 'Talent Pool Responses'
+                    }
+                    dataset={exportDataset}
+                    filteredDataset={exportFilteredDataset}
+                    label="Export"
+                    className="px-3.5 py-2 text-xs"
+                    showToast={(msg, type) => showToast(type === 'error' ? 'error' : 'success', msg)}
+                  />
 
                   <button
                     onClick={() => setSelectedPoolForResponses(null)}
@@ -1250,6 +1296,19 @@ export const AdminTalentPoolsTab: React.FC = () => {
           setSharingPool(null);
         }}
       />
+
+      {/* ── Enterprise Master Export Modal (Preview & Download for Pool Card) ── */}
+      {cardExportData && (
+        <ExportModal
+          isOpen={Boolean(cardExportData)}
+          onClose={() => setCardExportData(null)}
+          sectionId="pool-responses"
+          sectionName={`Pool Responses — ${cardExportData.pool.public_id}`}
+          dataset={cardExportData.rows}
+          filteredDataset={cardExportData.rows}
+          showToast={(msg, type) => showToast(type === 'error' ? 'error' : 'success', msg)}
+        />
+      )}
     </div>
   );
 };

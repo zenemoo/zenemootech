@@ -305,7 +305,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       .replace(/-+/g, '-');
 
     try {
-      if (exportScope === 'all') {
+      const isClientAuthoritativePoolSection =
+        sectionId === 'pool-responses' || sectionId === 'talent-pools' || sectionId === 'pools';
+
+      if (exportScope === 'all' && !isClientAuthoritativePoolSection) {
         // Master Download: Export full database records from server without UI pagination
         try {
           const res = await exportApi.exportData({

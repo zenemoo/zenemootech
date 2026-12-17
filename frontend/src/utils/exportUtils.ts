@@ -22,6 +22,24 @@ export interface ExportPDFOptions {
 // ── Section Metadata Registry ─────────────────────────────────────────────────
 
 export const EXPORT_SECTION_METADATA: Record<string, SectionMeta> = {
+  // Talent Pool Responses (Cloudflare D1)
+  'pool-responses': {
+    sectionId: 'pool-responses',
+    sectionName: 'Talent Pool Responses',
+    defaultColumns: [
+      { key: 'name', label: 'Respondent Name' },
+      { key: 'email', label: 'Email Address' },
+      { key: 'participant_type', label: 'Participant Type' },
+      { key: 'selected_choice', label: 'Selected Choice' },
+      { key: 'custom_text', label: 'Custom Note' },
+      { key: 'source', label: 'Source' },
+      { key: 'pool_title', label: 'Pool Question' },
+      { key: 'pool_public_id', label: 'Pool ID' },
+      { key: 'category', label: 'Category' },
+      { key: 'submitted_at', label: 'Submitted Date' },
+    ],
+  },
+
   // Candidate Applications (Dynamic Custom Form Answers Support)
   'candidate-applications': {
     sectionId: 'candidate-applications',
