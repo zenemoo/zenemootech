@@ -287,6 +287,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const notifScrollRef = useRef<HTMLDivElement>(null);
   const desktopSearchRef = useRef<HTMLDivElement>(null);
   const desktopSearchPanelRef = useRef<HTMLDivElement>(null);
+  const mobileMenuPanelRef = useRef<HTMLDivElement>(null);
   const [dropdownTopPx, setDropdownTopPx] = useState<number>(72);
   const [desktopSearchPos, setDesktopSearchPos] = useState<{ top: number; left: number; width: number }>({
     top: 72,
@@ -1303,7 +1304,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
     const handleScrollClose = (e: Event) => {
       if (
         e.target instanceof Node &&
-        (notifScrollRef.current?.contains(e.target) || desktopSearchPanelRef.current?.contains(e.target))
+        (notifScrollRef.current?.contains(e.target) ||
+          desktopSearchPanelRef.current?.contains(e.target) ||
+          mobileMenuPanelRef.current?.contains(e.target))
       ) {
         return;
       }
@@ -3468,7 +3471,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
           No admin pages match "{searchQuery.trim()}"
         </div>
       ) : (
-        <div className={`space-y-1 overflow-y-auto pr-0.5 custom-scrollbar ${isMobile ? 'max-h-44' : 'max-h-72'}`}>
+        <div className={`space-y-1 overflow-y-auto overscroll-contain pr-0.5 custom-scrollbar ${isMobile ? 'max-h-44' : 'max-h-72'}`}>
           {hybridPageMatches.map((item) => {
             const IconComp = item.icon;
             const isCurrent = activeTab === item.id;
@@ -4215,12 +4218,13 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                         onTouchMove={() => setIsHeaderActionsOpen(false)}
                       />
                       <motion.div
+                        ref={mobileMenuPanelRef}
                         initial={{ opacity: 0, y: 8, scale: 0.96 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 8, scale: 0.96 }}
                         transition={{ duration: 0.14 }}
                         style={{ top: `${dropdownTopPx}px`, backgroundColor: '#0a0c12' }}
-                        className="fixed inset-x-3 rounded-2xl border border-white/15 bg-[#0a0c12] shadow-[0_24px_60px_rgba(0,0,0,0.92)] p-3.5 space-y-2.5 z-[250] font-mono text-xs sm:hidden"
+                        className="fixed inset-x-3 rounded-2xl border border-white/15 bg-[#0a0c12] shadow-[0_24px_60px_rgba(0,0,0,0.92)] p-3.5 space-y-2.5 z-[250] font-mono text-xs sm:hidden max-h-[82vh] overflow-y-auto overscroll-contain"
                       >
                         <div className="relative">
                           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
