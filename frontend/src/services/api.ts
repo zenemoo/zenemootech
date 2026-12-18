@@ -277,6 +277,30 @@ export const settingsApi = {
 };
 
 // Site Branding & Brand Logo Management APIs
+export interface ScheduledLogoItem {
+  id: string;
+  title: string;
+  campaignName?: string;
+  url: string;
+  secure_url: string;
+  publicId?: string;
+  cloudinary_public_id?: string;
+  altText?: string;
+  format?: string;
+  width?: number;
+  height?: number;
+  fileSize?: string;
+  isEnabled: boolean;
+  isActive: boolean;
+  isScheduled: boolean;
+  scheduleStartAt: string;
+  scheduleEndAt: string;
+  priority?: number;
+  status: 'live' | 'upcoming' | 'paused' | 'ended';
+  created_at?: string;
+  updated_at?: string;
+}
+
 export const brandingApi = {
   getActiveLogo: () => api.get('/branding/active'),
   uploadLogo: (formData: FormData) =>
@@ -286,6 +310,39 @@ export const brandingApi = {
   saveLogoUrl: (payload: { url: string; altText?: string; title?: string }) =>
     api.post('/branding/logo', payload),
   deleteLogo: () => api.delete('/branding/logo'),
+  getSchedules: () =>
+    api.get<{
+      success: boolean;
+      nowIso: string;
+      activeLogo: any;
+      baseLogo: any;
+      defaultFallback: any;
+      schedules: ScheduledLogoItem[];
+    }>('/branding/schedules'),
+  createSchedule: (formData: FormData) =>
+    api.post('/branding/schedules', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  createScheduleUrl: (payload: {
+    url: string;
+    title: string;
+    altText?: string;
+    startAt: string;
+    endAt: string;
+    isEnabled?: boolean;
+  }) => api.post('/branding/schedules', payload),
+  updateSchedule: (
+    id: string,
+    payload: {
+      title?: string;
+      altText?: string;
+      startAt?: string;
+      endAt?: string;
+      isEnabled?: boolean;
+    }
+  ) => api.patch(`/branding/schedules/${encodeURIComponent(id)}`, payload),
+  deleteSchedule: (id: string) =>
+    api.delete(`/branding/schedules/${encodeURIComponent(id)}`),
 };
 
 export interface GalleryImageItem {

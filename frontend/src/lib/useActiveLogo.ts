@@ -27,19 +27,31 @@ export interface ActiveLogoData {
   fileSize?: string;
   isActive?: boolean;
   isDefault?: boolean;
+  isScheduled?: boolean;
+  campaignName?: string;
+  scheduleStartAt?: string;
+  scheduleEndAt?: string;
   updated_at?: string;
 }
 
+const isCachedScheduleExpired = (parsed: any): boolean => {
+  if (!parsed || !parsed.isScheduled || !parsed.scheduleEndAt) return false;
+  const endMs = Date.parse(parsed.scheduleEndAt);
+  return !Number.isNaN(endMs) && Date.now() > endMs;
+};
+
 export const useActiveLogo = () => {
-  // Initialize state from local cache if available for instant render
+  // Initialize state from local cache if available for instant render (auto-expires finished festival schedules)
   const [logoUrl, setLogoUrl] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       try {
         const cached = localStorage.getItem(LOGO_CACHE_KEY);
         if (cached) {
           const parsed = JSON.parse(cached);
-          const rawUrl = parsed?.secure_url || parsed?.url || parsed?.image_url;
-          if (rawUrl) return rawUrl;
+          if (!isCachedScheduleExpired(parsed)) {
+            const rawUrl = parsed?.secure_url || parsed?.url || parsed?.image_url;
+            if (rawUrl) return rawUrl;
+          }
         }
       } catch (e) {}
     }
@@ -51,7 +63,10 @@ export const useActiveLogo = () => {
       try {
         const cached = localStorage.getItem(LOGO_CACHE_KEY);
         if (cached) {
-          return JSON.parse(cached);
+          const parsed = JSON.parse(cached);
+          if (!isCachedScheduleExpired(parsed)) {
+            return parsed;
+          }
         }
       } catch (e) {}
     }
