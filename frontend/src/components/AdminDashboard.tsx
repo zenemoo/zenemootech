@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles, Users, Key, Database, Cloud, Activity, CheckCircle, ShieldAlert, ArrowLeft, Save, Plus, Edit, Trash2, Upload, RefreshCw, Eye, Lock, X, Mail, MessageSquare, Phone, Building, ArrowUp, ArrowDown, Search, Filter, EyeOff, Hash, FileText, Handshake, Globe, ExternalLink, Briefcase, FileCheck, Linkedin, FileSpreadsheet, HelpCircle, CheckSquare, PlusCircle, UserCheck, UserX, LogOut, Menu, ChevronLeft, ChevronRight, Bell, User, ShieldCheck, Clock, Monitor, Smartphone, KeyRound, History, Zap, Check, AlertTriangle, Download, Send, Inbox, CheckCircle2, XCircle, AlertCircle, Info, Sliders, ArrowUpDown, ChevronDown, ChevronUp, Layers, Radio, Terminal, Image, Power, Copy, Bot, LifeBuoy, Star, Calendar, CreditCard, Link2, Vote, QrCode, IdCard, Share2, Cake } from 'lucide-react';
+import { Sparkles, Users, Key, Database, Cloud, Activity, CheckCircle, ShieldAlert, ArrowLeft, Save, Plus, Edit, Trash2, Upload, RefreshCw, Eye, Lock, X, Mail, MessageSquare, Phone, Building, ArrowUp, ArrowDown, Search, Filter, EyeOff, Hash, FileText, Handshake, Globe, ExternalLink, Briefcase, FileCheck, Linkedin, FileSpreadsheet, HelpCircle, CheckSquare, PlusCircle, UserCheck, UserX, LogOut, Menu, ChevronLeft, ChevronRight, Bell, User, ShieldCheck, Clock, Monitor, Smartphone, KeyRound, History, Zap, Check, AlertTriangle, Download, Send, Inbox, CheckCircle2, XCircle, AlertCircle, Info, Sliders, ArrowUpDown, ChevronDown, ChevronUp, Layers, Radio, Terminal, Image, Power, Copy, Bot, LifeBuoy, Star, Calendar, CreditCard, Link2, Vote, QrCode, IdCard, Share2, Cake, MoreVertical } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TeamMember, getStoredTeamMembers, saveTeamMemberToApi, deleteTeamMemberFromApi, reorderTeamMemberInApi } from '../lib/teamStore';
 import { PartnerCompany, getStoredPartners, savePartnerToApi, deletePartnerFromApi, reorderPartnerInApi } from '../lib/partnerStore';
@@ -280,6 +280,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const [recentLogs, setRecentLogs] = useState<any[]>([]);
   const [isProfileDrawerOpen, setIsProfileDrawerOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isHeaderActionsOpen, setIsHeaderActionsOpen] = useState(false);
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [notifCategoryTab, setNotifCategoryTab] = useState<'all' | 'unread' | 'security' | 'system' | 'applications' | 'partners' | 'newsletter' | 'contacts' | 'audit'>('all');
@@ -3574,32 +3575,38 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       </AnimatePresence>
 
       {/* 3. RIGHT VIEWPORT MAIN VIEW */}
-      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto bg-[#030304]">
+      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto overflow-x-hidden bg-[#030304]">
         {/* Sticky Header Bar */}
-        <header className="sticky top-0 z-40 glass-header px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-40 glass-header px-3 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2 sm:gap-3 w-full min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             {/* Mobile Hamburger menu toggle */}
-            <button 
-              onClick={() => setIsMobileMenuOpen(true)}
-              className="p-1.5 rounded-lg border border-white/5 hover:bg-white/5 text-slate-400 hover:text-white md:hidden cursor-pointer"
+            <button
+              type="button"
+              onClick={() => {
+                setIsHeaderActionsOpen(false);
+                setIsNotificationsOpen(false);
+                setIsMobileMenuOpen(true);
+              }}
+              aria-label="Open navigation sidebar"
+              className="p-2 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/10 text-slate-300 hover:text-white md:hidden shrink-0 cursor-pointer"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
             <div className="hidden md:flex w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 items-center justify-center text-cyan-400 font-bold shrink-0">
               <Database className="w-5 h-5" />
             </div>
-            <div>
-              <h1 className="text-base font-bold font-display text-white tracking-tight flex items-center gap-2 capitalize">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-sm sm:text-base font-bold font-display text-white tracking-tight truncate">
                 {getAdminTabTitle(activeTab)}
               </h1>
-              <p className="text-[10px] font-mono text-cyan-400/80 sm:text-slate-400 block truncate max-w-[200px] sm:max-w-none">
+              <p className="text-[10px] font-mono text-cyan-400/80 sm:text-slate-400 truncate">
                 Zenemoo Platform • Sequential Reordering Engine
               </p>
             </div>
           </div>
 
           {/* Quick Search bar */}
-          <div className="relative hidden lg:block w-64">
+          <div className="relative hidden lg:block w-64 shrink-0">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
             <input
               type="text"
@@ -3610,9 +3617,9 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
             />
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {statusMessage && (
-              <div className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-mono flex items-center gap-1.5 animate-pulse">
+              <div className="hidden xl:flex px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-mono items-center gap-1.5 animate-pulse">
                 <CheckCircle className="w-3 h-3" /> {statusMessage}
               </div>
             )}
@@ -3620,9 +3627,14 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
             {/* Notification Bell Dropdown wrapper */}
             <div className="relative">
               <button
-                onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
-                className="relative p-2.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 hover:text-white transition-all cursor-pointer flex items-center justify-center group"
+                type="button"
+                onClick={() => {
+                  setIsHeaderActionsOpen(false);
+                  setIsNotificationsOpen(!isNotificationsOpen);
+                }}
+                className="relative p-2 sm:p-2.5 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-300 hover:text-white transition-all cursor-pointer flex items-center justify-center group"
                 title="System Notifications"
+                aria-label="System Notifications"
               >
                 <Bell className="w-4 h-4 text-cyan-400 group-hover:scale-110 transition-transform" />
                 {unreadNotifications.length > 0 && (
@@ -3768,25 +3780,120 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
             </div>
             
             <button
+              type="button"
               onClick={handleLogoutClick}
-              className="px-3.5 py-1.8 rounded-xl bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 text-[11px] font-mono text-red-400 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="hidden sm:flex px-3.5 py-2 rounded-xl bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 text-[11px] font-mono text-red-400 items-center gap-1.5 transition-colors cursor-pointer"
               title="Logout Session"
             >
-              <LogOut className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Logout</span>
+              <LogOut className="w-3.5 h-3.5" /> <span>Logout</span>
             </button>
-            
+
             <button
+              type="button"
               onClick={onExit}
-              className="px-3.5 py-1.8 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-[11px] font-mono text-slate-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="hidden sm:flex px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-[11px] font-mono text-slate-300 items-center gap-1.5 transition-colors cursor-pointer"
               title="Exit Website"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Exit</span>
+              <ArrowLeft className="w-3.5 h-3.5" /> <span>Exit</span>
             </button>
+
+            {/* Mobile Header Menubar (< 640px): Quick Search, Profile, Exit & Logout */}
+            <div className="relative sm:hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsNotificationsOpen(false);
+                  setIsHeaderActionsOpen(!isHeaderActionsOpen);
+                }}
+                aria-label="Open admin quick menubar"
+                className="p-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 text-slate-200 transition-colors cursor-pointer flex items-center justify-center"
+              >
+                {isHeaderActionsOpen ? <X className="w-4 h-4 text-cyan-400" /> : <MoreVertical className="w-4 h-4" />}
+              </button>
+
+              <AnimatePresence>
+                {isHeaderActionsOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setIsHeaderActionsOpen(false)} />
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                      transition={{ duration: 0.14 }}
+                      className="fixed inset-x-3 top-16 rounded-2xl border border-white/15 bg-[#0a0b10]/98 backdrop-blur-2xl shadow-2xl p-3.5 space-y-2.5 z-50 font-mono text-xs"
+                    >
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+                        <input
+                          type="text"
+                          placeholder="Filter list records..."
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-white/10 bg-white/[0.04] focus:outline-none focus:border-cyan-500/50 text-white placeholder-slate-500"
+                        />
+                        {searchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setSearchQuery('')}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-1.5 pt-1 border-t border-white/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsHeaderActionsOpen(false);
+                            handleOpenProfileDrawer();
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 text-slate-200 flex items-center justify-between cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2 truncate">
+                            <User className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                            <span className="truncate">{adminProfile?.name || adminEmail.split('@')[0]}</span>
+                          </span>
+                          <span className="text-[10px] text-emerald-400 shrink-0">● Online</span>
+                        </button>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsHeaderActionsOpen(false);
+                              onExit();
+                            }}
+                            className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <ArrowLeft className="w-3.5 h-3.5 text-cyan-400" />
+                            <span>Exit Site</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsHeaderActionsOpen(false);
+                              handleLogoutClick();
+                            }}
+                            className="px-3 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <LogOut className="w-3.5 h-3.5" />
+                            <span>Logout</span>
+                          </button>
+                        </div>
+                      </div>
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </header>
 
         {/* 4. MAIN DYNAMIC DISPLAY PANEL */}
-        <main className="flex-1 p-6 space-y-8 max-w-7xl mx-auto w-full">
+        <main className="flex-1 p-3.5 sm:p-6 space-y-6 sm:space-y-8 max-w-7xl mx-auto w-full min-w-0">
 
         {/* TAB: DATASETS & MEDIA MANAGEMENT */}
         {(activeTab === 'datasets' || activeTab === 'data-upload' || activeTab === 'data-folders') && (

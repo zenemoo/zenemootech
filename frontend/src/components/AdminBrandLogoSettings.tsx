@@ -195,9 +195,10 @@ export const AdminBrandLogoSettings: React.FC = () => {
     }
   }, [logoData]);
 
-  // Live overlap detection for the Schedule Campaign form
+  // Live overlap detection for the Schedule Campaign form (only evaluates when user is drafting a schedule)
   const overlappingSchedule = useMemo(() => {
     if (publishMode !== 'schedule') return null;
+    if (!scheduleTitle.trim() && !selectedFile && !directUrlInput.trim()) return null;
     const sMs = Date.parse(buildIstIso(startDate, startTime, '00'));
     const eMs = Date.parse(buildIstIso(endDate, endTime, '59'));
     if (Number.isNaN(sMs) || Number.isNaN(eMs) || eMs <= sMs) return null;
@@ -211,7 +212,7 @@ export const AdminBrandLogoSettings: React.FC = () => {
         return sMs <= iEnd && eMs >= iStart;
       }) || null
     );
-  }, [publishMode, startDate, startTime, endDate, endTime, schedules]);
+  }, [publishMode, scheduleTitle, selectedFile, directUrlInput, startDate, startTime, endDate, endTime, schedules]);
 
   const processFile = (file: File) => {
     setErrorMessage('');
@@ -385,6 +386,11 @@ export const AdminBrandLogoSettings: React.FC = () => {
         setSuccessMessage(`✓ Scheduled "${title}" (${formatIstRangeDisplay(startAt)} → ${formatIstRangeDisplay(endAt)}).`);
         handleCancelSelection();
         setScheduleTitle('');
+        const todayStr = getIstTodayString();
+        setStartDate(todayStr);
+        setStartTime('00:00');
+        setEndDate(todayStr);
+        setEndTime('23:59');
       } else {
         if (!directUrlInput.trim()) {
           setErrorMessage('Please enter a valid image URL first.');
@@ -409,6 +415,11 @@ export const AdminBrandLogoSettings: React.FC = () => {
         setSuccessMessage(`✓ Scheduled "${title}" via URL successfully.`);
         setDirectUrlInput('');
         setScheduleTitle('');
+        const todayStr = getIstTodayString();
+        setStartDate(todayStr);
+        setStartTime('00:00');
+        setEndDate(todayStr);
+        setEndTime('23:59');
       }
       setTimeout(() => setUploadState('IDLE'), 3000);
     } catch (err: any) {
