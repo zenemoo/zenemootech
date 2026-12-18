@@ -44,6 +44,7 @@ import {
 } from 'lucide-react';
 import { aiApi, subscriberApi } from '../services/api';
 import { ZenemooVoiceModal } from './ZenemooVoiceModal';
+import { useActiveLogo } from '../lib/useActiveLogo';
 import {
   SubscriptionState,
   detectSubscriptionIntent,
@@ -111,6 +112,7 @@ const CodeBlock = ({ inline, className, children, ...props }: any) => {
 };
 
 export const ZenemooAiPage: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
+  const { logoUrl } = useActiveLogo();
   const [currentLanguage, setCurrentLanguage] = useState<AiLanguage>(() => getStoredAiLanguage());
   const [isLangDropdownOpen, setIsLangDropdownOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -907,7 +909,7 @@ Ask me about **Multilingual Transcription**, **Official Android Mobile App**, **
               {/* Header */}
               <div className="flex items-center justify-between pb-4 border-b border-white/10">
                 <div className="flex items-center gap-2.5">
-                  <img src="/assets/logo.png" alt="Zenemoo" className="w-8 h-8 rounded-full bg-white p-0.5" />
+                  <img src={logoUrl || '/assets/logo.png'} alt="Zenemoo" className="w-8 h-8 rounded-full bg-white p-0.5" />
                   <span className="font-display font-bold text-white text-base">Zenemoo Menu</span>
                 </div>
                 <button
@@ -1071,7 +1073,7 @@ Ask me about **Multilingual Transcription**, **Official Android Mobile App**, **
               <div className="space-y-3">
                 <div className="flex items-center justify-between px-1.5 pt-1">
                   <div className="flex items-center gap-2.5 cursor-pointer" onClick={handleBackHome}>
-                    <img src="/assets/logo.png" alt="Zenemoo AI" className="w-7 h-7 object-cover rounded-full bg-white p-0.5" />
+                    <img src={logoUrl || '/assets/logo.png'} alt="Zenemoo AI" className="w-7 h-7 object-cover rounded-full bg-white p-0.5" />
                     <span className="font-display font-extrabold text-sm text-white tracking-wide">
                       Zenemoo <span className="text-cyan-400 font-mono text-xs">AI</span>
                     </span>
@@ -1230,7 +1232,7 @@ Ask me about **Multilingual Transcription**, **Official Android Mobile App**, **
 
             <div className="flex items-center gap-2 cursor-pointer" onClick={handleBackHome}>
               <div className="w-6 h-6 rounded-full bg-gradient-to-br from-cyan-400 to-purple-600 p-[1.5px]">
-                <img src="/assets/logo.png" alt="Zenemoo" className="w-full h-full object-cover rounded-full bg-white p-0.5" />
+                <img src={logoUrl || '/assets/logo.png'} alt="Zenemoo" className="w-full h-full object-cover rounded-full bg-white p-0.5" />
               </div>
               <span className="font-display font-bold text-xs sm:text-sm text-white">
                 Zenemoo AI
@@ -1348,7 +1350,7 @@ Ask me about **Multilingual Transcription**, **Official Android Mobile App**, **
               <div className="pt-8 sm:pt-16 pb-6 text-center space-y-6 sm:space-y-8">
                 <div className="space-y-3">
                   <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-cyan-400 to-purple-600 p-[2px] mx-auto shadow-2xl shadow-cyan-500/20">
-                    <img src="/assets/logo.png" alt="Zenemoo AI" className="w-full h-full object-cover rounded-2xl bg-white p-1" />
+                    <img src={logoUrl || '/assets/logo.png'} alt="Zenemoo AI" className="w-full h-full object-cover rounded-2xl bg-white p-1" />
                   </div>
                   <h1 className="text-xl sm:text-3xl font-extrabold font-display text-white">
                     What can I help with today?
@@ -1414,7 +1416,7 @@ Ask me about **Multilingual Transcription**, **Official Android Mobile App**, **
               >
                 {m.role === 'assistant' && (
                   <div className="w-7 h-7 rounded-full bg-gradient-to-br from-cyan-400 to-purple-600 p-[1.5px] shrink-0 mt-0.5 shadow-md">
-                    <img src="/assets/logo.png" alt="AI" className="w-full h-full object-cover rounded-full bg-white p-0.5" />
+                    <img src={logoUrl || '/assets/logo.png'} alt="AI" className="w-full h-full object-cover rounded-full bg-white p-0.5" />
                   </div>
                 )}
 
@@ -1532,7 +1534,7 @@ Ask me about **Multilingual Transcription**, **Official Android Mobile App**, **
             {loading && (
               <div className="flex gap-3 justify-start items-center">
                 <div className="w-7 h-7 rounded-full bg-gradient-to-br from-cyan-400 to-purple-600 p-[1.5px] shrink-0 animate-pulse">
-                  <img src="/assets/logo.png" alt="AI" className="w-full h-full object-cover rounded-full bg-white p-0.5" />
+                  <img src={logoUrl || '/assets/logo.png'} alt="AI" className="w-full h-full object-cover rounded-full bg-white p-0.5" />
                 </div>
                 <div className="p-3 rounded-2xl bg-[#101524] border border-white/5 font-mono text-xs text-slate-300 flex items-center gap-2.5">
                   <RefreshCw className="w-3.5 h-3.5 text-cyan-400 animate-spin" />

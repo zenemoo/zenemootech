@@ -27,6 +27,7 @@ import { SeoImage } from '../seo/components/SeoImage';
 import { TurnstileWidget } from './TurnstileWidget';
 import { ZenemooAiDrawer } from './ZenemooAiDrawer';
 import { bookingApi } from '../services/api';
+import { useActiveLogo } from '../lib/useActiveLogo';
 import {
   fetchSunriseSunset,
   getTodayDateInTimezone,
@@ -483,6 +484,7 @@ export const formatSlotLabel = (isoString: string, format: '12H' | '24H', tz: st
 };
 
 export const ZenemooBookingPage: React.FC<ZenemooBookingPageProps> = ({ onBackToHome, onOpenAiDrawer }) => {
+  const { logoUrl } = useActiveLogo();
   // AI Drawer & Timezone state
   const [isAiDrawerOpen, setIsAiDrawerOpen] = useState<boolean>(false);
   const [timezone, setTimezone] = useState<string>('Asia/Kolkata');
@@ -940,11 +942,12 @@ END:VCALENDAR`;
           <div className="flex items-center gap-2.5 sm:gap-3 cursor-pointer shrink-0" onClick={onBackToHome}>
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 p-[2px] shadow-lg shadow-cyan-500/20 overflow-hidden shrink-0">
               <SeoImage
-                src="/assets/logo.png"
+                src={logoUrl || '/assets/logo.png'}
                 alt="Zenemoo Data Solutions Logo"
                 width={40}
                 height={40}
                 className="w-full h-full object-cover rounded-full bg-white p-0.5"
+                fallbackSrc="/assets/logo.png"
               />
             </div>
             <div>

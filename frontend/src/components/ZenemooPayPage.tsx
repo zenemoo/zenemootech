@@ -26,6 +26,7 @@ import { paymentLinksApi, supportApi } from '../services/api';
 import { launchCashfreeCheckout } from '../utils/cashfree';
 import { PaymentResultView } from './PaymentResultView';
 import { SeoMeta } from '../seo/components/SeoMeta';
+import { useActiveLogo } from '../lib/useActiveLogo';
 
 interface ZenemooPayPageProps {
   onBackToHome?: () => void;
@@ -49,6 +50,7 @@ interface PublicLinkInfo {
 export const ZenemooPayPage: React.FC<ZenemooPayPageProps> = ({
   onBackToHome,
 }) => {
+  const { logoUrl } = useActiveLogo();
   const [linkId, setLinkId] = useState<string | null>(null);
   const [orderIdFromUrl, setOrderIdFromUrl] = useState<string | null>(null);
   const [linkData, setLinkData] = useState<PublicLinkInfo | null>(null);
@@ -259,13 +261,13 @@ export const ZenemooPayPage: React.FC<ZenemooPayPageProps> = ({
             {/* Official Logo.png Container */}
             <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white p-0.5 sm:p-1 shadow-md shadow-cyan-500/20 group-hover:scale-105 transition-transform flex items-center justify-center shrink-0">
               <img
-                src="/assets/logo.png"
+                src={logoUrl || '/assets/logo.png'}
                 alt="Zenemoo"
                 className="w-full h-full object-contain rounded-lg"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement;
-                  if (!target.src.includes('/logo.png')) {
-                    target.src = '/logo.png';
+                  if (!target.src.includes('/assets/logo.png')) {
+                    target.src = '/assets/logo.png';
                   }
                 }}
               />

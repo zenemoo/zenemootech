@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Mail, ArrowRight, RefreshCw, Key, Send, Check } from 'lucide-react';
 import { authApi } from '../services/api';
+import { useActiveLogo } from '../lib/useActiveLogo';
 
 interface ForgotPasswordPageProps {
   onNavigateVerify: (email: string, channel: 'telegram' | 'email') => void;
@@ -11,6 +12,7 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({
   onNavigateVerify,
   onReturnLogin,
 }) => {
+  const { logoUrl } = useActiveLogo();
   const [email, setEmail] = useState('');
   const [channel, setChannel] = useState<'telegram' | 'email'>('telegram');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -44,7 +46,7 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({
       <div className="glass-panel p-8 sm:p-10 rounded-3xl border border-cyan-500/30 max-w-md w-full space-y-6 text-center shadow-2xl relative">
         {/* Header Logo */}
         <div className="w-16 h-16 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 p-[2px] mx-auto shadow-lg shadow-cyan-500/25">
-          <img src="/assets/logo.png" alt="Zenemoo Logo" className="w-full h-full object-cover rounded-full bg-white p-0.5" />
+          <img src={logoUrl || '/assets/logo.png'} alt="Zenemoo Logo" className="w-full h-full object-cover rounded-full bg-white p-0.5" />
         </div>
 
         <div>

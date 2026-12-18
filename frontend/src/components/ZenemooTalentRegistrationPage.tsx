@@ -34,6 +34,7 @@ import { TurnstileWidget } from './TurnstileWidget';
 import { ZenemooSupportPortalModal } from './ZenemooFooterModals';
 import { COUNTRIES, getCountryByName } from '../utils/countryData';
 import { BirthdayFieldTrigger } from './ui/BirthdayWheelPicker';
+import { useActiveLogo } from '../lib/useActiveLogo';
 
 interface ZenemooTalentRegistrationPageProps {
   onBack?: () => void;
@@ -258,6 +259,7 @@ interface ExperienceDetail {
 }
 
 export const ZenemooTalentRegistrationPage: React.FC<ZenemooTalentRegistrationPageProps> = ({ onBack }) => {
+  const { logoUrl } = useActiveLogo();
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
@@ -723,7 +725,7 @@ export const ZenemooTalentRegistrationPage: React.FC<ZenemooTalentRegistrationPa
             className="flex items-center gap-2.5 sm:gap-3 group cursor-pointer min-w-0"
           >
             <div className="relative h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 p-[2px] shadow-lg shadow-cyan-500/20 group-hover:scale-105 transition-transform shrink-0">
-              <SeoImage src="/assets/logo.png" alt="Zenemoo" className="w-full h-full object-contain rounded-full bg-white p-0.5" />
+              <SeoImage src={logoUrl || '/assets/logo.png'} fallbackSrc="/assets/logo.png" alt="Zenemoo" className="w-full h-full object-contain rounded-full bg-white p-0.5" />
             </div>
             <div className="min-w-0">
               <span className="text-base sm:text-xl font-extrabold font-display tracking-wider text-white group-hover:text-cyan-300 transition-colors truncate block">ZENEMOO</span>
@@ -2090,7 +2092,7 @@ export const ZenemooTalentRegistrationPage: React.FC<ZenemooTalentRegistrationPa
         <footer className="mt-12 pt-8 pb-4 border-t border-white/10 text-center space-y-2.5 font-mono text-xs text-slate-400">
           <div className="flex items-center justify-center gap-2">
             <div className="relative h-6 w-6 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 p-[1.5px]">
-              <SeoImage src="/assets/logo.png" alt="Zenemoo" className="w-full h-full object-contain rounded-full bg-white p-0.5" />
+              <SeoImage src={logoUrl || '/assets/logo.png'} fallbackSrc="/assets/logo.png" alt="Zenemoo" className="w-full h-full object-contain rounded-full bg-white p-0.5" />
             </div>
             <span className="font-extrabold font-display text-white tracking-wider text-sm">ZENEMOO</span>
           </div>

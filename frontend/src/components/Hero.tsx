@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { Sparkles, ArrowRight, ShieldCheck, CheckCircle2, Mic, Tags, Volume2, Globe, Users, Calendar, Mail, Play, Pause, Smartphone } from 'lucide-react';
 import { CountUp } from './CountUp';
 import { SeoImage } from '../seo/components/SeoImage';
+import { useActiveLogo } from '../lib/useActiveLogo';
 
 export const Hero: React.FC = () => {
+  const { logoUrl } = useActiveLogo();
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
 
@@ -39,7 +41,7 @@ export const Hero: React.FC = () => {
         <div className="text-center max-w-5xl xl:max-w-6xl mx-auto">
           {/* Top Pill Badge with Official Logo */}
           <div className="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-3 px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full bg-white/[0.04] border border-white/10 backdrop-blur-xl mb-3 sm:mb-4 md:mb-4 group hover:border-cyan-500/40 transition-all duration-300 shadow-lg max-w-full">
-            <SeoImage src="/assets/logo.png" alt="Zenemoo Official Logo — Enterprise AI Solutions" priority={true} width={24} height={24} className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white p-0.5 shadow object-cover shrink-0" />
+            <SeoImage src={logoUrl || '/assets/logo.png'} fallbackSrc="/assets/logo.png" alt="Zenemoo Official Logo — Enterprise AI Solutions" priority={true} width={24} height={24} className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white p-0.5 shadow object-cover shrink-0" />
             <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-ping shrink-0"></span>
             <span className="text-[10px] sm:text-xs font-mono text-cyan-300 uppercase tracking-wider font-semibold">
               Working with DesiCrew since 2023

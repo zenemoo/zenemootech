@@ -317,12 +317,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onBack, showBackButton, backButt
               >
                 <div className="relative w-5 h-5 rounded-full bg-gradient-to-tr from-cyan-400 via-purple-500 to-indigo-600 p-[1px] shadow-sm animate-pulse shrink-0">
                   <SeoImage
-                    src="/assets/logo.png"
+                    src={logoUrl || '/assets/logo.png'}
                     alt="Zenemoo AI Assistant Engine"
                     priority={true}
                     width={20}
                     height={20}
                     className="w-full h-full object-cover rounded-full bg-white p-0.2"
+                    fallbackSrc="/assets/logo.png"
                   />
                   <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 border border-black" />
                 </div>
@@ -510,11 +511,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onBack, showBackButton, backButt
                 <div className="flex items-center gap-2.5">
                   <div className="relative w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-tr from-cyan-400 via-purple-500 to-indigo-600 p-[1px] shadow-sm animate-pulse shrink-0">
                     <SeoImage
-                      src="/assets/logo.png"
+                      src={logoUrl || '/assets/logo.png'}
                       alt="Zenemoo AI Assistant"
                       width={24}
                       height={24}
                       className="w-full h-full object-cover rounded-full bg-white p-0.2"
+                      fallbackSrc="/assets/logo.png"
                     />
                   </div>
                   <div className="text-left">

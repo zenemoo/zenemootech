@@ -47,6 +47,7 @@ import { ZenemooDocumentationModal, ZenemooSupportPortalModal } from './ZenemooF
 import { portalAuthApi, uploadApi, selfProfileApi, notificationApi, privateProfileApi } from '../services/api';
 import { initFCMIfGranted, setupAppLifecycleNotificationListener } from '../services/notificationService';
 import { notificationCoordinator } from '../services/notificationCoordinator';
+import { useActiveLogo } from '../lib/useActiveLogo';
 
 interface TeamDashboardProps {
   initialUserData?: any;
@@ -54,6 +55,7 @@ interface TeamDashboardProps {
 }
 
 export const TeamDashboard: React.FC<TeamDashboardProps> = ({ initialUserData, onLogout }) => {
+  const { logoUrl } = useActiveLogo();
   const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'password' | 'notifications' | 'directory' | 'email' | 'opportunities'>('overview');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -422,7 +424,7 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({ initialUserData, o
       <div className="h-screen w-screen bg-[#050505] text-slate-100 flex flex-col items-center justify-center font-mono space-y-4 select-none">
         <div className="relative">
           <div className="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/40 flex items-center justify-center shadow-2xl animate-pulse">
-            <img src="/assets/logo.png" alt="Zenemoo Logo" className="w-10 h-10 object-cover" />
+            <img src={logoUrl || '/assets/logo.png'} alt="Zenemoo Logo" className="w-10 h-10 object-cover" />
           </div>
           <RefreshCw className="w-5 h-5 animate-spin text-cyan-400 absolute -top-1 -right-1" />
         </div>
@@ -467,7 +469,7 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({ initialUserData, o
         {/* SECTION 1: FIXED BRAND LOGO HEADER */}
         <div className={`h-16 shrink-0 border-b border-white/10 px-4 flex items-center justify-between bg-[#06070b]/90 backdrop-blur-md z-10 ${isSidebarCollapsed ? 'justify-center' : ''}`}>
           <div className="flex items-center gap-3 overflow-hidden">
-            <img src="/assets/logo.png" alt="Zenemoo Logo" className="w-9 h-9 rounded-xl bg-white p-0.5 shadow-md shrink-0 object-cover" />
+            <img src={logoUrl || '/assets/logo.png'} alt="Zenemoo Logo" className="w-9 h-9 rounded-xl bg-white p-0.5 shadow-md shrink-0 object-cover" />
             {!isSidebarCollapsed && (
               <div className="truncate">
                 <div className="font-display font-extrabold text-xs text-white tracking-wider truncate">ZENEMOO</div>

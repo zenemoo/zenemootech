@@ -41,6 +41,7 @@ import { ZenemooAiDrawer } from '../ZenemooAiDrawer';
 import { SeoImage } from '../../seo/components/SeoImage';
 import { ZENEMOO_SOCIAL_LINKS } from '../SocialData';
 import { paymentWorkerApi } from '../../services/paymentWorkerApi';
+import { useActiveLogo } from '../../lib/useActiveLogo';
 
 export type TalentHubTab = 'dashboard' | 'profile' | 'opportunities' | 'applications' | 'referrals' | 'team' | 'payments' | 'pools' | 'support-zenemooindia' | 'support-history';
 
@@ -70,6 +71,7 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
     session,
     updateDateOfBirth,
   } = useTalentHubAuth();
+  const { logoUrl } = useActiveLogo();
   const [talentTotalPaid, setTalentTotalPaid] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -286,7 +288,7 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
             >
               <div className="relative h-8 w-8 sm:h-9 sm:w-9 lg:h-10 lg:w-10 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 p-[2px] shadow-lg shadow-cyan-500/30 group-hover:shadow-cyan-400/50 group-hover:scale-105 transition-all duration-300 shrink-0">
                 <SeoImage
-                  src="/assets/logo.png"
+                  src={logoUrl || '/assets/logo.png'}
                   alt="Zenemoo Talent Hub"
                   priority={true}
                   width={40}
@@ -648,11 +650,12 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
                 <div className="flex items-center gap-2.5">
                   <div className="h-8 w-8 rounded-full bg-gradient-to-br from-cyan-400 to-purple-600 p-[1.5px] shadow-md shadow-cyan-500/20">
                     <SeoImage
-                      src="/assets/logo.png"
+                      src={logoUrl || '/assets/logo.png'}
                       alt="Zenemoo"
                       width={32}
                       height={32}
                       className="w-full h-full object-contain rounded-full bg-white p-0.5"
+                      fallbackSrc="/assets/logo.png"
                     />
                   </div>
                   <div>
@@ -1419,11 +1422,12 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
         >
           <div className="relative w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-gradient-to-tr from-cyan-400 via-purple-500 to-indigo-600 p-[1.5px] shadow-sm shrink-0">
             <SeoImage
-              src="/assets/logo.png"
+              src={logoUrl || '/assets/logo.png'}
               alt="Zenemoo AI Assistant"
               width={28}
               height={28}
               className="w-full h-full object-cover rounded-full bg-white p-0.5"
+              fallbackSrc="/assets/logo.png"
             />
             <span className="absolute -bottom-0.5 -right-0.5 w-2 sm:w-2.5 h-2 sm:h-2.5 rounded-full bg-emerald-400 border border-black animate-pulse" />
           </div>
@@ -1449,11 +1453,12 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
             <div className="flex items-center gap-1.5 font-bold text-white tracking-wide shrink-0">
               <div className="w-4 h-4 sm:w-4.5 sm:h-4.5 rounded-full bg-gradient-to-br from-cyan-400 to-purple-600 p-[1px] shrink-0">
                 <SeoImage
-                  src="/assets/logo.png"
+                  src={logoUrl || '/assets/logo.png'}
                   alt="Zenemoo"
                   width={18}
                   height={18}
                   className="w-full h-full object-contain rounded-full bg-white p-0.5"
+                  fallbackSrc="/assets/logo.png"
                 />
               </div>
               <span className="font-display text-white">Zenemoo</span>

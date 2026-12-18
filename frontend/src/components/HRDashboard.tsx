@@ -45,6 +45,7 @@ import { ZenemooDocumentationModal, ZenemooSupportPortalModal } from './ZenemooF
 import { portalAuthApi, emailApi, notificationApi } from '../services/api';
 import { initFCMIfGranted, setupAppLifecycleNotificationListener } from '../services/notificationService';
 import { notificationCoordinator } from '../services/notificationCoordinator';
+import { useActiveLogo } from '../lib/useActiveLogo';
 
 interface HRDashboardProps {
   initialUserData: any;
@@ -52,6 +53,7 @@ interface HRDashboardProps {
 }
 
 export const HRDashboard: React.FC<HRDashboardProps> = ({ initialUserData, onLogout }) => {
+  const { logoUrl } = useActiveLogo();
   const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'email' | 'notifications' | 'password' | 'directory' | 'opportunities'>('overview');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -348,7 +350,7 @@ export const HRDashboard: React.FC<HRDashboardProps> = ({ initialUserData, onLog
         {/* SECTION 1: FIXED BRAND LOGO HEADER */}
         <div className={`h-16 shrink-0 border-b border-white/10 px-4 flex items-center justify-between bg-[#06070b]/90 backdrop-blur-md z-10 ${isSidebarCollapsed ? 'justify-center' : ''}`}>
           <div className="flex items-center gap-3 overflow-hidden">
-            <img src="/assets/logo.png" alt="Zenemoo Logo" className="w-9 h-9 rounded-xl bg-white p-0.5 shadow-md shrink-0 object-cover" />
+            <img src={logoUrl || '/assets/logo.png'} alt="Zenemoo Logo" className="w-9 h-9 rounded-xl bg-white p-0.5 shadow-md shrink-0 object-cover" />
             {!isSidebarCollapsed && (
               <div className="truncate">
                 <div className="font-display font-extrabold text-xs text-white tracking-wider truncate">ZENEMOO</div>

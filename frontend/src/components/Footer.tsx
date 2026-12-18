@@ -3,8 +3,10 @@ import { Sparkles, ArrowRight, ShieldCheck, Heart, Github, Linkedin, Mail, Twitt
 import { SeoImage } from '../seo/components/SeoImage';
 import { subscriberApi } from '../services/api';
 import { ZENEMOO_SOCIAL_LINKS } from './SocialData';
+import { useActiveLogo } from '../lib/useActiveLogo';
 
 export const Footer: React.FC = () => {
+  const { logoUrl } = useActiveLogo();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -61,11 +63,12 @@ export const Footer: React.FC = () => {
             <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 p-[2px] shadow-lg shadow-cyan-500/25 overflow-hidden">
                 <SeoImage
-                  src="/assets/logo.png"
+                  src={logoUrl || '/assets/logo.png'}
                   alt="Zenemoo Official Logo — Enterprise AI Language & Data Solutions"
                   width={44}
                   height={44}
                   className="w-full h-full object-cover rounded-full bg-white p-0.5"
+                  fallbackSrc="/assets/logo.png"
                 />
               </div>
               <div className="flex flex-col">

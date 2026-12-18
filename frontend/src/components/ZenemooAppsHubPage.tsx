@@ -14,6 +14,7 @@ import {
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
 import { SeoImage } from '../seo/components/SeoImage';
+import { useActiveLogo } from '../lib/useActiveLogo';
 
 export interface AppCatalogItem {
   id: string;
@@ -80,18 +81,20 @@ export const ZenemooAppsHubPage: React.FC<ZenemooAppsHubPageProps> = ({
   onBack,
   onOpenAiDrawer,
 }) => {
+  const { logoUrl } = useActiveLogo();
   const renderAppIcon = (iconType: string) => {
     switch (iconType) {
       case 'android':
         return (
           <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500/30 to-emerald-500/20 border border-cyan-400/40 flex items-center justify-center p-1 shadow-lg shadow-cyan-500/20">
             <SeoImage
-              src="/assets/logo.png"
+              src={logoUrl || '/assets/logo.png'}
               alt="Zenemoo Android Application Logo"
               priority={true}
               width={40}
               height={40}
               className="w-10 h-10 object-contain rounded-xl bg-white p-0.5"
+              fallbackSrc="/assets/logo.png"
             />
             <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 text-black flex items-center justify-center shadow-md">
               <Smartphone className="w-3 h-3" />

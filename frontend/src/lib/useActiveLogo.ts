@@ -40,94 +40,94 @@ const isCachedScheduleExpired = (parsed: any): boolean => {
   return !Number.isNaN(endMs) && Date.now() > endMs;
 };
 
-export const useActiveLogo = () => {
-  // Initialize state from local cache if available for instant render (auto-expires finished festival schedules)
-  const [logoUrl, setLogoUrl] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = localStorage.getItem(LOGO_CACHE_KEY);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (!isCachedScheduleExpired(parsed)) {
-            const rawUrl = parsed?.secure_url || parsed?.url || parsed?.image_url;
-            if (rawUrl) return rawUrl;
-          }
+const LOGO_CACHE_TTL_MS = 60 * 1000; // 60s shared in-memory deduplication across mounted components
+let sharedInFlightPromise: Promise<{ url: string; data: ActiveLogoData | null }> | null = null;
+let lastResolvedLogoAt = 0;
+
+const readCachedLogo = (): { url: string; data: ActiveLogoData | null } => {
+  if (typeof window !== 'undefined') {
+    try {
+      const cached = localStorage.getItem(LOGO_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (!isCachedScheduleExpired(parsed)) {
+          const rawUrl = parsed?.secure_url || parsed?.url || parsed?.image_url;
+          if (rawUrl) return { url: rawUrl, data: parsed };
         }
-      } catch (e) {}
-    }
-    return DEFAULT_LOGO;
-  });
+      }
+    } catch (_) {}
+  }
+  return { url: DEFAULT_LOGO, data: null };
+};
 
-  const [logoData, setLogoData] = useState<ActiveLogoData | null>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = localStorage.getItem(LOGO_CACHE_KEY);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (!isCachedScheduleExpired(parsed)) {
-            return parsed;
-          }
-        }
-      } catch (e) {}
-    }
-    return null;
-  });
+const fetchSharedActiveLogo = async (force = false): Promise<{ url: string; data: ActiveLogoData | null }> => {
+  const now = Date.now();
+  if (!force && lastResolvedLogoAt > 0 && now - lastResolvedLogoAt < LOGO_CACHE_TTL_MS) {
+    return readCachedLogo();
+  }
+  if (!force && sharedInFlightPromise) {
+    return sharedInFlightPromise;
+  }
 
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-
-  const fetchLogo = async () => {
+  const run = async () => {
     try {
       const res = await brandingApi.getActiveLogo();
+      lastResolvedLogoAt = Date.now();
       if (res?.data?.success && res.data.data && res.data.data.isActive === true && !res.data.data.isDefault) {
         const item = res.data.data;
         const rawUrl = item.secure_url || item.url || item.cloudinary_secure_url || item.image_url;
-        
         if (rawUrl) {
-          setLogoUrl(rawUrl);
-          setLogoData(item);
           if (typeof window !== 'undefined') {
             localStorage.setItem(LOGO_CACHE_KEY, JSON.stringify(item));
           }
-        } else {
-          setLogoUrl(DEFAULT_LOGO);
-          setLogoData(null);
-          if (typeof window !== 'undefined') {
-            localStorage.removeItem(LOGO_CACHE_KEY);
-          }
-        }
-      } else {
-        setLogoUrl(DEFAULT_LOGO);
-        setLogoData(null);
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem(LOGO_CACHE_KEY);
+          return { url: rawUrl, data: item };
         }
       }
-    } catch (err) {
       if (typeof window !== 'undefined') {
-        const cached = localStorage.getItem(LOGO_CACHE_KEY);
-        if (!cached) {
-          setLogoUrl(DEFAULT_LOGO);
-          setLogoData(null);
-        }
+        localStorage.removeItem(LOGO_CACHE_KEY);
       }
+      return { url: DEFAULT_LOGO, data: null };
+    } catch (_) {
+      return readCachedLogo();
     } finally {
-      setIsLoading(false);
+      sharedInFlightPromise = null;
     }
   };
 
+  sharedInFlightPromise = run();
+  return sharedInFlightPromise;
+};
+
+export const useActiveLogo = () => {
+  const [logoUrl, setLogoUrl] = useState<string>(() => readCachedLogo().url);
+  const [logoData, setLogoData] = useState<ActiveLogoData | null>(() => readCachedLogo().data);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  const fetchLogo = async (force = false) => {
+    const result = await fetchSharedActiveLogo(force);
+    setLogoUrl(result.url);
+    setLogoData(result.data);
+    setIsLoading(false);
+  };
+
   useEffect(() => {
-    fetchLogo();
+    fetchLogo(false);
+
+    const handleLogoUpdated = () => {
+      lastResolvedLogoAt = 0;
+      fetchLogo(true);
+    };
 
     if (typeof window !== 'undefined') {
-      window.addEventListener(LOGO_UPDATE_EVENT, fetchLogo);
+      window.addEventListener(LOGO_UPDATE_EVENT, handleLogoUpdated);
     }
     return () => {
       if (typeof window !== 'undefined') {
-        window.removeEventListener(LOGO_UPDATE_EVENT, fetchLogo);
+        window.removeEventListener(LOGO_UPDATE_EVENT, handleLogoUpdated);
       }
     };
   }, []);
 
-  return { logoUrl, logoData, isLoading, refetchLogo: fetchLogo };
+  return { logoUrl, logoData, isLoading, refetchLogo: () => fetchLogo(true) };
 };
 

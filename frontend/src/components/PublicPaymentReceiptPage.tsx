@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { paymentWorkerApi } from '../services/paymentWorkerApi';
+import { useActiveLogo } from '../lib/useActiveLogo';
 
 interface PublicPaymentReceiptPageProps {
   zenemooPaymentId: string;
@@ -93,6 +94,7 @@ export const PublicPaymentReceiptPage: React.FC<PublicPaymentReceiptPageProps> =
   zenemooPaymentId,
   onBackToHome,
 }) => {
+  const { logoUrl } = useActiveLogo();
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorStatus, setErrorStatus] = useState<'not_found' | 'network_error' | null>(null);
@@ -276,7 +278,7 @@ export const PublicPaymentReceiptPage: React.FC<PublicPaymentReceiptPageProps> =
           >
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-600 p-[1.5px] shadow-lg shadow-cyan-500/20 shrink-0">
               <img
-                src="/assets/logo.png"
+                src={logoUrl || '/assets/logo.png'}
                 alt="Zenemoo Logo"
                 className="w-full h-full object-contain rounded-[10px] bg-[#090d16] p-0.5"
               />
@@ -451,7 +453,7 @@ export const PublicPaymentReceiptPage: React.FC<PublicPaymentReceiptPageProps> =
                 <div className="bg-white/[0.03] border border-white/5 rounded-2xl p-4 flex items-start gap-3">
                   <div className="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/30 p-1 flex items-center justify-center shrink-0">
                     <img
-                      src="/assets/logo.png"
+                      src={logoUrl || '/assets/logo.png'}
                       alt="Zenemoo"
                       className="w-full h-full object-contain rounded"
                     />

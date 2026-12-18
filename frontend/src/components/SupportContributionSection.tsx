@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { api, paymentLinksApi } from '../services/api';
 import { launchCashfreeCheckout } from '../utils/cashfree';
+import { useActiveLogo } from '../lib/useActiveLogo';
 
 export interface ReceiptInfo {
   orderId: string;
@@ -80,6 +81,7 @@ export const SupportContributionSection: React.FC<SupportContributionSectionProp
   onSuccess,
   className = '',
 }) => {
+  const { logoUrl } = useActiveLogo();
   const [selectedPreset, setSelectedPreset] = useState<number | null>(1000);
   const [customAmount, setCustomAmount] = useState<string>('');
   const [customerName, setCustomerName] = useState<string>(initialCustomerName || '');
@@ -518,7 +520,7 @@ export const SupportContributionSection: React.FC<SupportContributionSectionProp
                 <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center">
                   <div className="absolute inset-0 bg-cyan-400/25 rounded-full blur-lg" />
                   <img
-                    src="/assets/logo.png"
+                    src={logoUrl || '/assets/logo.png'}
                     alt="Zenemoo Official Logo"
                     className="w-full h-full object-contain drop-shadow-[0_0_20px_rgba(6,182,212,0.8)] select-none transition-transform duration-300 group-hover:scale-105 relative z-10"
                     loading="eager"

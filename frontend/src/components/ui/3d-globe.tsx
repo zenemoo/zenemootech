@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useActiveLogo } from '../../lib/useActiveLogo';
 
 export interface GlobeMarker {
   latitude: number;
@@ -57,6 +58,7 @@ export const Globe3D: React.FC<Globe3DProps> = ({
   style = {},
   showCallout = true,
 }) => {
+  const { logoUrl } = useActiveLogo();
   const mountRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -665,11 +667,16 @@ export const Globe3D: React.FC<Globe3DProps> = ({
               {/* Always Round Zenemoo Official Logo */}
               <div className="w-5 h-5 sm:w-5 sm:h-5 rounded-full bg-[#050914] p-0.5 shadow-sm flex items-center justify-center shrink-0 border border-white/10 overflow-hidden">
                 <img
-                  src="/assets/logo.png"
+                  src={logoUrl || '/assets/logo.png'}
                   alt="Zenemoo"
                   className="w-full h-full object-contain rounded-full"
                   onError={(e) => {
-                    (e.target as HTMLElement).style.display = 'none';
+                    const target = e.target as HTMLImageElement;
+                    if (!target.src.endsWith('/assets/logo.png')) {
+                      target.src = '/assets/logo.png';
+                    } else {
+                      target.style.display = 'none';
+                    }
                   }}
                 />
               </div>

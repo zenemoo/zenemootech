@@ -68,9 +68,11 @@ import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { extractAndStoreReferralCode } from './lib/opportunityApplicationStore';
 import { getAuthReturnDestination, clearAuthReturnDestination } from './lib/authReturnRouting';
+import { useActiveLogo } from './lib/useActiveLogo';
 
 function AppInner() {
   const { authState, isRegistered, session } = useTalentHubAuth();
+  const { logoUrl } = useActiveLogo();
   const [currentRoute, setCurrentRoute] = useState<
     'home' | 'admin' | 'email' | 'team-login' | 'team-dashboard' | 'hr-login' | 'hr-dashboard' | 'team-directory' | 'team-profile' | 'team-join' | 'opportunities' | 'opportunity-detail' | 'privacy' | 'terms' | 'forgot-password' | 'forgot-password-verify' | 'forgot-password-reset' | 'zenemooai' | 'unsubscribe' | 'reviews' | 'talent-registration' | 'talent-hub' | 'talent-hub-dashboard' | 'talent-hub-profile' | 'talent-hub-opportunities' | 'talent-hub-applications' | 'talent-hub-referrals' | 'talent-hub-team' | 'talent-hub-payments' | 'talent-hub-pools' | 'talent-hub-support' | 'talent-hub-support-history' | 'ai-data' | 'ai-data-detail' | 'app-hub' | 'app-android' | 'app-team-android' | 'team-portal' | 'book-a-call' | 'sitemap' | 'support-zenemoo' | 'pay' | 'receipt-verify' | 'public-payment-receipt' | 'application-verify' | 'portfolio' | 'image-gallery' | 'pool' | 'pool-detail' | 'pool-history' | 'redirect-gateway' | 'qr-studio' | '404'
   >('home');
@@ -1150,7 +1152,7 @@ function AppInner() {
         <div className="relative z-10 flex flex-col items-center gap-4 text-center">
           <div className="relative h-16 w-16 rounded-full bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 p-[2px] shadow-2xl shadow-cyan-500/40 animate-pulse">
             <img
-              src="/assets/logo.png"
+              src={logoUrl || '/assets/logo.png'}
               alt="Zenemoo"
               className="w-full h-full object-contain rounded-full bg-white p-0.5"
             />

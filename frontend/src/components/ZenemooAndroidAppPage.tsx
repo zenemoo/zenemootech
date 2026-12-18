@@ -32,6 +32,7 @@ import {
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
 import { SeoImage } from '../seo/components/SeoImage';
+import { useActiveLogo } from '../lib/useActiveLogo';
 
 interface ReleaseManifest {
   platform: string;
@@ -91,6 +92,7 @@ export const ZenemooAndroidAppPage: React.FC<ZenemooAndroidAppPageProps> = ({
   onBack,
   onOpenAiDrawer,
 }) => {
+  const { logoUrl } = useActiveLogo();
   const [manifest, setManifest] = useState<ReleaseManifest>(DEFAULT_MANIFEST);
   const [copiedSha, setCopiedSha] = useState<boolean>(false);
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
@@ -222,12 +224,13 @@ export const ZenemooAndroidAppPage: React.FC<ZenemooAndroidAppPageProps> = ({
             <div className="relative w-20 h-20 rounded-3xl bg-gradient-to-tr from-cyan-400 via-teal-400 to-indigo-600 p-[2px] shadow-[0_0_35px_rgba(6,182,212,0.35)] animate-pulse">
               <div className="w-full h-full rounded-[22px] bg-black/80 flex items-center justify-center p-2">
                 <SeoImage
-                  src="/assets/logo.png"
+                  src={logoUrl || '/assets/logo.png'}
                   alt="Zenemoo Android Application Logo"
                   priority={true}
                   width={60}
                   height={60}
                   className="w-full h-full object-contain rounded-2xl bg-white p-1"
+                  fallbackSrc="/assets/logo.png"
                 />
               </div>
               <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 text-black flex items-center justify-center shadow-lg border-2 border-black">
