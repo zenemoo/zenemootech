@@ -215,7 +215,7 @@ export default async function handler(req, res) {
     xml += `</urlset>\n`;
 
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=300');
     res.setHeader('X-Robots-Tag', 'all');
     return res.status(200).send(xml);
   } catch (err) {

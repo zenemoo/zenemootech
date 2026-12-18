@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "generate:sitemap": "node scripts/generate-image-sitemap.js",
-    "build": "node scripts/generate-image-sitemap.js && tsc && vite build",
+    "build": "tsc && vite build",
     "lint": "tsc --noEmit",
     "preview": "vite preview"
   },

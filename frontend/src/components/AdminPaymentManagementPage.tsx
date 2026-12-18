@@ -35,6 +35,7 @@ import {
   Sparkles,
   Receipt,
   QrCode,
+  Eye,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -133,6 +134,17 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
   const [isLeaderboardLoading, setIsLeaderboardLoading] = useState<boolean>(false);
   const [leaderboardSearch, setLeaderboardSearch] = useState<string>('');
   const [debouncedLeaderboardSearch, setDebouncedLeaderboardSearch] = useState<string>('');
+
+  // --- Mobile Detail Modals (Eye button) ---
+  const [viewingPayment, setViewingPayment] = useState<PaymentRecord | null>(null);
+  const [viewingContributor, setViewingContributor] = useState<AdminLeaderboardItem | null>(null);
+
+  const formatShortInr = (val: number): string => {
+    const num = Number(val) || 0;
+    if (num >= 1_00_00_000) return `₹${(num / 1_00_00_000).toFixed(2).replace(/\.00$/, '')}Cr`;
+    if (num >= 1_00_000) return `₹${(num / 1_00_000).toFixed(2).replace(/\.00$/, '')}L`;
+    return `₹${Math.round(num).toLocaleString('en-IN')}`;
+  };
   const [leaderboardPage, setLeaderboardPage] = useState<number>(1);
   const [leaderboardTotalPages, setLeaderboardTotalPages] = useState<number>(1);
   const [leaderboardTotalCount, setLeaderboardTotalCount] = useState<number>(0);
@@ -241,7 +253,7 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
         }
       } catch (err: any) {
         console.error('[AdminPaymentManagement Load Error]:', err.message);
-        addToast('Error loading payments', 'Could not reach the Cloudflare Payment API', 'error');
+        addToast('Error loading payments', 'Could not reach the Payment API', 'error');
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);
@@ -270,7 +282,7 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
         }
       } catch (err: any) {
         console.error('[AdminLeaderboard Load Error]:', err.message);
-        addToast('Error loading leaderboard', 'Failed to retrieve rankings from D1', 'error');
+        addToast('Error loading leaderboard', 'Failed to retrieve contributor rankings', 'error');
       } finally {
         setIsLeaderboardLoading(false);
       }
@@ -347,7 +359,7 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
           reference_link: formData.reference_link.trim() || undefined,
           notes: formData.notes.trim() || undefined,
         });
-        addToast('Payment updated', 'Payment record updated in D1', 'success');
+        addToast('Payment updated', 'Payment record updated successfully', 'success');
       } else {
         await paymentWorkerApi.createPayment({
           email: formData.email.trim().toLowerCase(),
@@ -362,7 +374,7 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
           reference_link: formData.reference_link.trim() || undefined,
           notes: formData.notes.trim() || undefined,
         });
-        addToast('Payment added', 'New payment record created in D1', 'success');
+        addToast('Payment added', 'New payment record saved successfully', 'success');
       }
 
       setIsAddModalOpen(false);
@@ -445,7 +457,7 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
     const confirmDelete = async () => {
       try {
         await paymentWorkerApi.deletePayment(payment.id);
-        addToast('Payment deleted', `Payment for ${payment.email} removed from D1`, 'info');
+        addToast('Payment deleted', `Payment for ${payment.email} removed`, 'info');
         loadPaymentData(false);
         if (adminViewTab === 'leaderboard') {
           loadLeaderboardData(false);
@@ -1103,7 +1115,7 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
       }));
 
       const res = await paymentWorkerApi.importPayments(payload);
-      addToast('Import successful', res.message || `Imported ${res.count} records to D1`, 'success');
+      addToast('Import successful', res.message || `Imported ${res.count} payment records`, 'success');
       setIsImportModalOpen(false);
       setImportRows([]);
       setImportFile(null);
@@ -1172,27 +1184,27 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
               <CreditCard className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2 flex-wrap">
                 Payment Management
                 <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                  Cloudflare D1
+                  Live Ledger
                 </span>
               </h1>
-              <p className="text-sm text-slate-400 mt-0.5">
-                Manage talent payouts, import batches, and track live contributor leaderboard rankings.
+              <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+                Manage talent payouts, import batches, and track live contributor rankings.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
           <button
             onClick={() => {
               if (adminViewTab === 'transactions') loadPaymentData(false);
               else loadLeaderboardData(false);
             }}
             disabled={isRefreshing || isLeaderboardLoading}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition-all text-sm font-medium disabled:opacity-50"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition-all text-xs sm:text-sm font-medium disabled:opacity-50"
           >
             <RefreshCw
               className={`w-4 h-4 ${
@@ -1205,7 +1217,7 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
           <button
             onClick={handleSyncTalentIds}
             disabled={isSyncingTalentIds || isRefreshing}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 hover:text-white transition-all text-sm font-medium shadow-sm disabled:opacity-50"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 hover:text-white transition-all text-xs sm:text-sm font-medium shadow-sm disabled:opacity-50"
             title="Sync missing/NA Talent IDs from Talent Network database"
           >
             <Sparkles className={`w-4 h-4 text-emerald-400 ${isSyncingTalentIds ? 'animate-spin' : ''}`} />
@@ -1214,7 +1226,7 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
 
           <button
             onClick={handleOpenExport}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 text-sm font-semibold transition-all hover:border-white/20 shadow-sm"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 text-xs sm:text-sm font-semibold transition-all hover:border-white/20 shadow-sm"
             title="Open Zenemoo Download Center to export payments in CSV, XLSX, or PDF"
           >
             <Download className="w-4 h-4 text-emerald-400" />
@@ -1228,7 +1240,7 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
               setImportFile(null);
               setIsImportModalOpen(true);
             }}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500/20 to-purple-500/20 hover:from-indigo-500/30 hover:to-purple-500/30 border border-indigo-500/30 text-indigo-300 hover:text-white transition-all text-sm font-medium shadow-lg shadow-indigo-500/10"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500/20 to-purple-500/20 hover:from-indigo-500/30 hover:to-purple-500/30 border border-indigo-500/30 text-indigo-300 hover:text-white transition-all text-xs sm:text-sm font-medium shadow-lg shadow-indigo-500/10"
           >
             <FileSpreadsheet className="w-4 h-4 text-indigo-400" />
             Import CSV / Excel
@@ -1236,97 +1248,101 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
 
           <button
             onClick={openAddModal}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white transition-all text-sm font-semibold shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 hover:scale-[1.02] active:scale-[0.98]"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white transition-all text-xs sm:text-sm font-semibold shadow-lg shadow-cyan-500/25 hover:shadow-cyan-500/40 hover:scale-[1.02] active:scale-[0.98]"
           >
             <Plus className="w-4 h-4" />
-            + Add Payment
+            Add Payment
           </button>
         </div>
       </div>
 
       {/* ── Summary Statistics Cards ── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-        <div className="bg-slate-900/60 border border-white/10 rounded-xl p-4 shadow-lg">
-          <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-            <span>Total Records</span>
-            <Layers className="w-4 h-4 text-cyan-400" />
+        <div className="bg-slate-900/60 border border-white/10 rounded-xl p-3.5 sm:p-4 shadow-lg min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between text-slate-400 text-xs font-medium gap-1">
+            <span className="truncate">Total Records</span>
+            <Layers className="w-4 h-4 text-cyan-400 shrink-0" />
           </div>
-          <p className="text-2xl font-bold text-white mt-2 tracking-tight">
+          <p className="text-lg sm:text-xl lg:text-2xl font-bold text-white mt-2 tracking-tight truncate tabular-nums">
             {summary.total_records.toLocaleString()}
           </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">In D1 database</p>
+          <p className="text-[11px] text-slate-500 mt-0.5 truncate">Total payment entries</p>
         </div>
 
-        <div className="bg-slate-900/60 border border-emerald-500/20 rounded-xl p-4 shadow-lg">
-          <div className="flex items-center justify-between text-emerald-400/80 text-xs font-medium">
-            <span>Total Paid</span>
-            <TrendingUp className="w-4 h-4 text-emerald-400" />
+        <div className="bg-slate-900/60 border border-emerald-500/20 rounded-xl p-3.5 sm:p-4 shadow-lg min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between text-emerald-400/80 text-xs font-medium gap-1">
+            <span className="truncate">Total Paid</span>
+            <TrendingUp className="w-4 h-4 text-emerald-400 shrink-0" />
           </div>
-          <p className="text-2xl font-bold text-emerald-400 mt-2 tracking-tight">
-            ₹{summary.total_paid.toLocaleString('en-IN')}
+          <p
+            className="text-lg sm:text-xl lg:text-2xl font-bold text-emerald-400 mt-2 tracking-tight truncate tabular-nums"
+            title={`₹${summary.total_paid.toLocaleString('en-IN')}`}
+          >
+            <span className="sm:hidden">{formatShortInr(summary.total_paid)}</span>
+            <span className="hidden sm:inline">₹{summary.total_paid.toLocaleString('en-IN')}</span>
           </p>
-          <p className="text-[11px] text-emerald-500/70 mt-0.5">
+          <p className="text-[11px] text-emerald-500/70 mt-0.5 truncate">
             {summary.status_counts.Paid} completed
           </p>
         </div>
 
-        <div className="bg-slate-900/60 border border-white/10 rounded-xl p-4 shadow-lg">
-          <div className="flex items-center justify-between text-amber-400/80 text-xs font-medium">
-            <span>Pending</span>
-            <Clock className="w-4 h-4 text-amber-400" />
+        <div className="bg-slate-900/60 border border-white/10 rounded-xl p-3.5 sm:p-4 shadow-lg min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between text-amber-400/80 text-xs font-medium gap-1">
+            <span className="truncate">Pending</span>
+            <Clock className="w-4 h-4 text-amber-400 shrink-0" />
           </div>
-          <p className="text-2xl font-bold text-amber-400 mt-2 tracking-tight">
+          <p className="text-lg sm:text-xl lg:text-2xl font-bold text-amber-400 mt-2 tracking-tight truncate tabular-nums">
             {summary.status_counts.Pending.toLocaleString()}
           </p>
-          <p className="text-[11px] text-amber-500/70 mt-0.5">Awaiting payout</p>
+          <p className="text-[11px] text-amber-500/70 mt-0.5 truncate">Awaiting payout</p>
         </div>
 
-        <div className="bg-slate-900/60 border border-white/10 rounded-xl p-4 shadow-lg">
-          <div className="flex items-center justify-between text-cyan-400/80 text-xs font-medium">
-            <span>Processing</span>
-            <RefreshCw className="w-4 h-4 text-cyan-400" />
+        <div className="bg-slate-900/60 border border-white/10 rounded-xl p-3.5 sm:p-4 shadow-lg min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between text-cyan-400/80 text-xs font-medium gap-1">
+            <span className="truncate">Processing</span>
+            <RefreshCw className="w-4 h-4 text-cyan-400 shrink-0" />
           </div>
-          <p className="text-2xl font-bold text-cyan-400 mt-2 tracking-tight">
+          <p className="text-lg sm:text-xl lg:text-2xl font-bold text-cyan-400 mt-2 tracking-tight truncate tabular-nums">
             {summary.status_counts.Processing.toLocaleString()}
           </p>
-          <p className="text-[11px] text-cyan-500/70 mt-0.5">In flight</p>
+          <p className="text-[11px] text-cyan-500/70 mt-0.5 truncate">In flight</p>
         </div>
 
-        <div className="bg-slate-900/60 border border-white/10 rounded-xl p-4 shadow-lg">
-          <div className="flex items-center justify-between text-rose-400/80 text-xs font-medium">
-            <span>Failed</span>
-            <XCircle className="w-4 h-4 text-rose-400" />
+        <div className="bg-slate-900/60 border border-white/10 rounded-xl p-3.5 sm:p-4 shadow-lg min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between text-rose-400/80 text-xs font-medium gap-1">
+            <span className="truncate">Failed</span>
+            <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
           </div>
-          <p className="text-2xl font-bold text-rose-400 mt-2 tracking-tight">
+          <p className="text-lg sm:text-xl lg:text-2xl font-bold text-rose-400 mt-2 tracking-tight truncate tabular-nums">
             {summary.status_counts.Failed.toLocaleString()}
           </p>
-          <p className="text-[11px] text-rose-500/70 mt-0.5">Need attention</p>
+          <p className="text-[11px] text-rose-500/70 mt-0.5 truncate">Need attention</p>
         </div>
 
-        <div className="bg-slate-900/60 border border-white/10 rounded-xl p-4 shadow-lg">
-          <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-            <span>Cancelled</span>
-            <X className="w-4 h-4 text-slate-400" />
+        <div className="bg-slate-900/60 border border-white/10 rounded-xl p-3.5 sm:p-4 shadow-lg min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between text-slate-400 text-xs font-medium gap-1">
+            <span className="truncate">Cancelled</span>
+            <X className="w-4 h-4 text-slate-400 shrink-0" />
           </div>
-          <p className="text-2xl font-bold text-slate-300 mt-2 tracking-tight">
+          <p className="text-lg sm:text-xl lg:text-2xl font-bold text-slate-300 mt-2 tracking-tight truncate tabular-nums">
             {summary.status_counts.Cancelled.toLocaleString()}
           </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">Voided</p>
+          <p className="text-[11px] text-slate-500 mt-0.5 truncate">Voided</p>
         </div>
       </div>
 
-      {/* ── Sub-Tab Switcher: Live D1 vs Local QR Workspace vs Leaderboard ── */}
+      {/* ── Sub-Tab Switcher: Live Records vs Local QR Workspace vs Leaderboard ── */}
       <div className="flex items-center gap-2 border-b border-white/10 pb-2 flex-wrap">
         <button
           onClick={() => setAdminViewTab('transactions')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
             adminViewTab === 'transactions'
               ? 'bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 shadow-sm'
               : 'text-slate-400 hover:text-white hover:bg-white/5'
           }`}
         >
           <Receipt className="w-4 h-4" />
-          Live D1 Records ({totalCount})
+          Live Records ({totalCount})
         </button>
 
         <button
@@ -1476,9 +1492,82 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
             </div>
           </div>
 
-          {/* Payments Table */}
+          {/* Payments Table (Desktop) + Mobile Cards (No horizontal overflow) */}
           <div className="bg-slate-900/60 border border-white/10 rounded-2xl overflow-hidden shadow-xl backdrop-blur-xl">
-            <div className="overflow-x-auto overflow-y-auto max-h-[68vh] min-h-[300px] relative">
+            {/* Mobile Compact Card List */}
+            <div className="md:hidden divide-y divide-white/10">
+              {isLoading ? (
+                <div className="py-12 px-4 text-center text-slate-400">
+                  <RefreshCw className="w-7 h-7 animate-spin mx-auto text-cyan-400 mb-2" />
+                  <p className="text-xs">Loading payment records...</p>
+                </div>
+              ) : payments.length === 0 ? (
+                <div className="py-12 px-4 text-center text-slate-400">
+                  <CreditCard className="w-9 h-9 mx-auto text-slate-600 mb-2" />
+                  <p className="text-sm font-semibold text-white">No payment records found</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {searchQuery || selectedStatus !== 'All' || selectedWorkType !== 'All'
+                      ? 'No records match your search filters.'
+                      : 'No payments have been recorded yet.'}
+                  </p>
+                </div>
+              ) : (
+                payments.map((p) => (
+                  <div key={`m-${p.id}`} className="p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2.5 min-w-0">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-white text-sm truncate">
+                          {p.talent_name || p.display_name || p.source_name || 'Unregistered Contributor'}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate">{p.project_name || 'Project Payout'}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-bold text-emerald-400 text-sm whitespace-nowrap tabular-nums">
+                          ₹{p.amount.toLocaleString('en-IN')}
+                        </p>
+                        <p className="text-[10px] text-slate-500 mt-0.5">{p.payment_date || '-'}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {getStatusBadge(p.status)}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setViewingPayment(p)}
+                          className="p-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition-all cursor-pointer flex items-center gap-1 text-[11px] font-medium px-2"
+                          title="View Full Payment Details"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(p)}
+                          className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-all cursor-pointer"
+                          title="Edit Payment"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePayment(p)}
+                          className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-all cursor-pointer"
+                          title="Delete Payment"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Full Table */}
+            <div className="hidden md:block overflow-x-auto overflow-y-auto max-h-[68vh] min-h-[300px] relative">
               <table className="w-full text-left text-sm text-slate-300">
                 <thead className="sticky top-0 bg-slate-900/95 backdrop-blur-md z-10 border-b border-white/10 text-xs font-semibold uppercase tracking-wider text-slate-400 shadow-sm">
                   <tr>
@@ -1498,7 +1587,7 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
                     <tr>
                       <td colSpan={9} className="py-16 text-center text-slate-400">
                         <RefreshCw className="w-8 h-8 animate-spin mx-auto text-cyan-400 mb-2" />
-                        <p className="text-sm">Loading payment records from Cloudflare D1...</p>
+                        <p className="text-sm">Loading payment records...</p>
                       </td>
                     </tr>
                   ) : payments.length === 0 ? (
@@ -1688,9 +1777,69 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
             </div>
           </div>
 
-          {/* Leaderboard Table */}
+          {/* Leaderboard Table (Desktop) + Mobile Contributor List (Eye button, No horizontal overflow) */}
           <div className="bg-slate-900/60 border border-white/10 rounded-2xl overflow-hidden shadow-xl backdrop-blur-xl">
-            <div className="overflow-x-auto min-h-[300px]">
+            {/* Mobile Compact Contributor List */}
+            <div className="md:hidden divide-y divide-white/10">
+              {isLeaderboardLoading ? (
+                <div className="py-12 px-4 text-center text-slate-400">
+                  <RefreshCw className="w-7 h-7 animate-spin mx-auto text-amber-400 mb-2" />
+                  <p className="text-xs">Calculating contributor rankings...</p>
+                </div>
+              ) : leaderboardItems.length === 0 ? (
+                <div className="py-12 px-4 text-center text-slate-400">
+                  <Trophy className="w-9 h-9 mx-auto text-slate-600 mb-2" />
+                  <p className="text-sm font-semibold text-white">No ranked contributors found</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Completed payouts will automatically aggregate rankings here.
+                  </p>
+                </div>
+              ) : (
+                leaderboardItems.map((item) => (
+                  <div key={`m-rank-${item.rank}`} className="p-3.5 flex items-center justify-between gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <div className="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0 font-black text-xs text-white">
+                        {item.rank === 1 ? (
+                          <Crown className="w-4 h-4 text-amber-300" />
+                        ) : item.rank === 2 ? (
+                          <Medal className="w-4 h-4 text-slate-300" />
+                        ) : item.rank === 3 ? (
+                          <Award className="w-4 h-4 text-amber-600" />
+                        ) : (
+                          `#${item.rank}`
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-white truncate">
+                          {item.name || item.email}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate">
+                          {item.grade} &bull; {item.payment_count} payouts
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-bold text-emerald-400 text-xs sm:text-sm whitespace-nowrap tabular-nums">
+                        ₹{item.total_paid.toLocaleString('en-IN')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setViewingContributor(item)}
+                        className="p-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition-all cursor-pointer"
+                        title="View Contributor Details"
+                        aria-label="View Contributor Details"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Leaderboard Table */}
+            <div className="hidden md:block overflow-x-auto min-h-[300px]">
               <table className="w-full text-left text-sm text-slate-300">
                 <thead className="bg-white/5 border-b border-white/10 text-xs font-semibold uppercase tracking-wider text-slate-400">
                   <tr>
@@ -1708,7 +1857,7 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
                     <tr>
                       <td colSpan={7} className="py-16 text-center text-slate-400">
                         <RefreshCw className="w-8 h-8 animate-spin mx-auto text-amber-400 mb-2" />
-                        <p className="text-sm">Calculating D1 leaderboard rankings...</p>
+                        <p className="text-sm">Calculating contributor rankings...</p>
                       </td>
                     </tr>
                   ) : leaderboardItems.length === 0 ? (
@@ -2032,7 +2181,7 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
                   <div>
                     <h2 className="text-lg font-bold text-white">Import Payments from CSV / Excel</h2>
                     <p className="text-xs text-slate-400">
-                      Auto-detects columns, provides inline editable preview, and batch-inserts to D1.
+                      Auto-detects columns, provides inline editable preview, and batch-saves records.
                     </p>
                   </div>
                 </div>
@@ -2292,9 +2441,213 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
                     className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-semibold text-sm shadow-lg shadow-emerald-500/25 disabled:opacity-50 flex items-center gap-2"
                   >
                     {isImporting && <RefreshCw className="w-4 h-4 animate-spin" />}
-                    Confirm & Save {importRows.filter((r) => r.isValid).length} Records to D1
+                    Confirm & Save {importRows.filter((r) => r.isValid).length} Records
                   </button>
                 )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Mobile Payment Record Detail Modal (Eye Button) ── */}
+      <AnimatePresence>
+        {viewingPayment && (
+          <div
+            onClick={() => setViewingPayment(null)}
+            className="fixed inset-0 z-[260] flex items-center justify-center p-4 bg-black/80"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              onClick={(e) => e.stopPropagation()}
+              style={{ backgroundColor: '#0a0c12' }}
+              className="bg-[#0a0c12] border border-white/15 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl"
+            >
+              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-white truncate">
+                    {viewingPayment.talent_name || viewingPayment.display_name || viewingPayment.source_name || 'Contributor Payout'}
+                  </h3>
+                  <p className="text-xs text-cyan-400 font-mono truncate">{viewingPayment.email}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewingPayment(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-3 text-xs max-h-[70vh] overflow-y-auto">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase">Amount</span>
+                    <span className="text-xl font-bold text-emerald-400 tabular-nums">
+                      ₹{viewingPayment.amount.toLocaleString('en-IN')}{' '}
+                      <span className="text-xs text-slate-400 font-normal">{viewingPayment.currency}</span>
+                    </span>
+                  </div>
+                  {getStatusBadge(viewingPayment.status)}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                    <span className="text-slate-500 block text-[10px] uppercase">Talent ID</span>
+                    <span className="text-slate-200 font-mono font-semibold break-all">
+                      {viewingPayment.talent_id && viewingPayment.talent_id !== 'NA' ? viewingPayment.talent_id : 'NA'}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                    <span className="text-slate-500 block text-[10px] uppercase">Payment Date</span>
+                    <span className="text-slate-200 font-semibold">{viewingPayment.payment_date || '-'}</span>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-white/[0.02] border border-white/10 space-y-1">
+                  <span className="text-slate-500 block text-[10px] uppercase">Project & Work Type</span>
+                  <p className="text-slate-100 font-semibold">{viewingPayment.project_name || '-'}</p>
+                  {viewingPayment.work_type && (
+                    <span className="inline-block text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
+                      {viewingPayment.work_type}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                    <span className="text-slate-500 block text-[10px] uppercase">Reference</span>
+                    <span className="text-slate-200 font-mono break-all">{viewingPayment.reference_number || '-'}</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                    <span className="text-slate-500 block text-[10px] uppercase">Source</span>
+                    <span className="text-slate-200 capitalize">{viewingPayment.source || 'manual'}</span>
+                  </div>
+                </div>
+
+                {viewingPayment.notes && (
+                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                    <span className="text-slate-500 block text-[10px] uppercase mb-1">Notes</span>
+                    <p className="text-slate-300 leading-relaxed break-words">{viewingPayment.notes}</p>
+                  </div>
+                )}
+
+                {viewingPayment.reference_link && (
+                  <a
+                    href={viewingPayment.reference_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 font-semibold flex items-center justify-center gap-1.5"
+                  >
+                    <span>Open Payment Proof</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
+
+              <div className="px-5 py-3.5 border-t border-white/10 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewingPayment;
+                    setViewingPayment(null);
+                    openEditModal(target);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold cursor-pointer"
+                >
+                  Edit Record
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewingPayment(null)}
+                  className="px-4 py-2 rounded-xl bg-cyan-500 text-black text-xs font-bold cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Mobile Contributor Detail Modal (Leaderboard Eye Button) ── */}
+      <AnimatePresence>
+        {viewingContributor && (
+          <div
+            onClick={() => setViewingContributor(null)}
+            className="fixed inset-0 z-[260] flex items-center justify-center p-4 bg-black/80"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              onClick={(e) => e.stopPropagation()}
+              style={{ backgroundColor: '#0a0c12' }}
+              className="bg-[#0a0c12] border border-white/15 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl"
+            >
+              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 font-black text-xs shrink-0">
+                    Rank #{viewingContributor.rank}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-white truncate">
+                      {viewingContributor.name || viewingContributor.email}
+                    </h3>
+                    <p className="text-xs text-cyan-400 font-mono truncate">{viewingContributor.email}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewingContributor(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-3 text-xs">
+                <div className="flex items-center justify-between p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                  <div>
+                    <span className="text-emerald-300/80 block text-[10px] uppercase font-semibold">Total Paid</span>
+                    <span className="text-2xl font-black text-emerald-400 tabular-nums">
+                      ₹{viewingContributor.total_paid.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-white font-semibold">
+                    {viewingContributor.grade}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                    <span className="text-slate-500 block text-[10px] uppercase">Talent ID</span>
+                    <span className="text-slate-200 font-mono font-semibold break-all">
+                      {viewingContributor.talent_id && viewingContributor.talent_id !== 'NA' ? viewingContributor.talent_id : 'NA'}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                    <span className="text-slate-500 block text-[10px] uppercase">Total Payouts</span>
+                    <span className="text-slate-200 font-semibold">{viewingContributor.payment_count} payouts</span>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                  <span className="text-slate-500 block text-[10px] uppercase">Last Payment Date</span>
+                  <span className="text-slate-200 font-semibold">{viewingContributor.last_payment_date || '-'}</span>
+                </div>
+              </div>
+
+              <div className="px-5 py-3.5 border-t border-white/10 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setViewingContributor(null)}
+                  className="px-5 py-2 rounded-xl bg-cyan-500 text-black text-xs font-bold cursor-pointer"
+                >
+                  Close
+                </button>
               </div>
             </motion.div>
           </div>

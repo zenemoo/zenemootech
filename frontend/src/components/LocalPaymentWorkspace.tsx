@@ -786,7 +786,7 @@ export const LocalPaymentWorkspace: React.FC<LocalPaymentWorkspaceProps> = ({
       if (syncStatus === 'synced') {
         addToast(
           'Payment Confirmed & Published',
-          `Payment for ${updated.name} (₹${updated.amount}) marked as "${updated.status}" and synchronized to Cloudflare D1.`,
+          `Payment for ${updated.name} (₹${updated.amount}) marked as "${updated.status}" and synchronized to Cloud Database.`,
           'success'
         );
       } else {
@@ -853,20 +853,20 @@ export const LocalPaymentWorkspace: React.FC<LocalPaymentWorkspaceProps> = ({
         if (res.createdCount === 0) {
           addToast(
             'Payment Links Up-to-Date',
-            `${res.alreadyExistingCount} payment links verified and synchronized to Cloudflare D1.`,
+            `${res.alreadyExistingCount} payment links verified and synchronized to Cloud Database.`,
             'info'
           );
         } else {
           addToast(
             'Payment Links Created & Published',
-            `Created ${res.createdCount} new payment links. All ${res.totalCount} synchronized to Cloudflare D1.`,
+            `Created ${res.createdCount} new payment links. All ${res.totalCount} synchronized to Cloud Database.`,
             'success'
           );
         }
       } else {
         addToast(
           'Links Created Locally (Sync Pending)',
-          `Generated ${res.createdCount} links in IndexedDB. Cloudflare sync is pending.`,
+          `Generated ${res.createdCount} links in IndexedDB. Cloud sync is pending.`,
           'warning'
         );
       }
@@ -899,7 +899,7 @@ export const LocalPaymentWorkspace: React.FC<LocalPaymentWorkspaceProps> = ({
           },
         ]);
         await localPaymentDb.updatePublicSyncStatus([record.id], 'synced');
-        addToast('Synced', `Payment receipt for ${record.name} published to Cloudflare.`, 'success');
+        addToast('Synced', `Payment receipt for ${record.name} published to Cloud Database.`, 'success');
       } else {
         const activeBatch = selectedBatchId !== 'All' ? selectedBatchId : undefined;
         const allRecords = await localPaymentDb.getAllPaymentRecords(activeBatch);
@@ -924,12 +924,12 @@ export const LocalPaymentWorkspace: React.FC<LocalPaymentWorkspaceProps> = ({
           recordsWithIds.map((r) => r.id),
           'synced'
         );
-        addToast('Synced All', `All ${recordsWithIds.length} payment receipts published to Cloudflare D1.`, 'success');
+        addToast('Synced All', `All ${recordsWithIds.length} payment receipts published to Cloud Database.`, 'success');
       }
       loadWorkspaceData();
     } catch (err: any) {
       console.error('[Retry Sync Error]:', err);
-      addToast('Sync Failed', err.message || 'Failed to sync with Cloudflare', 'error');
+      addToast('Sync Failed', err.message || 'Failed to sync with Cloud Database', 'error');
     }
   };
 
@@ -1569,7 +1569,7 @@ export const LocalPaymentWorkspace: React.FC<LocalPaymentWorkspaceProps> = ({
                               <button
                                 onClick={() => handleRetrySync(r)}
                                 className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-400 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded hover:bg-amber-500/20 transition-all"
-                                title="Cloudflare sync failed. Click to retry sync."
+                                title="Cloud sync failed. Click to retry sync."
                               >
                                 <AlertTriangle className="w-2.5 h-2.5 text-amber-400" />
                                 <span>Sync Pending</span>

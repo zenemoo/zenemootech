@@ -930,7 +930,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
       {/* Desktop (>= 1200px): 3 Columns */}
       {/* Tablet (768px-1199px): 2-Stage Navigation */}
       {/* Mobile (<= 767px): 1 Column Multi-State */}
-      <div className="glass-panel rounded-3xl border border-white/10 overflow-hidden flex flex-col md:flex-row h-[780px] max-h-[88vh] relative">
+      <div className="glass-panel rounded-3xl border border-white/10 overflow-x-hidden md:overflow-hidden flex flex-col md:flex-row md:h-[780px] md:max-h-[88vh] relative">
         
         {/* ========================================================================= */}
         {/* COLUMN 1: SIDEBAR (Mailboxes, Folders, Views, Storage) */}
@@ -939,7 +939,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
         {/* Desktop: always visible */}
         {/* ========================================================================= */}
         <div
-          className={`w-full md:w-56 lg:w-64 border-r border-white/10 p-4 space-y-5 overflow-y-auto shrink-0 bg-[#070a11]/90 font-mono text-xs ${
+          className={`w-full md:w-56 lg:w-64 md:h-full md:min-h-0 border-r border-white/10 p-4 space-y-5 overflow-y-auto shrink-0 bg-[#070a11]/90 font-mono text-xs ${
             mobileNavState === 'mailboxes' ? 'block' : 'hidden'
           } ${isTabletDetailOpen ? 'md:hidden lg:block' : 'md:block'}`}
         >
@@ -1113,7 +1113,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
         {/* Desktop: always visible */}
         {/* ========================================================================= */}
         <div
-          className={`w-full md:w-80 lg:w-96 border-r border-white/10 flex flex-col shrink-0 bg-[#090d16]/80 ${
+          className={`w-full md:w-80 lg:w-96 md:h-full md:min-h-0 border-r border-white/10 flex flex-col shrink-0 bg-[#090d16]/80 ${
             mobileNavState === 'list' ? 'flex' : 'hidden'
           } ${isTabletDetailOpen ? 'md:hidden lg:flex' : 'md:flex'}`}
         >
@@ -1195,10 +1195,41 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                 </select>
               </div>
             </div>
+
+            {totalCount > 0 && totalPages > 1 && (
+              <div className="flex md:hidden items-center justify-between pt-1.5 border-t border-white/10 text-[11px] text-slate-400">
+                <span className="truncate">
+                  {((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, totalCount)} of {totalCount}
+                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage <= 1 || isLoading}
+                    className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 disabled:opacity-30 cursor-pointer"
+                    title="Previous Page"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-white font-bold px-1">
+                    {currentPage} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={currentPage >= totalPages || isLoading}
+                    className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 disabled:opacity-30 cursor-pointer"
+                    title="Next Page"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* EMAIL LIST CONTENT */}
-          <div className="flex-1 overflow-y-auto divide-y divide-white/5">
+          <div className="md:flex-1 md:min-h-0 md:overflow-y-auto divide-y divide-white/5">
             {isLoading ? (
               // SKELETON LOADERS
               <div className="p-4 space-y-3">
@@ -1379,7 +1410,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
         {/* Desktop: always visible */}
         {/* ========================================================================= */}
         <div
-          className={`flex-1 flex flex-col bg-[#0b0f19] overflow-hidden ${
+          className={`flex-1 flex flex-col bg-[#0b0f19] md:h-full md:min-h-0 md:overflow-hidden ${
             mobileNavState === 'detail' ? 'flex' : 'hidden'
           } ${isTabletDetailOpen ? 'md:flex' : 'md:hidden lg:flex'}`}
         >
@@ -1659,7 +1690,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
               )}
 
               {/* EMAIL BODY DISPLAY (RESPONSIVE & SANITIZED) */}
-              <div className="flex-1 p-4 sm:p-6 overflow-y-auto font-sans leading-relaxed text-slate-100 bg-[#080c16]/30">
+              <div className="min-h-[320px] md:min-h-0 md:flex-1 p-4 sm:p-6 md:overflow-y-auto font-sans leading-relaxed text-slate-100 bg-[#080c16]/30">
                 {/* PREVIEW BANNER WITH QUICK FULL-SCREEN ACTION */}
                 <div className="flex items-center justify-between px-3.5 py-2 rounded-2xl bg-white/[0.03] border border-white/10 text-xs text-slate-300 mb-4 font-mono">
                   <div className="flex items-center gap-2">

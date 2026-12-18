@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles, Users, Key, Database, Cloud, Activity, CheckCircle, ShieldAlert, ArrowLeft, Save, Plus, Edit, Trash2, Upload, RefreshCw, Eye, Lock, X, Mail, MessageSquare, Phone, Building, ArrowUp, ArrowDown, Search, Filter, EyeOff, Hash, FileText, Handshake, Globe, ExternalLink, Briefcase, FileCheck, Linkedin, FileSpreadsheet, HelpCircle, CheckSquare, PlusCircle, UserCheck, UserX, LogOut, Menu, ChevronLeft, ChevronRight, Bell, User, ShieldCheck, Clock, Monitor, Smartphone, KeyRound, History, Zap, Check, AlertTriangle, Download, Send, Inbox, CheckCircle2, XCircle, AlertCircle, Info, Sliders, ArrowUpDown, ChevronDown, ChevronUp, Layers, Radio, Terminal, Image, Power, Copy, Bot, LifeBuoy, Star, Calendar, CreditCard, Link2, Vote, QrCode, IdCard, Share2, Cake, MoreVertical } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -281,6 +281,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const [isProfileDrawerOpen, setIsProfileDrawerOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isHeaderActionsOpen, setIsHeaderActionsOpen] = useState(false);
+  const [isDesktopSearchOpen, setIsDesktopSearchOpen] = useState(false);
+  const mainScrollRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const notifScrollRef = useRef<HTMLDivElement>(null);
+  const desktopSearchRef = useRef<HTMLDivElement>(null);
+  const desktopSearchPanelRef = useRef<HTMLDivElement>(null);
+  const [dropdownTopPx, setDropdownTopPx] = useState<number>(72);
+  const [desktopSearchPos, setDesktopSearchPos] = useState<{ top: number; left: number; width: number }>({
+    top: 72,
+    left: 320,
+    width: 340,
+  });
+
+  const syncDropdownTop = useCallback(() => {
+    const bottom = headerRef.current?.getBoundingClientRect().bottom;
+    if (typeof bottom === 'number' && bottom > 0) {
+      setDropdownTopPx(Math.round(bottom + 8));
+    }
+    const searchRect = desktopSearchRef.current?.getBoundingClientRect();
+    if (searchRect && searchRect.width > 0 && typeof window !== 'undefined') {
+      const panelWidth = Math.max(340, Math.round(searchRect.width + 80));
+      const maxLeft = Math.max(16, window.innerWidth - panelWidth - 16);
+      setDesktopSearchPos({
+        top: Math.round(searchRect.bottom + 8),
+        left: Math.min(Math.round(searchRect.left), maxLeft),
+        width: panelWidth,
+      });
+    }
+  }, []);
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
   const [notifCategoryTab, setNotifCategoryTab] = useState<'all' | 'unread' | 'security' | 'system' | 'applications' | 'partners' | 'newsletter' | 'contacts' | 'audit'>('all');
@@ -1260,6 +1289,50 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
     const apps = await getStoredCandidateApplications();
     setAllCandidateApps(apps);
   };
+
+  useEffect(() => {
+    setIsHeaderActionsOpen(false);
+    setIsNotificationsOpen(false);
+    setIsDesktopSearchOpen(false);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!isHeaderActionsOpen && !isNotificationsOpen && !isDesktopSearchOpen) return;
+    syncDropdownTop();
+
+    const handleScrollClose = (e: Event) => {
+      if (
+        e.target instanceof Node &&
+        (notifScrollRef.current?.contains(e.target) || desktopSearchPanelRef.current?.contains(e.target))
+      ) {
+        return;
+      }
+      setIsHeaderActionsOpen(false);
+      setIsNotificationsOpen(false);
+      setIsDesktopSearchOpen(false);
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsHeaderActionsOpen(false);
+        setIsNotificationsOpen(false);
+        setIsDesktopSearchOpen(false);
+      }
+    };
+
+    const scrollContainer = mainScrollRef.current;
+    scrollContainer?.addEventListener('scroll', handleScrollClose, { passive: true });
+    window.addEventListener('scroll', handleScrollClose, { capture: true, passive: true });
+    window.addEventListener('resize', syncDropdownTop, { passive: true });
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      scrollContainer?.removeEventListener('scroll', handleScrollClose);
+      window.removeEventListener('scroll', handleScrollClose, { capture: true });
+      window.removeEventListener('resize', syncDropdownTop);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isHeaderActionsOpen, isNotificationsOpen, isDesktopSearchOpen, syncDropdownTop]);
 
   useEffect(() => {
     if (!isAuthenticated || activeTab !== 'opportunities') return;
@@ -2491,6 +2564,24 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
     return matchesSearch && matchesStatus && matchesCategory;
   });
 
+  // Context-aware zero-egress in-memory filtering for inline admin list tabs
+  const normalizedGlobalQuery = searchQuery.trim().toLowerCase();
+  const matchesGlobalFields = (fields: unknown[]) =>
+    !normalizedGlobalQuery ||
+    fields.filter(Boolean).some((field) => String(field).toLowerCase().includes(normalizedGlobalQuery));
+
+  const filteredPartners = partnersList.filter((p) =>
+    matchesGlobalFields([p.name, p.role, p.badge, p.website_url, p.status])
+  );
+
+  const filteredInquiries = inquiries.filter((inq) =>
+    matchesGlobalFields([inq.name, inq.email, inq.message, inq.service, inq.language, inq.inquiry_code, (inq as any).inquiry_id])
+  );
+
+  const filteredAuthorizedEmails = authorizedEmails.filter((acc) =>
+    matchesGlobalFields([acc.name, acc.email, acc.role, acc.department, acc.telegram_chat_id, acc.added_by])
+  );
+
   const isAuthorizedEmail = (email: string) => {
     const trimmed = email.trim().toLowerCase();
     return authorizedEmails.some((a) => a.email.toLowerCase() === trimmed);
@@ -3198,6 +3289,237 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
 
   const allNavItems = navGroups.flatMap((g) => g.items);
 
+  const ADMIN_TAB_KEYWORDS: Record<string, string> = {
+    notifications: 'alerts unread log audit security activity',
+    team: 'members staff executives roster bio',
+    directory: 'profiles contacts staff list',
+    'staff-id-cards': 'badge employee id card generate download',
+    rbac: 'permissions roles security access matrix',
+    keys: 'admins logins super admin access authorized',
+    'admin-hr-ai': 'gemini chat assistant tokens hr prompt',
+    'email-inbox': 'gmail mail received messages reply',
+    history: 'sent scheduled emails log campaign',
+    'notifications-admin': 'broadcast push send alert',
+    subscribers: 'newsletter emails unsubscribe export',
+    'google-group': 'mailing list exclude sync members',
+    'people-directory': 'gdpr remove delete search person email phone',
+    'birthday-wishes': 'dob cupcake greetings schedule mail midnight',
+    'support-contributions': 'donations payments tips razorpay',
+    'payment-links': 'razorpay checkout url billing link',
+    'payment-management': 'transactions refunds payouts invoices',
+    'support-tickets': 'helpdesk issues queries user support',
+    inquiries: 'contact form leads messages clients',
+    reviews: 'testimonials ratings feedback approve',
+    'call-bookings': 'meetings calendar slots zoom schedule',
+    partners: 'companies logos marquee enterprise clients',
+    opportunities: 'jobs careers hiring roles apply whatsapp',
+    referrals: 'referral links invites rewards',
+    shortener: 'short url redirect links clicks',
+    'qr-studio': 'qr code scan generate download',
+    invoices: 'bills tax pdf receipts client',
+    'private-documents': 'nda contracts vault files secure',
+    'talent-pools': 'polls voting surveys trueface results',
+    'talent-network': 'contributors registered profiles dob hub',
+    'talent-teams': 'groups squads cohorts members',
+    datasets: 'files folders media portfolio storage',
+    announcements: 'banner notice popup update',
+    telemetry: 'site settings brand logo schedule festival christmas',
+    portfolio: 'company showcase projects info',
+    'image-sitemap': 'seo poster cloudinary google images sitemap',
+  };
+
+  const activeTabSearchMeta: { label: string; count: number; placeholder: string } | null =
+    activeTab === 'team'
+      ? { label: 'Team Roster', count: filteredTeam.length, placeholder: 'Search team or jump to page...' }
+      : activeTab === 'opportunities'
+      ? { label: 'Program Opportunities', count: oppFilteredTotal || opportunitiesList.length, placeholder: 'Search opportunities or jump...' }
+      : activeTab === 'inquiries'
+      ? { label: 'Contact Inquiries', count: filteredInquiries.length, placeholder: 'Filter inquiries or jump...' }
+      : activeTab === 'partners'
+      ? { label: 'Enterprise Partners', count: filteredPartners.length, placeholder: 'Filter partners or jump...' }
+      : activeTab === 'keys'
+      ? { label: 'Authorized Admins', count: filteredAuthorizedEmails.length, placeholder: 'Filter admins or jump...' }
+      : null;
+
+  const hybridSearchPlaceholder =
+    activeTabSearchMeta?.placeholder || 'Jump to any page (e.g. pool, logo, email)...';
+
+  const allSearchablePages = navGroups.flatMap((g) =>
+    g.items.map((item) => ({
+      ...item,
+      group: g.group,
+      keywords: ADMIN_TAB_KEYWORDS[item.id] || '',
+    }))
+  );
+
+  const FEATURED_SHORTCUT_IDS = ['people-directory', 'opportunities', 'email-inbox', 'talent-pools', 'telemetry', 'notifications'];
+
+  const hybridPageMatches = normalizedGlobalQuery
+    ? allSearchablePages
+        .filter((item) => {
+          const hay = `${item.name} ${item.group} ${item.id} ${item.keywords}`.toLowerCase();
+          return normalizedGlobalQuery.split(/\s+/).every((token) => hay.includes(token));
+        })
+        .slice(0, 8)
+    : allSearchablePages.filter((item) => FEATURED_SHORTCUT_IDS.includes(item.id));
+
+  const hybridQuickActions = [
+    {
+      id: 'action-profile',
+      label: 'Open My Admin Profile',
+      keywords: 'profile account photo online password',
+      badge: 'Action',
+      run: () => {
+        setIsDesktopSearchOpen(false);
+        setIsHeaderActionsOpen(false);
+        handleOpenProfileDrawer();
+      },
+    },
+    {
+      id: 'action-add-partner',
+      label: 'Add Partner Company',
+      keywords: 'partner add new company logo',
+      badge: 'Action',
+      run: () =>
+        handleHybridJump('partners', () => {
+          handleCreatePartner();
+        }),
+    },
+    {
+      id: 'action-brand-logo',
+      label: 'Manage Brand Logo & Schedules',
+      keywords: 'logo schedule festival christmas new year branding',
+      badge: 'Jump',
+      run: () => handleHybridJump('telemetry'),
+    },
+  ].filter((act) =>
+    normalizedGlobalQuery
+      ? `${act.label} ${act.keywords}`.toLowerCase().includes(normalizedGlobalQuery)
+      : false
+  );
+
+  const handleHybridJump = (tabId: AdminTabType, onAfterNavigate?: () => void) => {
+    setActiveTab(tabId);
+    setSearchQuery('');
+    setIsDesktopSearchOpen(false);
+    setIsHeaderActionsOpen(false);
+    setIsNotificationsOpen(false);
+    mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    if (onAfterNavigate) {
+      setTimeout(onAfterNavigate, 60);
+    }
+  };
+
+  const handleHybridSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, isMobile: boolean) => {
+    if (e.key === 'Escape') {
+      setIsDesktopSearchOpen(false);
+      if (isMobile) setIsHeaderActionsOpen(false);
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (activeTabSearchMeta && normalizedGlobalQuery) {
+        setIsDesktopSearchOpen(false);
+        if (isMobile) setIsHeaderActionsOpen(false);
+        return;
+      }
+      if (hybridPageMatches.length > 0) {
+        handleHybridJump(hybridPageMatches[0].id as AdminTabType);
+      } else if (hybridQuickActions.length > 0) {
+        hybridQuickActions[0].run();
+      }
+    }
+  };
+
+  const renderHybridSearchBody = (isMobile: boolean) => (
+    <div className="space-y-2 font-mono text-xs">
+      {/* Context Status Banner */}
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#121622] border border-white/10 text-[10px]">
+        {activeTabSearchMeta && normalizedGlobalQuery ? (
+          <>
+            <span className="text-emerald-300 truncate">
+              Filtering <strong>{activeTabSearchMeta.label}</strong> ({activeTabSearchMeta.count})
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setIsDesktopSearchOpen(false);
+                if (isMobile) setIsHeaderActionsOpen(false);
+              }}
+              className="text-cyan-400 hover:text-cyan-300 font-bold shrink-0 cursor-pointer"
+            >
+              Done
+            </button>
+          </>
+        ) : (
+          <span className="text-slate-400 truncate">
+            {normalizedGlobalQuery
+              ? 'Quick Jump across 35+ Admin Pages'
+              : activeTabSearchMeta
+              ? `Type to filter ${activeTabSearchMeta.label} or jump:`
+              : 'Quick Shortcuts — Jump to any page:'}
+          </span>
+        )}
+      </div>
+
+      {/* Matching Pages */}
+      {hybridPageMatches.length === 0 && hybridQuickActions.length === 0 ? (
+        <div className="py-3 px-2 text-center text-[11px] text-slate-400">
+          No admin pages match "{searchQuery.trim()}"
+        </div>
+      ) : (
+        <div className={`space-y-1 overflow-y-auto pr-0.5 custom-scrollbar ${isMobile ? 'max-h-44' : 'max-h-72'}`}>
+          {hybridPageMatches.map((item) => {
+            const IconComp = item.icon;
+            const isCurrent = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleHybridJump(item.id as AdminTabType)}
+                className={`w-full px-2.5 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  isCurrent
+                    ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-200'
+                    : 'bg-[#121622] hover:bg-[#192033] border-white/[0.07] text-slate-200'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <IconComp className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <span className="truncate font-sans text-xs font-semibold">{item.name}</span>
+                </span>
+                <span className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-[9px] text-slate-500 uppercase hidden sm:inline">{item.group}</span>
+                  {item.count !== undefined && (
+                    <span className="px-1.5 py-0.5 rounded-md bg-white/5 border border-white/10 text-[9px] text-cyan-300">
+                      {item.count}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+
+          {hybridQuickActions.map((act) => (
+            <button
+              key={act.id}
+              type="button"
+              onClick={act.run}
+              className="w-full px-2.5 py-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-200 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Sparkles className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                <span className="truncate font-sans text-xs font-semibold">{act.label}</span>
+              </span>
+              <span className="px-1.5 py-0.5 rounded-md bg-purple-500/20 text-[9px] text-purple-300 shrink-0">
+                {act.badge}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="h-screen bg-[#030304] text-slate-200 flex relative z-50 font-sans overflow-hidden w-full">
       {/* 1. DESKTOP 3-SECTION FIXED SIDEBAR PANEL */}
@@ -3412,24 +3734,31 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
               exit={{ translateX: '-100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-64 h-full bg-[#0a0b10] border-r border-white/5 p-5 flex flex-col justify-between"
+              style={{ backgroundColor: '#0a0b10', paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)' }}
+              className="w-72 max-w-[82vw] h-full bg-[#0a0b10] border-r border-white/10 flex flex-col justify-between overflow-hidden"
             >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-white/5">
-                  <div className="flex items-center gap-2">
-                    <img src="/assets/logo.png" alt="Logo" className="w-8 h-8 object-cover rounded-xl bg-white p-0.5" />
-                    <div>
-                      <h2 className="text-xs font-bold text-white font-display uppercase tracking-wider">Zenemoo</h2>
-                      <p className="text-[9px] font-mono text-cyan-400">Admin Control Center</p>
+              {/* Safe-Area Status Bar Separation Cap (clears Android notification bar / notch) */}
+              <div
+                className="shrink-0 bg-[#050608] border-b border-white/[0.08]"
+                style={{ height: 'calc(var(--sat, env(safe-area-inset-top, 0px)) + 0.25rem)' }}
+              />
+
+              <div className="flex-1 min-h-0 flex flex-col px-4 py-3.5 gap-3.5 overflow-hidden">
+                <div className="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <img src="/assets/logo.png" alt="Logo" className="w-8 h-8 object-cover rounded-xl bg-white p-0.5 shrink-0" />
+                    <div className="min-w-0">
+                      <h2 className="text-xs font-bold text-white font-display uppercase tracking-wider truncate">Zenemoo</h2>
+                      <p className="text-[9px] font-mono text-cyan-400 truncate">Admin Control Center</p>
                     </div>
                   </div>
-                  <button onClick={() => setIsMobileMenuOpen(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+                  <button onClick={() => setIsMobileMenuOpen(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer shrink-0">
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
                 {/* Mobile Search Filter Input */}
-                <div className="relative">
+                <div className="relative shrink-0">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
@@ -3448,7 +3777,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                   )}
                 </div>
 
-                <nav className="space-y-4 overflow-y-auto max-h-[60vh] custom-scrollbar">
+                <nav className="flex-1 min-h-0 space-y-4 overflow-y-auto pr-1 custom-scrollbar">
                   {filteredNavGroups.length === 0 ? (
                     <div className="p-4 text-center text-xs font-mono text-slate-500 italic">
                       No items match "{sidebarSearchQuery}"
@@ -3519,7 +3848,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                   setIsMobileMenuOpen(false);
                   handleOpenProfileDrawer();
                 }}
-                className="p-3.5 border border-white/10 bg-gradient-to-r from-cyan-500/10 via-purple-500/10 to-transparent rounded-2xl flex items-center gap-3 hover:bg-white/[0.05] transition-all cursor-pointer"
+                className="mx-4 mt-2 p-3.5 border border-white/10 bg-gradient-to-r from-cyan-500/10 via-purple-500/10 to-transparent rounded-2xl flex items-center gap-3 hover:bg-white/[0.05] transition-all cursor-pointer shrink-0"
               >
                 <div className="relative shrink-0">
                   <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-purple-600 p-[1.5px] overflow-hidden">
@@ -3575,9 +3904,9 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       </AnimatePresence>
 
       {/* 3. RIGHT VIEWPORT MAIN VIEW */}
-      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto overflow-x-hidden bg-[#030304]">
+      <div ref={mainScrollRef} className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto overflow-x-hidden bg-[#030304]">
         {/* Sticky Header Bar */}
-        <header className="sticky top-0 z-40 glass-header px-3 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2 sm:gap-3 w-full min-w-0">
+        <header ref={headerRef} className="sticky top-0 z-40 glass-header px-3 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2 sm:gap-3 w-full min-w-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             {/* Mobile Hamburger menu toggle */}
             <button
@@ -3605,16 +3934,69 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
             </div>
           </div>
 
-          {/* Quick Search bar */}
-          <div className="relative hidden lg:block w-64 shrink-0">
+          {/* Desktop Hybrid Search & Quick Jump bar */}
+          <div ref={desktopSearchRef} className="relative hidden lg:block w-72 shrink-0">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
             <input
               type="text"
-              placeholder="Filter list records..."
+              placeholder={hybridSearchPlaceholder}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-white/5 bg-white/[0.02] focus:outline-none focus:border-cyan-500/50 text-white placeholder-slate-500 transition-all font-mono"
+              onFocus={() => {
+                syncDropdownTop();
+                setIsNotificationsOpen(false);
+                setIsDesktopSearchOpen(true);
+              }}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (!isDesktopSearchOpen) {
+                  syncDropdownTop();
+                  setIsDesktopSearchOpen(true);
+                }
+              }}
+              onKeyDown={(e) => handleHybridSearchKeyDown(e, false)}
+              className="w-full pl-10 pr-8 py-2 text-xs rounded-xl border border-white/10 bg-white/[0.03] focus:outline-none focus:border-cyan-500/50 text-white placeholder-slate-500 transition-all font-mono"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+
+            {typeof document !== 'undefined' && createPortal(
+              <AnimatePresence>
+                {isDesktopSearchOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-[240] bg-black/25 hidden lg:block"
+                      onClick={() => setIsDesktopSearchOpen(false)}
+                      onWheel={() => setIsDesktopSearchOpen(false)}
+                    />
+                    <motion.div
+                      ref={desktopSearchPanelRef}
+                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                      transition={{ duration: 0.14 }}
+                      style={{
+                        top: `${desktopSearchPos.top}px`,
+                        left: `${desktopSearchPos.left}px`,
+                        width: `${desktopSearchPos.width}px`,
+                        backgroundColor: '#0a0c12',
+                      }}
+                      className="fixed rounded-2xl border border-white/15 bg-[#0a0c12] shadow-[0_24px_60px_rgba(0,0,0,0.92)] p-3 z-[250] hidden lg:block"
+                    >
+                      {renderHybridSearchBody(false)}
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>,
+              document.body
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
@@ -3629,6 +4011,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
               <button
                 type="button"
                 onClick={() => {
+                  syncDropdownTop();
                   setIsHeaderActionsOpen(false);
                   setIsNotificationsOpen(!isNotificationsOpen);
                 }}
@@ -3644,139 +4027,148 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                 )}
               </button>
 
-              {/* Redesigned Notification Dropdown Menu */}
-              <AnimatePresence>
-                {isNotificationsOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setIsNotificationsOpen(false)} />
-                    <motion.div
-                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                      transition={{ duration: 0.15 }}
-                      className="fixed inset-x-2 top-16 max-w-sm mx-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 rounded-2xl border border-white/10 bg-[#0a0b10]/95 backdrop-blur-xl shadow-2xl p-4 space-y-3 z-50 overflow-hidden font-sans"
-                    >
-                      {/* Dropdown Header */}
-                      <div className="flex items-center justify-between pb-2.5 border-b border-white/10 font-mono text-[10px]">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-white font-display">Notifications</span>
-                          {unreadNotifications.length > 0 && (
-                            <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/30">
-                              {unreadNotifications.length} Unread
-                            </span>
+              {/* Redesigned Notification Dropdown Menu (Portaled above sticky header & page content) */}
+              {typeof document !== 'undefined' && createPortal(
+                <AnimatePresence>
+                  {isNotificationsOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[240] bg-black/45"
+                        onClick={() => setIsNotificationsOpen(false)}
+                        onWheel={() => setIsNotificationsOpen(false)}
+                        onTouchMove={() => setIsNotificationsOpen(false)}
+                      />
+                      <motion.div
+                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                        transition={{ duration: 0.15 }}
+                        style={{ top: `${dropdownTopPx}px`, backgroundColor: '#0a0c12' }}
+                        className="fixed inset-x-2 sm:inset-x-auto sm:right-6 max-w-sm sm:max-w-none mx-auto sm:mx-0 sm:w-96 rounded-2xl border border-white/15 bg-[#0a0c12] shadow-[0_24px_60px_rgba(0,0,0,0.92)] p-4 space-y-3 z-[250] overflow-hidden font-sans"
+                      >
+                        {/* Dropdown Header */}
+                        <div className="flex items-center justify-between pb-2.5 border-b border-white/10 font-mono text-[10px]">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-white font-display">Notifications</span>
+                            {unreadNotifications.length > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/30">
+                                {unreadNotifications.length} Unread
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-[10px]">
+                            {unreadNotifications.length > 0 && (
+                              <button
+                                onClick={handleMarkAllNotificationsRead}
+                                className="text-cyan-400 hover:text-cyan-300 hover:underline cursor-pointer transition-colors"
+                              >
+                                Mark All Read
+                              </button>
+                            )}
+                            <button
+                              onClick={() => {
+                                setActiveTab('notifications');
+                                setIsNotificationsOpen(false);
+                              }}
+                              className="text-slate-400 hover:text-white hover:underline cursor-pointer transition-colors"
+                            >
+                              View All
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Dropdown Items list */}
+                        <div ref={notifScrollRef} className="max-h-80 overflow-y-auto space-y-2 pr-1 custom-scrollbar overscroll-contain">
+                          {compiledNotifications.length === 0 ? (
+                            <div className="py-8 text-center text-slate-500 text-xs font-mono">
+                              No system notifications found.
+                            </div>
+                          ) : (
+                            compiledNotifications.map((notif) => {
+                              const isRead = readNotifications.includes(notif.id);
+                              return (
+                                <div
+                                  key={notif.id}
+                                  onClick={() => {
+                                    if (!isRead) {
+                                      const nextRead = [...readNotifications, notif.id];
+                                      setReadNotifications(nextRead);
+                                      localStorage.setItem('zenemoo_read_notifications', JSON.stringify(nextRead));
+                                    }
+                                    const t = (notif.type || '').toLowerCase();
+                                    if (t.includes('booking') || t.includes('meet') || (notif.url && notif.url.includes('call-bookings'))) {
+                                      setActiveTab('call-bookings');
+                                      setIsNotificationsOpen(false);
+                                    } else if (t.includes('email_received') || (notif.url && notif.url.includes('email-inbox'))) {
+                                      setActiveTab('email-inbox');
+                                      setIsNotificationsOpen(false);
+                                    } else if (t === 'inquiry') {
+                                      setActiveTab('inquiries');
+                                      setIsNotificationsOpen(false);
+                                    } else if (t === 'subscriber') {
+                                      setActiveTab('subscribers');
+                                      setIsNotificationsOpen(false);
+                                    } else if (t === 'application') {
+                                      setActiveTab('opportunities');
+                                      setIsNotificationsOpen(false);
+                                    } else if (t === 'partner') {
+                                      setActiveTab('partners');
+                                      setIsNotificationsOpen(false);
+                                    } else if (t === 'login' || t === 'security') {
+                                      setActiveTab('keys');
+                                      setIsNotificationsOpen(false);
+                                    }
+                                  }}
+                                  className={`p-3 rounded-xl border text-xs transition-all hover:bg-white/[0.04] cursor-pointer flex gap-3 relative ${
+                                    isRead ? 'border-white/5 opacity-60 bg-[#0d1018]' : 'border-cyan-500/25 bg-[#0f1622] text-white shadow-sm'
+                                  }`}
+                                >
+                                  {/* Left Unread indicator dot */}
+                                  {!isRead && (
+                                    <span className="absolute top-3.5 right-3 w-2 h-2 rounded-full bg-cyan-400 shadow-sm shadow-cyan-400/50 animate-pulse" />
+                                  )}
+                                  
+                                  <div className="text-base shrink-0 mt-0.5 p-2 rounded-lg bg-white/5 border border-white/5">
+                                    {notif.type === 'inquiry' && '📩'}
+                                    {notif.type === 'subscriber' && '📬'}
+                                    {notif.type === 'application' && '💼'}
+                                    {notif.type === 'partner' && '🏢'}
+                                    {notif.type === 'login' && '🔐'}
+                                    {notif.type === 'security' && '🔑'}
+                                    {notif.type === 'cloudinary' && '🖼️'}
+                                    {(notif.type.includes('booking') || notif.type.includes('meet')) && '📅'}
+                                    {notif.type.includes('email') && '⚠️'}
+                                    {!['inquiry', 'subscriber', 'application', 'partner', 'login', 'security', 'cloudinary'].includes(notif.type) && !notif.type.includes('booking') && !notif.type.includes('meet') && !notif.type.includes('email') && '🔔'}
+                                  </div>
+                                  <div className="space-y-0.5 min-w-0 flex-1">
+                                    <div className="font-bold text-white leading-snug">{notif.title}</div>
+                                    <div className="text-slate-300 text-[11px] leading-relaxed truncate">{notif.description}</div>
+                                    <div className="text-cyan-400/80 text-[9px] font-mono mt-1 font-bold">{getRelativeTimeString(notif.timestamp)}</div>
+                                  </div>
+                                </div>
+                              );
+                            })
                           )}
                         </div>
-                        <div className="flex items-center gap-2 text-[10px]">
-                          {unreadNotifications.length > 0 && (
-                            <button
-                              onClick={handleMarkAllNotificationsRead}
-                              className="text-cyan-400 hover:text-cyan-300 hover:underline cursor-pointer transition-colors"
-                            >
-                              Mark All Read
-                            </button>
-                          )}
+
+                        {/* Dropdown Footer */}
+                        <div className="pt-2 border-t border-white/10 text-center">
                           <button
                             onClick={() => {
                               setActiveTab('notifications');
                               setIsNotificationsOpen(false);
                             }}
-                            className="text-slate-400 hover:text-white hover:underline cursor-pointer transition-colors"
+                            className="text-[11px] font-mono text-cyan-400 hover:text-cyan-300 font-bold hover:underline cursor-pointer w-full text-center py-1 flex items-center justify-center gap-1"
                           >
-                            View All
+                            View All Notifications in Main Panel &rarr;
                           </button>
                         </div>
-                      </div>
-
-                      {/* Dropdown Items list */}
-                      <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
-                        {compiledNotifications.length === 0 ? (
-                          <div className="py-8 text-center text-slate-500 text-xs font-mono">
-                            No system notifications found.
-                          </div>
-                        ) : (
-                          compiledNotifications.map((notif) => {
-                            const isRead = readNotifications.includes(notif.id);
-                            return (
-                              <div
-                                key={notif.id}
-                                onClick={() => {
-                                  if (!isRead) {
-                                    const nextRead = [...readNotifications, notif.id];
-                                    setReadNotifications(nextRead);
-                                    localStorage.setItem('zenemoo_read_notifications', JSON.stringify(nextRead));
-                                  }
-                                  const t = (notif.type || '').toLowerCase();
-                                  if (t.includes('booking') || t.includes('meet') || (notif.url && notif.url.includes('call-bookings'))) {
-                                    setActiveTab('call-bookings');
-                                    setIsNotificationsOpen(false);
-                                  } else if (t.includes('email_received') || (notif.url && notif.url.includes('email-inbox'))) {
-                                    setActiveTab('email-inbox');
-                                    setIsNotificationsOpen(false);
-                                  } else if (t === 'inquiry') {
-                                    setActiveTab('inquiries');
-                                    setIsNotificationsOpen(false);
-                                  } else if (t === 'subscriber') {
-                                    setActiveTab('subscribers');
-                                    setIsNotificationsOpen(false);
-                                  } else if (t === 'application') {
-                                    setActiveTab('opportunities');
-                                    setIsNotificationsOpen(false);
-                                  } else if (t === 'partner') {
-                                    setActiveTab('partners');
-                                    setIsNotificationsOpen(false);
-                                  } else if (t === 'login' || t === 'security') {
-                                    setActiveTab('keys');
-                                    setIsNotificationsOpen(false);
-                                  }
-                                }}
-                                className={`p-3 rounded-xl border text-xs transition-all hover:bg-white/[0.04] cursor-pointer flex gap-3 relative ${
-                                  isRead ? 'border-white/5 opacity-60 bg-white/[0.01]' : 'border-cyan-500/20 bg-cyan-500/[0.03] text-white shadow-sm'
-                                }`}
-                              >
-                                {/* Left Unread indicator dot */}
-                                {!isRead && (
-                                  <span className="absolute top-3.5 right-3 w-2 h-2 rounded-full bg-cyan-400 shadow-sm shadow-cyan-400/50 animate-pulse" />
-                                )}
-                                
-                                <div className="text-base shrink-0 mt-0.5 p-2 rounded-lg bg-white/5 border border-white/5">
-                                  {notif.type === 'inquiry' && '📩'}
-                                  {notif.type === 'subscriber' && '📬'}
-                                  {notif.type === 'application' && '💼'}
-                                  {notif.type === 'partner' && '🏢'}
-                                  {notif.type === 'login' && '🔐'}
-                                  {notif.type === 'security' && '🔑'}
-                                  {notif.type === 'cloudinary' && '🖼️'}
-                                  {(notif.type.includes('booking') || notif.type.includes('meet')) && '📅'}
-                                  {notif.type.includes('email') && '⚠️'}
-                                  {!['inquiry', 'subscriber', 'application', 'partner', 'login', 'security', 'cloudinary'].includes(notif.type) && !notif.type.includes('booking') && !notif.type.includes('meet') && !notif.type.includes('email') && '🔔'}
-                                </div>
-                                <div className="space-y-0.5 min-w-0 flex-1">
-                                  <div className="font-bold text-white leading-snug">{notif.title}</div>
-                                  <div className="text-slate-300 text-[11px] leading-relaxed truncate">{notif.description}</div>
-                                  <div className="text-cyan-400/80 text-[9px] font-mono mt-1 font-bold">{getRelativeTimeString(notif.timestamp)}</div>
-                                </div>
-                              </div>
-                            );
-                          })
-                        )}
-                      </div>
-
-                      {/* Dropdown Footer */}
-                      <div className="pt-2 border-t border-white/10 text-center">
-                        <button
-                          onClick={() => {
-                            setActiveTab('notifications');
-                            setIsNotificationsOpen(false);
-                          }}
-                          className="text-[11px] font-mono text-cyan-400 hover:text-cyan-300 font-bold hover:underline cursor-pointer w-full text-center py-1 flex items-center justify-center gap-1"
-                        >
-                          View All Notifications in Main Panel &rarr;
-                        </button>
-                      </div>
-                    </motion.div>
-                  </>
-                )}
-              </AnimatePresence>
+                      </motion.div>
+                    </>
+                  )}
+                </AnimatePresence>,
+                document.body
+              )}
             </div>
             
             <button
@@ -3802,6 +4194,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
               <button
                 type="button"
                 onClick={() => {
+                  syncDropdownTop();
                   setIsNotificationsOpen(false);
                   setIsHeaderActionsOpen(!isHeaderActionsOpen);
                 }}
@@ -3811,83 +4204,95 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                 {isHeaderActionsOpen ? <X className="w-4 h-4 text-cyan-400" /> : <MoreVertical className="w-4 h-4" />}
               </button>
 
-              <AnimatePresence>
-                {isHeaderActionsOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setIsHeaderActionsOpen(false)} />
-                    <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                      transition={{ duration: 0.14 }}
-                      className="fixed inset-x-3 top-16 rounded-2xl border border-white/15 bg-[#0a0b10]/98 backdrop-blur-2xl shadow-2xl p-3.5 space-y-2.5 z-50 font-mono text-xs"
-                    >
-                      <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
-                        <input
-                          type="text"
-                          placeholder="Filter list records..."
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-white/10 bg-white/[0.04] focus:outline-none focus:border-cyan-500/50 text-white placeholder-slate-500"
-                        />
-                        {searchQuery && (
-                          <button
-                            type="button"
-                            onClick={() => setSearchQuery('')}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-1.5 pt-1 border-t border-white/10">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsHeaderActionsOpen(false);
-                            handleOpenProfileDrawer();
-                          }}
-                          className="w-full px-3 py-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 text-slate-200 flex items-center justify-between cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2 truncate">
-                            <User className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                            <span className="truncate">{adminProfile?.name || adminEmail.split('@')[0]}</span>
-                          </span>
-                          <span className="text-[10px] text-emerald-400 shrink-0">● Online</span>
-                        </button>
-
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsHeaderActionsOpen(false);
-                              onExit();
-                            }}
-                            className="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <ArrowLeft className="w-3.5 h-3.5 text-cyan-400" />
-                            <span>Exit Site</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsHeaderActionsOpen(false);
-                              handleLogoutClick();
-                            }}
-                            className="px-3 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <LogOut className="w-3.5 h-3.5" />
-                            <span>Logout</span>
-                          </button>
+              {typeof document !== 'undefined' && createPortal(
+                <AnimatePresence>
+                  {isHeaderActionsOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[240] bg-black/50 sm:hidden"
+                        onClick={() => setIsHeaderActionsOpen(false)}
+                        onWheel={() => setIsHeaderActionsOpen(false)}
+                        onTouchMove={() => setIsHeaderActionsOpen(false)}
+                      />
+                      <motion.div
+                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                        transition={{ duration: 0.14 }}
+                        style={{ top: `${dropdownTopPx}px`, backgroundColor: '#0a0c12' }}
+                        className="fixed inset-x-3 rounded-2xl border border-white/15 bg-[#0a0c12] shadow-[0_24px_60px_rgba(0,0,0,0.92)] p-3.5 space-y-2.5 z-[250] font-mono text-xs sm:hidden"
+                      >
+                        <div className="relative">
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+                          <input
+                            type="text"
+                            placeholder={hybridSearchPlaceholder}
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            onKeyDown={(e) => handleHybridSearchKeyDown(e, true)}
+                            className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-white/10 bg-[#121622] focus:outline-none focus:border-cyan-500/50 text-white placeholder-slate-500"
+                          />
+                          {searchQuery && (
+                            <button
+                              type="button"
+                              onClick={() => setSearchQuery('')}
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
-                      </div>
-                    </motion.div>
-                  </>
-                )}
-              </AnimatePresence>
+
+                        {renderHybridSearchBody(true)}
+
+                        <div className="grid grid-cols-1 gap-1.5 pt-1 border-t border-white/10">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsHeaderActionsOpen(false);
+                              handleOpenProfileDrawer();
+                            }}
+                            className="w-full px-3 py-2.5 rounded-xl bg-[#121622] hover:bg-[#191f2f] border border-white/10 text-slate-200 flex items-center justify-between cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2 truncate">
+                              <User className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                              <span className="truncate">{adminProfile?.name || adminEmail.split('@')[0]}</span>
+                            </span>
+                            <span className="text-[10px] text-emerald-400 shrink-0">● Online</span>
+                          </button>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsHeaderActionsOpen(false);
+                                onExit();
+                              }}
+                              className="px-3 py-2.5 rounded-xl bg-[#121622] hover:bg-[#191f2f] border border-white/10 text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <ArrowLeft className="w-3.5 h-3.5 text-cyan-400" />
+                              <span>Exit Site</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsHeaderActionsOpen(false);
+                                handleLogoutClick();
+                              }}
+                              className="px-3 py-2.5 rounded-xl bg-[#241016] hover:bg-[#31151d] border border-red-500/30 text-red-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <LogOut className="w-3.5 h-3.5" />
+                              <span>Logout</span>
+                            </button>
+                          </div>
+                        </div>
+                      </motion.div>
+                    </>
+                  )}
+                </AnimatePresence>,
+                document.body
+              )}
             </div>
           </div>
         </header>
@@ -5773,17 +6178,30 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
             )}
 
             {/* Partners Cards Grid */}
-            {partnersList.length === 0 ? (
+            {filteredPartners.length === 0 ? (
               <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
                 <Handshake className="w-10 h-10 text-slate-500 mx-auto" />
-                <h4 className="text-base font-bold text-white">No Partner Companies Added Yet</h4>
+                <h4 className="text-base font-bold text-white">
+                  {partnersList.length === 0 ? 'No Partner Companies Added Yet' : 'No Matching Partner Companies'}
+                </h4>
                 <p className="text-xs font-mono text-slate-400">
-                  Click "Add Partner Company" above to add partner records. They will appear live in the website marquee slider once created.
+                  {partnersList.length === 0
+                    ? 'Click "Add Partner Company" above to add partner records. They will appear live in the website marquee slider once created.'
+                    : `No partners match "${searchQuery}".`}
                 </p>
+                {partnersList.length > 0 && searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-mono text-cyan-300 cursor-pointer"
+                  >
+                    Clear Filter
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {partnersList.map((p) => (
+                {filteredPartners.map((p) => (
                 <div
                   key={p.id}
                   className={`glass-panel p-5 rounded-2xl border transition-all space-y-4 flex flex-col justify-between ${
@@ -6301,17 +6719,30 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
               />
             </div>
 
-            {inquiries.length === 0 ? (
+            {filteredInquiries.length === 0 ? (
               <div className="glass-panel p-12 text-center rounded-3xl border border-white/10 space-y-3">
                 <MessageSquare className="w-10 h-10 text-slate-500 mx-auto" />
-                <h4 className="text-base font-bold text-white">No Contact Inquiries Yet</h4>
+                <h4 className="text-base font-bold text-white">
+                  {inquiries.length === 0 ? 'No Contact Inquiries Yet' : 'No Matching Inquiries Found'}
+                </h4>
                 <p className="text-xs font-mono text-slate-400">
-                  Submissions from the public website contact form will appear here automatically.
+                  {inquiries.length === 0
+                    ? 'Submissions from the public website contact form will appear here automatically.'
+                    : `No inquiries match "${searchQuery}".`}
                 </p>
+                {inquiries.length > 0 && searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-mono text-cyan-300 cursor-pointer"
+                  >
+                    Clear Filter
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {inquiries.map((inq) => {
+                {filteredInquiries.map((inq) => {
                   const code =
                     inq.inquiry_code ||
                     (inq as any).inquiry_id ||
@@ -8038,7 +8469,23 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5 text-slate-200">
-                    {authorizedEmails.map((acc) => (
+                    {filteredAuthorizedEmails.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="p-8 text-center text-slate-400">
+                          No authorized administrators match "{searchQuery}".
+                          {searchQuery && (
+                            <button
+                              type="button"
+                              onClick={() => setSearchQuery('')}
+                              className="ml-2 text-cyan-400 hover:underline cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredAuthorizedEmails.map((acc) => (
                       <tr key={acc.id} className="hover:bg-white/[0.02]">
                         <td className="p-3.5">
                           <div className="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-purple-600 p-[1.5px] shrink-0 overflow-hidden">
@@ -8151,7 +8598,8 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                           </button>
                         </td>
                       </tr>
-                    ))}
+                    ))
+                    )}
                   </tbody>
                 </table>
               </div>
