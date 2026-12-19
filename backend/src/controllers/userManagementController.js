@@ -2,6 +2,12 @@ import bcrypt from 'bcryptjs';
 import { supabaseService } from '../services/supabaseService.js';
 import { supabase } from '../config/supabase.js';
 import { invalidateUserRoleCache } from '../middleware/rbacMiddleware.js';
+import { sendMailViaBrevo, validateEmail } from '../services/emailService.js';
+import {
+  generateWelcomeCredentialsEmailHtml,
+  formatPortalRoleLabel,
+} from '../services/welcomeCredentialsEmailTemplate.js';
+import { parseAllowedSendersList, resolveCallerSenderPermissions } from '../utils/senderAccessHelper.js';
 
 // Fallback in-memory user account cache if DB table is pending creation
 export const memoryUserAccounts = [];
@@ -378,6 +384,125 @@ export const deleteUserAccess = async (req, res, next) => {
     res.json({
       success: true,
       message: 'Portal access revoked successfully. The employee record remains in the Team Roster.',
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * 7. POST /api/users/:id/send-credentials-email
+ * Send (or preview) a professional Welcome & Login Credentials email from noreply@zenemoo.in for Team/HR portal users
+ */
+export const sendUserCredentialsEmail = async (req, res, next) => {
+  try {
+    const permissions = await resolveCallerSenderPermissions(req);
+    if (!permissions.isFullAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Only Super Admin or Administrator can send login credential emails.',
+      });
+    }
+
+    const { id } = req.params;
+    const {
+      temporaryPassword = '',
+      recipientEmail = '',
+      customNote = '',
+      previewOnly = false,
+    } = req.body || {};
+
+    let account = null;
+    if (supabase) {
+      try {
+        const { data } = await supabase.from('user_accounts').select('*').eq('id', id).maybeSingle();
+        if (data) account = data;
+      } catch (_) {}
+    }
+    if (!account) {
+      account = memoryUserAccounts.find((u) => String(u.id) === String(id)) || null;
+    }
+
+    if (!account) {
+      return res.status(404).json({
+        success: false,
+        message: 'User access account not found.',
+      });
+    }
+
+    let member = null;
+    if (account.team_member_id) {
+      try {
+        member = await supabaseService.selectById('team', account.team_member_id);
+      } catch (_) {}
+    }
+
+    const targetEmail = String(recipientEmail || member?.email || account.email || '').trim().toLowerCase();
+    if (!targetEmail || !validateEmail(targetEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'A valid recipient email address is required to send login details.',
+      });
+    }
+
+    const cleanRole = String(account.role || 'team_member').toLowerCase().trim();
+    const isHr = cleanRole === 'hr';
+    const portalType = isHr ? 'hr' : 'team';
+    const loginUrl = isHr ? 'https://www.zenemoo.in/hr-login' : 'https://www.zenemoo.in/team-login';
+    const roleLabel = formatPortalRoleLabel(cleanRole);
+    const displayName = member?.name || targetEmail.split('@')[0];
+    const employeeId =
+      member?.employee_id ||
+      (member?.id
+        ? `ZNM-${member.id.substring(0, 5).toUpperCase()}`
+        : account.team_member_id
+        ? `ZNM-${String(account.team_member_id).substring(0, 5).toUpperCase()}`
+        : `EMP-${String(member?.position || 1).padStart(3, '0')}`);
+
+    const assignedSenders = account.email_access ? parseAllowedSendersList(account.allowed_senders) : [];
+    const subject = `Welcome to Zenemoo — Your ${isHr ? 'HR Portal' : 'Team Portal'} Login Details (${employeeId})`;
+
+    const html = generateWelcomeCredentialsEmailHtml({
+      portalType,
+      name: displayName,
+      email: targetEmail,
+      roleLabel,
+      loginUrl,
+      employeeId,
+      temporaryPassword: String(temporaryPassword || '').trim() || 'Use your current password (or contact Admin to reset)',
+      assignedSenders,
+      customNote,
+    });
+
+    if (previewOnly) {
+      return res.json({
+        success: true,
+        preview: {
+          from: 'noreply@zenemoo.in',
+          to: targetEmail,
+          subject,
+          html,
+          loginUrl,
+          employeeId,
+          roleLabel,
+          portalType,
+          name: displayName,
+        },
+      });
+    }
+
+    const sendResult = await sendMailViaBrevo({
+      sender: 'Zenemoo Security & Onboarding <noreply@zenemoo.in>',
+      recipients: [targetEmail],
+      subject,
+      html,
+    });
+
+    return res.json({
+      success: true,
+      message: `Welcome & login credentials sent to ${targetEmail} from noreply@zenemoo.in.`,
+      messageId: sendResult?.messageId || null,
+      sentTo: targetEmail,
     });
   } catch (err) {
     next(err);

@@ -15,6 +15,7 @@ import {
   getAuthorizedAdminEmails,
   upsertAuthorizedAdminEmail,
   deleteAuthorizedAdminEmail,
+  sendAuthorizedAdminWelcomeEmail,
 } from '../controllers/authController.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { verifyToken, requireRole } from '../middleware/rbacMiddleware.js';
@@ -35,6 +36,7 @@ router.get('/audit-logs', verifyToken, requireRole(['admin']), getAuditLogs);
 // Authorized Admin Emails Management (Admin Only)
 router.get('/authorized-emails', verifyToken, requireRole(['admin']), getAuthorizedAdminEmails);
 router.post('/authorized-emails', verifyToken, requireRole(['admin']), upsertAuthorizedAdminEmail);
+router.post('/authorized-emails/send-welcome', verifyToken, requireRole(['admin']), sendAuthorizedAdminWelcomeEmail);
 router.delete('/authorized-emails/:idOrEmail', verifyToken, requireRole(['admin']), deleteAuthorizedAdminEmail);
 
 // Password Recovery Workflows

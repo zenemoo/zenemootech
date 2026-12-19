@@ -49,6 +49,7 @@ import { AdminPeopleDirectoryTab } from './AdminPeopleDirectoryTab';
 import { AdminBirthdayWishesTab } from './AdminBirthdayWishesTab';
 import { AdminEmailSettingsModal } from './AdminEmailSettingsModal';
 import { SenderEmailChecklistPicker } from './SenderEmailChecklistPicker';
+import { SendLoginCredentialsModal, CredentialShareTarget } from './SendLoginCredentialsModal';
 import {
   CompanySenderRecord,
   FALLBACK_COMPANY_SENDERS,
@@ -427,6 +428,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const [newAuthNotesInput, setNewAuthNotesInput] = useState('');
   const [newAuthAvatarUrl, setNewAuthAvatarUrl] = useState('');
   const [newAuthAllowedSenders, setNewAuthAllowedSenders] = useState<string[]>([]);
+  const [credentialShareTarget, setCredentialShareTarget] = useState<CredentialShareTarget | null>(null);
   const [isSenderRegistryModalOpen, setIsSenderRegistryModalOpen] = useState(false);
   const [companySenderRecords, setCompanySenderRecords] = useState<CompanySenderRecord[]>(FALLBACK_COMPANY_SENDERS);
   const [isAuthAvatarUploading, setIsAuthAvatarUploading] = useState(false);
@@ -913,19 +915,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       selectedRosterMember.email ||
       `${selectedRosterMember.name.toLowerCase().replace(/\s+/g, '.')}@zenemoo.in`
     ).trim().toLowerCase();
+    const chosenPassword = grantPassword || 'Team@123';
+    const chosenAllowedSenders = grantEmailAccess ? grantAllowedSenders.join(',') : '';
+    let createdUserRecord: any = null;
 
     try {
       const res = await userManagementApi.grantAccess({
         team_member_id: selectedRosterMember.id,
         role: grantRole,
-        password: grantPassword || 'Team@123',
+        password: chosenPassword,
         status: 'active',
         email_access: grantEmailAccess,
         notification_access: grantNotificationAccess,
-        allowed_senders: grantEmailAccess ? grantAllowedSenders.join(',') : '',
+        allowed_senders: chosenAllowedSenders,
       });
 
       if (res.data && res.data.success) {
+        createdUserRecord = res.data.user || null;
         showStatus(`Granted ${grantRole.toUpperCase()} portal access for ${selectedRosterMember.name}!`);
       }
     } catch (err: any) {
@@ -934,6 +940,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
     } finally {
       await loadRbacUsers();
       setIsRbacModalOpen(false);
+      if (createdUserRecord?.id) {
+        setCredentialShareTarget({
+          mode: 'rbac',
+          id: createdUserRecord.id,
+          name: createdUserRecord.name || selectedRosterMember.name,
+          email: createdUserRecord.email || email,
+          role: grantRole,
+          employeeId: createdUserRecord.employee_id || selectedRosterMember.employee_id,
+          temporaryPassword: chosenPassword,
+          allowedSenders: chosenAllowedSenders,
+          isFreshlyCreated: true,
+        });
+      }
       setSelectedRosterMember(null);
       setRosterSearchQuery('');
       setGrantEmailAccess(false);
@@ -4869,6 +4888,25 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                                 <Edit className="w-3 h-3" /> Edit
                               </button>
                               <button
+                                onClick={() =>
+                                  setCredentialShareTarget({
+                                    mode: 'rbac',
+                                    id: user.id,
+                                    name: user.name,
+                                    email: user.email,
+                                    role: user.role,
+                                    employeeId: user.employee_id,
+                                    temporaryPassword: 'Team@123',
+                                    allowedSenders: user.email_access ? user.allowed_senders || '' : '',
+                                    isFreshlyCreated: false,
+                                  })
+                                }
+                                className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold cursor-pointer transition-all flex items-center gap-1"
+                                title="Send Portal Login Details via noreply@zenemoo.in"
+                              >
+                                <Send className="w-3 h-3" /> Send Login
+                              </button>
+                              <button
                                 onClick={() => handleResetUserPassword(user.id, user.name)}
                                 className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold cursor-pointer"
                                 title="Reset password to Team@123"
@@ -5033,6 +5071,28 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                         className="px-3 py-2 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold cursor-pointer flex items-center gap-1"
                       >
                         <Edit className="w-3.5 h-3.5" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const u = viewingRbacUser;
+                          setViewingRbacUser(null);
+                          setCredentialShareTarget({
+                            mode: 'rbac',
+                            id: u.id,
+                            name: u.name,
+                            email: u.email,
+                            role: u.role,
+                            employeeId: u.employee_id,
+                            temporaryPassword: 'Team@123',
+                            allowedSenders: u.email_access ? u.allowed_senders || '' : '',
+                            isFreshlyCreated: false,
+                          });
+                        }}
+                        className="px-3 py-2 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold cursor-pointer flex items-center gap-1"
+                        title="Send Portal Login Details"
+                      >
+                        <Send className="w-3.5 h-3.5" /> Send Login
                       </button>
                       <button
                         type="button"
@@ -8997,6 +9057,23 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                         </td>
                         <td className="p-3.5 text-right space-x-1.5">
                           <button
+                            type="button"
+                            onClick={() =>
+                              setCredentialShareTarget({
+                                mode: 'admin',
+                                name: acc.name || acc.email.split('@')[0],
+                                email: acc.email,
+                                role: acc.role,
+                                allowedSenders: acc.allowed_senders || '',
+                                isFreshlyCreated: false,
+                              })
+                            }
+                            className="p-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 cursor-pointer"
+                            title="Send Admin Login Details via noreply@zenemoo.in"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                          </button>
+                          <button
                             onClick={() => {
                               setEditingAuthAccount(acc);
                               setNewAuthEmailInput(acc.email);
@@ -9205,6 +9282,25 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                         className="px-3 py-2 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold cursor-pointer flex items-center gap-1"
                       >
                         <Edit className="w-3.5 h-3.5" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const acc = viewingAuthAdmin;
+                          setViewingAuthAdmin(null);
+                          setCredentialShareTarget({
+                            mode: 'admin',
+                            name: acc.name || acc.email.split('@')[0],
+                            email: acc.email,
+                            role: acc.role,
+                            allowedSenders: acc.allowed_senders || '',
+                            isFreshlyCreated: false,
+                          });
+                        }}
+                        className="px-3 py-2 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold cursor-pointer flex items-center gap-1"
+                        title="Send Admin Login Details"
+                      >
+                        <Send className="w-3.5 h-3.5" /> Send Login
                       </button>
                       <button
                         type="button"
@@ -9772,6 +9868,16 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                     }
                     setIsAddAuthModalOpen(false);
                     addToast('Account Saved', `Updated admin details & profile photo for ${cleanEmail}`, 'success');
+                    if (!editingAuthAccount) {
+                      setCredentialShareTarget({
+                        mode: 'admin',
+                        name: payload.name,
+                        email: cleanEmail,
+                        role: payload.role,
+                        allowedSenders: payload.allowed_senders,
+                        isFreshlyCreated: true,
+                      });
+                    }
                   } catch (err: any) {
                     addToast('Error', err.message || 'Failed to save admin', 'error');
                   } finally {
@@ -9959,6 +10065,13 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
         onClose={() => setIsSenderRegistryModalOpen(false)}
         addToast={addToast}
         onAddressesChanged={(updatedList) => setCompanySenderRecords(updatedList)}
+      />
+
+      {/* 8C. SEND WELCOME & LOGIN CREDENTIALS EMAIL MODAL */}
+      <SendLoginCredentialsModal
+        target={credentialShareTarget}
+        onClose={() => setCredentialShareTarget(null)}
+        addToast={addToast}
       />
 
       {/* 10. ENTERPRISE TOAST NOTIFICATION CONTAINER */}

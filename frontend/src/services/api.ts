@@ -260,6 +260,15 @@ export const adminEmailApi = {
   getAll: () => api.get('/auth/authorized-emails'),
   upsert: (data: any) => api.post('/auth/authorized-emails', data),
   delete: (idOrEmail: string) => api.delete(`/auth/authorized-emails/${encodeURIComponent(idOrEmail)}`),
+  sendWelcomeEmail: (data: {
+    email: string;
+    recipientEmail?: string;
+    name?: string;
+    role?: string;
+    allowed_senders?: string;
+    customNote?: string;
+    previewOnly?: boolean;
+  }) => api.post('/auth/authorized-emails/send-welcome', data),
 };
 
 // Contact APIs
@@ -729,6 +738,15 @@ export const userManagementApi = {
   getUsers: () => api.get('/users'),
   updateUser: (id: string, data: any) => api.put(`/users/${id}`, data),
   resetPassword: (id: string, newPassword?: string) => api.post(`/users/${id}/reset-password`, { newPassword }),
+  sendCredentialsEmail: (
+    id: string,
+    data: {
+      temporaryPassword?: string;
+      recipientEmail?: string;
+      customNote?: string;
+      previewOnly?: boolean;
+    }
+  ) => api.post(`/users/${encodeURIComponent(id)}/send-credentials-email`, data),
   deleteAccess: (id: string) => api.delete(`/users/${id}`),
 };
 

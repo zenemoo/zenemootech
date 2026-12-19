@@ -4,8 +4,13 @@ import crypto from 'crypto';
 import { supabase } from '../config/supabase.js';
 import { memoryUserAccounts } from './userManagementController.js';
 import { sendTelegramAlert, getClientIp, parseUserAgent, getApproximateLocation } from '../services/telegramService.js';
-import { sendMailViaBrevo } from '../services/emailService.js';
+import { sendMailViaBrevo, validateEmail } from '../services/emailService.js';
 import { generateAdminOtpEmailHtml } from '../services/adminOtpEmailTemplate.js';
+import {
+  generateWelcomeCredentialsEmailHtml,
+  formatPortalRoleLabel,
+} from '../services/welcomeCredentialsEmailTemplate.js';
+import { parseAllowedSendersList, resolveCallerSenderPermissions } from '../utils/senderAccessHelper.js';
 
 const getJwtSecret = () => {
   const secret = process.env.JWT_SECRET;
@@ -1688,6 +1693,111 @@ export const deleteAuthorizedAdminEmail = async (req, res, next) => {
     return res.json({
       success: true,
       message: 'Authorized administrator deleted successfully.',
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * 13. POST /api/auth/authorized-emails/send-welcome
+ * Send (or preview) Welcome & Admin Portal Login Details from noreply@zenemoo.in
+ */
+export const sendAuthorizedAdminWelcomeEmail = async (req, res, next) => {
+  try {
+    const permissions = await resolveCallerSenderPermissions(req);
+    if (!permissions.isFullAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Only Super Admin or Administrator can send admin welcome emails.',
+      });
+    }
+
+    const {
+      email,
+      recipientEmail,
+      name,
+      role,
+      allowed_senders,
+      customNote = '',
+      previewOnly = false,
+    } = req.body || {};
+
+    const cleanTarget = String(recipientEmail || email || '').trim().toLowerCase();
+    if (!cleanTarget || !validateEmail(cleanTarget)) {
+      return res.status(400).json({
+        success: false,
+        message: 'A valid authorized administrator email address is required.',
+      });
+    }
+
+    let dbAdmin = null;
+    if (supabase) {
+      try {
+        const lookupEmail = String(email || cleanTarget).trim().toLowerCase();
+        const resDb = await supabase
+          .from('authorized_admin_emails')
+          .select('*')
+          .eq('email', lookupEmail)
+          .maybeSingle();
+        if (!resDb.error && resDb.data) dbAdmin = resDb.data;
+      } catch (_) {}
+    }
+
+    const effectiveName = String(name || dbAdmin?.name || cleanTarget.split('@')[0]).trim();
+    const effectiveRole = String(role || dbAdmin?.role || 'Administrator').trim();
+    const roleLabel = formatPortalRoleLabel(effectiveRole);
+    const assignedSenders = parseAllowedSendersList(
+      allowed_senders !== undefined ? allowed_senders : dbAdmin?.allowed_senders
+    );
+
+    const adminBaseRoute = (process.env.VITE_ADMIN_ROUTE || '/portal/9KqvA2Nz8').replace(/^\//, '');
+    const loginUrl = `https://www.zenemoo.in/${adminBaseRoute}`;
+    const forgotPasswordUrl = `${loginUrl}#/forgot-password`;
+    const subject = `Welcome to Zenemoo Admin Control Center — ${roleLabel} Access Activated`;
+
+    const html = generateWelcomeCredentialsEmailHtml({
+      portalType: 'admin',
+      name: effectiveName,
+      email: cleanTarget,
+      roleLabel,
+      loginUrl,
+      forgotPasswordUrl,
+      assignedSenders,
+      customNote,
+    });
+
+    if (previewOnly) {
+      return res.json({
+        success: true,
+        preview: {
+          from: 'noreply@zenemoo.in',
+          to: cleanTarget,
+          subject,
+          html,
+          loginUrl,
+          forgotPasswordUrl,
+          roleLabel,
+          portalType: 'admin',
+          name: effectiveName,
+        },
+      });
+    }
+
+    const sendResult = await sendMailViaBrevo({
+      sender: 'Zenemoo Security & Onboarding <noreply@zenemoo.in>',
+      recipients: [cleanTarget],
+      subject,
+      html,
+    });
+
+    await writeAuditLog(req, 'SEND_ADMIN_WELCOME_EMAIL', cleanTarget, { role: effectiveRole });
+
+    return res.json({
+      success: true,
+      message: `Admin welcome & portal access details sent to ${cleanTarget} from noreply@zenemoo.in.`,
+      messageId: sendResult?.messageId || null,
+      sentTo: cleanTarget,
     });
   } catch (err) {
     next(err);

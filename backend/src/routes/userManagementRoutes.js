@@ -6,6 +6,7 @@ import {
   updateUser,
   resetUserPassword,
   deleteUserAccess,
+  sendUserCredentialsEmail,
 } from '../controllers/userManagementController.js';
 import { verifyToken, requireRole } from '../middleware/rbacMiddleware.js';
 
@@ -24,6 +25,7 @@ router.get('/', verifyToken, requireRole(['admin']), getUsers);
 router.post('/grant-access', verifyToken, requireRole(['admin']), grantUserAccess);
 router.put('/:id', verifyToken, requireRole(['admin']), updateUser);
 router.post('/:id/reset-password', verifyToken, requireRole(['admin']), resetUserPassword);
+router.post('/:id/send-credentials-email', verifyToken, requireRole(['admin']), sendUserCredentialsEmail);
 router.delete('/:id', verifyToken, requireRole(['admin']), deleteUserAccess);
 
 export default router;
