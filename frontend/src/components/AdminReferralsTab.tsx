@@ -33,7 +33,11 @@ import {
   Check,
 } from 'lucide-react';
 import { CandidateApplication, getStoredCandidateApplications } from '../lib/opportunityApplicationStore';
-import { OpportunityProgram, getAllOpportunitiesForAdmin } from '../lib/opportunityStore';
+import {
+  OpportunityProgram,
+  getAllOpportunitiesForAdmin,
+  getAssignedOpportunitiesList,
+} from '../lib/opportunityStore';
 import {
   generateReferralCSV,
   generateReferralXLSX,
@@ -44,10 +48,11 @@ import {
 } from '../utils/referralExportUtils';
 
 interface AdminReferralsTabProps {
+  scopedMode?: boolean;
   showToast?: (title: string, message?: string, type?: 'success' | 'error' | 'warning' | 'info') => void;
 }
 
-export const AdminReferralsTab: React.FC<AdminReferralsTabProps> = ({ showToast }) => {
+export const AdminReferralsTab: React.FC<AdminReferralsTabProps> = ({ scopedMode = false, showToast }) => {
   const [applications, setApplications] = useState<CandidateApplication[]>([]);
   const [opportunities, setOpportunities] = useState<OpportunityProgram[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -81,14 +86,38 @@ export const AdminReferralsTab: React.FC<AdminReferralsTabProps> = ({ showToast 
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [apps, opps] = await Promise.all([
-        getStoredCandidateApplications(),
-        getAllOpportunitiesForAdmin(),
-      ]);
-      setApplications(apps || []);
-      setOpportunities(opps || []);
+      if (scopedMode) {
+        const assignedOpps = await getAssignedOpportunitiesList();
+        const safeOpps = assignedOpps || [];
+        setOpportunities(safeOpps);
+
+        if (safeOpps.length === 0) {
+          setApplications([]);
+          setSelectedProject(null);
+          setSelectedReferrer(null);
+          return;
+        }
+
+        const apps = await getStoredCandidateApplications(undefined, true);
+        const assignedIdSet = new Set(safeOpps.map((o) => String(o.id).replace(/^op_/, '')));
+        const scopedApps = (apps || []).filter((a) =>
+          assignedIdSet.has(String(a.opportunity_id || '').replace(/^op_/, ''))
+        );
+        setApplications(scopedApps);
+      } else {
+        const [apps, opps] = await Promise.all([
+          getStoredCandidateApplications(),
+          getAllOpportunitiesForAdmin(),
+        ]);
+        setApplications(apps || []);
+        setOpportunities(opps || []);
+      }
     } catch (err) {
-      console.error('[Admin Referrals Data Load Error]:', err);
+      console.error('[Referrals Data Load Error]:', err);
+      if (scopedMode) {
+        setOpportunities([]);
+        setApplications([]);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -96,7 +125,7 @@ export const AdminReferralsTab: React.FC<AdminReferralsTabProps> = ({ showToast 
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [scopedMode]);
 
   const handleCopyAppId = async (appId: string) => {
     if (!appId) return;
@@ -204,6 +233,7 @@ export const AdminReferralsTab: React.FC<AdminReferralsTabProps> = ({ showToast 
 
       const targetKey = matchedKey || oppId;
       if (!map[targetKey]) {
+        if (scopedMode) return;
         map[targetKey] = {
           opportunity_id: targetKey,
           opportunity_title: app.opportunity_title || 'Project Opportunity',
@@ -480,7 +510,7 @@ export const AdminReferralsTab: React.FC<AdminReferralsTabProps> = ({ showToast 
         <div>
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded-full border border-cyan-500/30">
-              Talent Referral Intelligence
+              {scopedMode ? 'Assigned Project Referrals' : 'Talent Referral Intelligence'}
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-white font-display mt-1">
@@ -655,9 +685,15 @@ export const AdminReferralsTab: React.FC<AdminReferralsTabProps> = ({ showToast 
           {filteredProjects.length === 0 ? (
             <div className="text-center py-12 rounded-2xl bg-white/[0.02] border border-white/5 p-6 space-y-2">
               <Briefcase className="w-7 h-7 text-slate-500 mx-auto" />
-              <p className="text-xs font-bold text-white">No projects found</p>
+              <p className="text-xs font-bold text-white">
+                {scopedMode && opportunities.length === 0 ? 'No projects assigned yet' : 'No projects found'}
+              </p>
               <p className="text-[11px] text-slate-400 font-mono">
-                {searchQuery ? 'Try another search keyword.' : 'No opportunities recorded in database.'}
+                {searchQuery
+                  ? 'Try another search keyword.'
+                  : scopedMode && opportunities.length === 0
+                  ? 'Talent referrals for projects assigned to your account will appear here.'
+                  : 'No opportunities recorded in database.'}
               </p>
             </div>
           ) : (

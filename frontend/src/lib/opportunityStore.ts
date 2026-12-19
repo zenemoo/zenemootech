@@ -72,6 +72,8 @@ export interface OpportunityProgram {
   important_notes?: string;
 
   applicant_count?: number;
+  assigned_user_ids?: string[];
+  assigned_count?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -222,6 +224,8 @@ export const normalizeOpportunity = (op: any): OpportunityProgram => {
     custom_questions: normalizedQuestions,
     action_url: op.action_url || '#desicrew-contributors',
     applicant_count: typeof op.applicant_count === 'number' ? op.applicant_count : undefined,
+    assigned_user_ids: Array.isArray(op.assigned_user_ids) ? op.assigned_user_ids.map(String) : undefined,
+    assigned_count: typeof op.assigned_count === 'number' ? op.assigned_count : (Array.isArray(op.assigned_user_ids) ? op.assigned_user_ids.length : undefined),
     created_at: op.created_at,
     updated_at: op.updated_at,
   };
@@ -240,7 +244,7 @@ const getLocalOpportunities = (): OpportunityProgram[] => {
           .sort((a, b) => Number(a.position) - Number(b.position));
       }
     }
-  } catch (e) {}
+  } catch (e) { }
   return [];
 };
 
@@ -251,7 +255,7 @@ const saveLocalOpportunities = (list: OpportunityProgram[]): OpportunityProgram[
     .sort((a, b) => Number(a.position) - Number(b.position));
   try {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(sorted));
-  } catch (e) {}
+  } catch (e) { }
   return sorted;
 };
 
@@ -426,6 +430,49 @@ export const getPaginatedOpportunitiesForAdmin = async (params: {
   };
 };
 
+// Fetch assigned opportunities for Team / HR / Portal users (strictly scoped on backend; never falls back to public/all list)
+export const getAssignedOpportunitiesList = async (): Promise<OpportunityProgram[]> => {
+  const res = await opportunityApi.getAssigned();
+  if (res.data && Array.isArray(res.data.data)) {
+    return res.data.data.map(normalizeOpportunity);
+  }
+  return [];
+};
+
+export const getPaginatedAssignedOpportunities = async (params: {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  status?: string;
+} = {}): Promise<PaginatedAdminOpportunitiesResult> => {
+  const page = Math.max(1, params.page || 1);
+  const pageSize = Math.max(1, params.pageSize || 12);
+
+  const res = await opportunityApi.getAssigned({
+    page,
+    pageSize,
+    search: params.search?.trim() || undefined,
+    status: params.status && params.status !== 'all' ? params.status : undefined,
+  });
+
+  const items = Array.isArray(res.data?.data) ? res.data.data.map(normalizeOpportunity) : [];
+  const total = typeof res.data?.total === 'number' ? res.data.total : items.length;
+  const totalCount = typeof res.data?.totalCount === 'number' ? res.data.totalCount : total;
+  const activeCount = typeof res.data?.activeCount === 'number' ? res.data.activeCount : items.filter((o: OpportunityProgram) => o.status === 'active').length;
+  const posterCount = typeof res.data?.posterCount === 'number' ? res.data.posterCount : items.filter((o: OpportunityProgram) => Boolean(o.poster_url)).length;
+
+  return {
+    items,
+    page: typeof res.data?.page === 'number' ? res.data.page : page,
+    pageSize: typeof res.data?.pageSize === 'number' ? res.data.pageSize : pageSize,
+    total,
+    totalPages: typeof res.data?.totalPages === 'number' ? res.data.totalPages : Math.max(1, Math.ceil(total / pageSize)),
+    totalCount,
+    activeCount,
+    posterCount,
+  };
+};
+
 // Fetch full details of a single opportunity on demand (used when opening Edit modal)
 export const getAdminOpportunityById = async (id: string): Promise<OpportunityProgram | null> => {
   if (!id || isTempId(id)) return null;
@@ -454,7 +501,10 @@ export const isTempId = (id?: string | null): boolean => {
 };
 
 // Save or update opportunity directly in Supabase (with column fallback safety)
-export const saveOpportunityToApi = async (opportunity: Partial<OpportunityProgram>): Promise<OpportunityProgram[]> => {
+export const saveOpportunityToApi = async (
+  opportunity: Partial<OpportunityProgram>,
+  options?: { scopedPortal?: boolean }
+): Promise<OpportunityProgram[]> => {
   let localList = getLocalOpportunities();
 
   const isExistingRecord = Boolean(opportunity.id && !isTempId(opportunity.id));
@@ -531,18 +581,28 @@ export const saveOpportunityToApi = async (opportunity: Partial<OpportunityProgr
   };
 
   try {
+    let apiRes: any = null;
     if (isExistingRecord && opportunity.id) {
-      await opportunityApi.update(opportunity.id, fullPayload);
+      apiRes = await opportunityApi.update(opportunity.id, fullPayload);
     } else {
       const insertPayload: Record<string, any> = { ...fullPayload, position: targetPosition };
       delete insertPayload.id;
-      await opportunityApi.create(insertPayload);
+      apiRes = await opportunityApi.create(insertPayload);
     }
 
     invalidateOpportunitiesCache();
+    if (options?.scopedPortal) {
+      if (Array.isArray(apiRes?.data?.opportunities)) {
+        return apiRes.data.opportunities.map(normalizeOpportunity);
+      }
+      return await getAssignedOpportunitiesList();
+    }
     const updatedList = await getAllOpportunitiesForAdmin(true);
     if (updatedList.length > 0) return updatedList;
   } catch (err: any) {
+    if (options?.scopedPortal) {
+      throw new Error(err.response?.data?.error || err.message || 'Failed to save assigned opportunity');
+    }
     console.warn('Backend opportunity save error. Trying local fallback:', err.message);
   }
 
@@ -588,12 +648,25 @@ export const reorderOpportunityInApi = async (id: string, newPosition: number): 
 };
 
 // Delete opportunity via Backend API
-export const deleteOpportunityFromApi = async (id: string): Promise<OpportunityProgram[]> => {
+export const deleteOpportunityFromApi = async (
+  id: string,
+  options?: { scopedPortal?: boolean }
+): Promise<OpportunityProgram[]> => {
   try {
     if (id) {
-      await opportunityApi.delete(id);
+      const res = await opportunityApi.delete(id);
+      invalidateOpportunitiesCache();
+      if (options?.scopedPortal) {
+        if (Array.isArray(res?.data?.opportunities)) {
+          return res.data.opportunities.map(normalizeOpportunity);
+        }
+        return await getAssignedOpportunitiesList();
+      }
     }
   } catch (e: any) {
+    if (options?.scopedPortal) {
+      throw new Error(e.response?.data?.error || e.message || 'Failed to delete assigned opportunity');
+    }
     console.warn('Backend opportunity delete error:', e.message);
   }
 

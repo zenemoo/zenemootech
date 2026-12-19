@@ -213,6 +213,10 @@ export const getStoredCandidateApplications = async (opportunity_id?: string, fo
           return live;
         }
       } catch (err: any) {
+        const status = err?.response?.status;
+        if (status === 401 || status === 403) {
+          throw new Error(err?.response?.data?.error || err?.message || 'Access denied');
+        }
         console.warn('Backend opportunity applications fetch note. Using local cache:', err.message);
       }
 

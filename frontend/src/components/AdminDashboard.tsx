@@ -18,6 +18,7 @@ import { ZenemooDocumentationModal, ZenemooSupportPortalModal } from './ZenemooF
 import { ExportButton } from './ExportButton';
 import { CandidateApplicationsModal } from './CandidateApplicationsModal';
 import { EnterpriseOpportunityEditorModal } from './EnterpriseOpportunityEditorModal';
+import { AssignProjectMembersModal } from './AssignProjectMembersModal';
 import { AdminReviewsTab } from './AdminReviewsTab';
 import { AdminBrandLogoSettings } from './AdminBrandLogoSettings';
 import { AdminPortfolioSettings } from './AdminPortfolioSettings';
@@ -1175,6 +1176,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   // Candidate Applications Table Modal View State
   const [allCandidateApps, setAllCandidateApps] = useState<CandidateApplication[]>([]);
   const [selectedOppForApps, setSelectedOppForApps] = useState<OpportunityProgram | null>(null);
+  const [assigningOpportunity, setAssigningOpportunity] = useState<OpportunityProgram | null>(null);
   const [appStatusFilter, setAppStatusFilter] = useState<'all' | 'pending' | 'shortlisted' | 'accepted' | 'rejected'>('all');
   const [isOpportunityUploading, setIsOpportunityUploading] = useState(false);
   const [isLogoUploading, setIsLogoUploading] = useState(false);
@@ -6917,12 +6919,27 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                       </div>
 
                       <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2 flex-wrap">
-                        <button
-                          onClick={() => setSelectedOppForApps(op)}
-                          className="px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-mono flex items-center gap-1.5 cursor-pointer font-bold"
-                        >
-                          <FileSpreadsheet className="w-3.5 h-3.5" /> Applications ({applicantCount})
-                        </button>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            onClick={() => setSelectedOppForApps(op)}
+                            className="px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-mono flex items-center gap-1.5 cursor-pointer font-bold"
+                          >
+                            <FileSpreadsheet className="w-3.5 h-3.5" /> Applications ({applicantCount})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAssigningOpportunity(op)}
+                            className={`px-2.5 py-1.5 rounded-lg border text-xs font-mono flex items-center gap-1.5 cursor-pointer font-bold transition-all ${
+                              (op.assigned_count || 0) > 0
+                                ? 'bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border-purple-500/40'
+                                : 'bg-white/5 hover:bg-purple-500/15 text-slate-300 hover:text-purple-300 border-white/10'
+                            }`}
+                            title="Assign Team Members / HR to manage this project & its Talent Referrals"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            <span>Assign{(op.assigned_count || 0) > 0 ? ` (${op.assigned_count})` : ''}</span>
+                          </button>
+                        </div>
 
                         <div className="flex items-center gap-1.5">
                           <button
@@ -9366,6 +9383,30 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
           allCandidateApps={allCandidateApps}
           onUpdateApps={(updatedList) => setAllCandidateApps(updatedList)}
           showToast={(msg) => showStatus(msg)}
+        />
+
+        {/* ASSIGN TEAM / HR PROJECT MANAGEMENT MODAL */}
+        <AssignProjectMembersModal
+          isOpen={!!assigningOpportunity}
+          onClose={() => setAssigningOpportunity(null)}
+          opportunity={assigningOpportunity}
+          onSaved={(oppId, assignedIds) => {
+            setOppPageItems((prev) =>
+              prev.map((item) =>
+                item.id === oppId
+                  ? { ...item, assigned_user_ids: assignedIds, assigned_count: assignedIds.length }
+                  : item
+              )
+            );
+            setOpportunitiesList((prev) =>
+              prev.map((item) =>
+                item.id === oppId
+                  ? { ...item, assigned_user_ids: assignedIds, assigned_count: assignedIds.length }
+                  : item
+              )
+            );
+          }}
+          showToast={addToast}
         />
         </main>
         

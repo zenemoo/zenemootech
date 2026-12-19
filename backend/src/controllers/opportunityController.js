@@ -5,6 +5,15 @@ import { sendZenemooNotification } from '../services/pushNotificationEngine.js';
 import { getOrGenerateOpportunityOgImageUrl, generateOpportunitySvg } from '../services/opportunityOgImageService.js';
 import { invalidateTalentOpportunitiesCache } from './talentHubController.js';
 import { sanitizePostgrestFilter } from '../utils/postgrestSanitizer.js';
+import {
+  isAdminRole,
+  getAssignedOpportunityIdsForUser,
+  isUserAssignedToOpportunity,
+  getAssignmentsMapForOpportunities,
+  getAssignmentsForOpportunity,
+  setAssignmentsForOpportunity,
+  invalidateOpportunityAssignmentCache,
+} from '../services/opportunityAssignmentService.js';
 
 // In-Memory Public Cache (3-Minute TTL)
 let opportunitiesCache = {
@@ -172,11 +181,18 @@ export const getAdminOpportunities = async (req, res) => {
         )
       );
 
-      const resultList = pageRows.map((item, idx) => ({
-        ...item,
-        project_code: item.public_id || '',
-        applicant_count: countResults[idx]?.count ?? 0,
-      }));
+      const assignmentsMap = await getAssignmentsMapForOpportunities(pageRows.map((r) => r.id));
+
+      const resultList = pageRows.map((item, idx) => {
+        const assignedIds = assignmentsMap.get(String(item.id)) || [];
+        return {
+          ...item,
+          project_code: item.public_id || '',
+          applicant_count: countResults[idx]?.count ?? 0,
+          assigned_user_ids: assignedIds,
+          assigned_count: assignedIds.length,
+        };
+      });
 
       const total = typeof mainRes.count === 'number' ? mainRes.count : resultList.length;
       const totalCount = typeof totalAllRes?.count === 'number' ? totalAllRes.count : total;
@@ -230,12 +246,171 @@ export const getAdminOpportunities = async (req, res) => {
   }
 };
 
-// 1C. GET SINGLE OPPORTUNITY FULL DETAILS FOR ADMIN (On-demand fetch when editing to minimize list egress)
+// 1B-ASSIGNED. GET SCOPED OPPORTUNITIES FOR LOGGED-IN TEAM / HR / PORTAL USER
+export const getAssignedOpportunities = async (req, res) => {
+  try {
+    if (isAdminRole(req.user?.role)) {
+      return getAdminOpportunities(req, res);
+    }
+
+    const assignedIds = await getAssignedOpportunityIdsForUser(req.user);
+    if (!Array.isArray(assignedIds) || assignedIds.length === 0) {
+      return res.json({
+        status: 'success',
+        success: true,
+        count: 0,
+        total: 0,
+        page: 1,
+        pageSize: Number(req.query?.pageSize || 12) || 12,
+        totalPages: 1,
+        totalCount: 0,
+        activeCount: 0,
+        posterCount: 0,
+        data: [],
+      });
+    }
+
+    const { page, pageSize, limit, search, status } = req.query || {};
+    const isPaginated = page !== undefined || pageSize !== undefined || limit !== undefined;
+
+    let query = supabase
+      .from('opportunities')
+      .select(ADMIN_OPPORTUNITY_CARD_COLUMNS, { count: 'exact' })
+      .in('id', assignedIds);
+
+    if (status && String(status).trim() && String(status).toLowerCase() !== 'all') {
+      query = query.ilike('status', String(status).trim());
+    }
+
+    if (search && String(search).trim()) {
+      const q = sanitizePostgrestFilter(search);
+      if (q) {
+        query = query.or(`title.ilike.%${q}%,partner_name.ilike.%${q}%,public_id.ilike.%${q}%,status.ilike.%${q}%`);
+      }
+    }
+
+    query = query.order('position', { ascending: true });
+
+    let pageNum = 1;
+    let limitNum = 50;
+    if (isPaginated) {
+      pageNum = Math.max(1, parseInt(page, 10) || 1);
+      limitNum = Math.max(1, Math.min(50, parseInt(pageSize || limit, 10) || 12));
+      const from = (pageNum - 1) * limitNum;
+      const to = from + limitNum - 1;
+      query = query.range(from, to);
+    }
+
+    const [mainRes, activeRes] = await Promise.all([
+      query,
+      supabase
+        .from('opportunities')
+        .select('id', { count: 'exact', head: true })
+        .in('id', assignedIds)
+        .eq('status', 'active'),
+    ]);
+
+    if (mainRes.error) {
+      return res.status(500).json({ error: mainRes.error.message });
+    }
+
+    const rows = mainRes.data || [];
+    const countResults = await Promise.all(
+      rows.map((item) =>
+        supabase
+          .from('opportunity_applications')
+          .select('id', { count: 'exact', head: true })
+          .eq('opportunity_id', item.id)
+      )
+    );
+
+    const resultList = rows.map((item, idx) => ({
+      ...item,
+      project_code: item.public_id || '',
+      applicant_count: countResults[idx]?.count ?? 0,
+    }));
+
+    const total = typeof mainRes.count === 'number' ? mainRes.count : resultList.length;
+    const activeCount = typeof activeRes?.count === 'number' ? activeRes.count : 0;
+
+    return res.json({
+      status: 'success',
+      success: true,
+      count: resultList.length,
+      total,
+      page: pageNum,
+      pageSize: limitNum,
+      totalPages: Math.max(1, Math.ceil(total / limitNum)),
+      totalCount: assignedIds.length,
+      activeCount,
+      posterCount: resultList.filter((r) => Boolean(r.poster_url)).length,
+      data: resultList,
+    });
+  } catch (err) {
+    console.error('getAssignedOpportunities exception:', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+// 1B-META. ADMIN: GET / PUT ASSIGNED USERS FOR AN OPPORTUNITY
+export const getOpportunityAssignments = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id) return res.status(400).json({ error: 'Opportunity ID is required' });
+
+    const rows = await getAssignmentsForOpportunity(id);
+    return res.json({
+      status: 'success',
+      success: true,
+      opportunity_id: id,
+      assigned_user_ids: rows.map((r) => r.user_account_id),
+      assignments: rows,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+export const updateOpportunityAssignments = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id) return res.status(400).json({ error: 'Opportunity ID is required' });
+
+    const userIds = Array.isArray(req.body?.user_account_ids)
+      ? req.body.user_account_ids
+      : Array.isArray(req.body?.userIds)
+      ? req.body.userIds
+      : [];
+
+    const savedIds = await setAssignmentsForOpportunity(id, userIds, req.user?.email || 'admin@zenemoo.in');
+    invalidateOpportunitiesCache();
+
+    return res.json({
+      status: 'success',
+      success: true,
+      opportunity_id: id,
+      assigned_user_ids: savedIds,
+      assigned_count: savedIds.length,
+      message: `Updated project assignments (${savedIds.length} member${savedIds.length === 1 ? '' : 's'} assigned).`,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+// 1C. GET SINGLE OPPORTUNITY FULL DETAILS FOR ADMIN OR ASSIGNED MEMBER (On-demand fetch when editing to minimize list egress)
 export const getAdminOpportunityById = async (req, res) => {
   try {
     const { id } = req.params;
     if (!id) {
       return res.status(400).json({ error: 'Opportunity ID is required' });
+    }
+
+    if (!isAdminRole(req.user?.role)) {
+      const allowed = await isUserAssignedToOpportunity(req.user, id);
+      if (!allowed) {
+        return res.status(403).json({ error: '403 Access Denied: You are not assigned to manage this project.' });
+      }
     }
 
     const { data, error } = await supabase
@@ -444,6 +619,12 @@ export const createOpportunity = async (req, res) => {
 export const updateOpportunity = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!isAdminRole(req.user?.role)) {
+      const allowed = await isUserAssignedToOpportunity(req.user, id);
+      if (!allowed) {
+        return res.status(403).json({ error: '403 Access Denied: You are not assigned to edit this project.' });
+      }
+    }
     const sanitized = sanitizeOpportunityPayload(req.body, false);
     const updates = { ...sanitized, updated_at: new Date().toISOString() };
 
@@ -475,7 +656,21 @@ export const updateOpportunity = async (req, res) => {
     }
 
     invalidateOpportunitiesCache();
-    const { data: fullList } = await supabase.from('opportunities').select('*').order('position', { ascending: true });
+    let fullList = [];
+    if (isAdminRole(req.user?.role)) {
+      const { data: listData } = await supabase.from('opportunities').select('*').order('position', { ascending: true });
+      fullList = listData || [];
+    } else {
+      const assignedIds = await getAssignedOpportunityIdsForUser(req.user);
+      if (assignedIds.length > 0) {
+        const { data: listData } = await supabase
+          .from('opportunities')
+          .select('*')
+          .in('id', assignedIds)
+          .order('position', { ascending: true });
+        fullList = listData || [];
+      }
+    }
     return res.json({ status: 'success', data: updatedRecord, opportunities: fullList });
   } catch (err) {
     console.error('updateOpportunity controller exception:', err.message);
@@ -530,9 +725,16 @@ export const reorderOpportunity = async (req, res) => {
 export const deleteOpportunity = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!isAdminRole(req.user?.role)) {
+      const allowed = await isUserAssignedToOpportunity(req.user, id);
+      if (!allowed) {
+        return res.status(403).json({ error: '403 Access Denied: You are not assigned to delete this project.' });
+      }
+    }
 
     const { error } = await supabase.from('opportunities').delete().eq('id', id);
     if (error) return res.status(500).json({ error: error.message });
+    invalidateOpportunityAssignmentCache();
 
     // Re-index remaining positions
     const { data: remaining } = await supabase.from('opportunities').select('id').order('position', { ascending: true });
@@ -546,7 +748,21 @@ export const deleteOpportunity = async (req, res) => {
     }
 
     invalidateOpportunitiesCache();
-    const { data: fullList } = await supabase.from('opportunities').select('*').order('position', { ascending: true });
+    let fullList = [];
+    if (isAdminRole(req.user?.role)) {
+      const { data: listData } = await supabase.from('opportunities').select('*').order('position', { ascending: true });
+      fullList = listData || [];
+    } else {
+      const assignedIds = await getAssignedOpportunityIdsForUser(req.user);
+      if (assignedIds.length > 0) {
+        const { data: listData } = await supabase
+          .from('opportunities')
+          .select('*')
+          .in('id', assignedIds)
+          .order('position', { ascending: true });
+        fullList = listData || [];
+      }
+    }
     return res.json({ status: 'success', opportunities: fullList });
   } catch (err) {
     console.error('deleteOpportunity controller exception:', err.message);

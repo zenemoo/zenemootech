@@ -195,6 +195,11 @@ export const opportunityApi = {
   getAll: () => deduplicatedGet('/opportunities'),
   getAllAdmin: (params?: { page?: number; pageSize?: number; limit?: number; search?: string; status?: string }) =>
     api.get('/opportunities/admin/all', params ? { params } : undefined),
+  getAssigned: (params?: { page?: number; pageSize?: number; limit?: number; search?: string; status?: string }) =>
+    api.get('/opportunities/assigned', params ? { params } : undefined),
+  getAssignments: (id: string) => api.get(`/opportunities/${id}/assignments`),
+  updateAssignments: (id: string, userAccountIds: string[]) =>
+    api.put(`/opportunities/${id}/assignments`, { user_account_ids: userAccountIds }),
   getByIdAdmin: (id: string) => api.get(`/opportunities/admin/${id}`),
   create: (data: any) => api.post('/opportunities', data),
   reorder: (id: string, newPosition: number) => api.put(`/opportunities/${id}/reorder`, { newPosition }),

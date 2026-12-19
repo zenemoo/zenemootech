@@ -38,6 +38,8 @@ import {
   Users,
   Mail,
   Inbox,
+  Share2,
+  FolderKanban,
 } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 import { SecurePrivateProfileEditor } from './SecurePrivateProfileEditor';
@@ -45,6 +47,8 @@ import { EnterpriseTeamDirectory } from './EnterpriseTeamDirectory';
 import { EnterpriseHREmailComposer } from './EnterpriseHREmailComposer';
 import { AdminEmailInboxTab } from './AdminEmailInboxTab';
 import { OpportunityCenterView } from './OpportunityCenterView';
+import { AssignedOpportunitiesPortalTab } from './AssignedOpportunitiesPortalTab';
+import { AdminReferralsTab } from './AdminReferralsTab';
 import { ZenemooDocumentationModal, ZenemooSupportPortalModal } from './ZenemooFooterModals';
 import { portalAuthApi, uploadApi, selfProfileApi, notificationApi, privateProfileApi } from '../services/api';
 import { initFCMIfGranted, setupAppLifecycleNotificationListener } from '../services/notificationService';
@@ -58,7 +62,7 @@ interface TeamDashboardProps {
 
 export const TeamDashboard: React.FC<TeamDashboardProps> = ({ initialUserData, onLogout }) => {
   const { logoUrl } = useActiveLogo();
-  const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'password' | 'notifications' | 'directory' | 'email-inbox' | 'email' | 'opportunities'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'password' | 'notifications' | 'directory' | 'email-inbox' | 'email' | 'opportunities' | 'assigned-opportunities' | 'referrals'>('overview');
   const [teamInboxUnreadCount, setTeamInboxUnreadCount] = useState<number>(0);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -723,6 +727,60 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({ initialUserData, o
               {isSidebarCollapsed && (
                 <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-[#09090b] border border-white/10 text-white font-mono text-xs shadow-2xl opacity-0 group-hover:opacity-100 pointer-events-none transition-all z-50 whitespace-nowrap">
                   Opportunity Center
+                </div>
+              )}
+            </div>
+
+            {/* ITEM 4.6: Assigned Program Opportunities */}
+            <div className="relative group">
+              <button
+                onClick={() => {
+                  setActiveTab('assigned-opportunities');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full min-h-[42px] px-3 py-2 rounded-xl flex items-center transition-all cursor-pointer ${
+                  isSidebarCollapsed ? 'justify-center' : 'justify-between'
+                } ${
+                  activeTab === 'assigned-opportunities'
+                    ? 'bg-purple-500/10 text-purple-300 font-bold border-l-2 border-purple-400 shadow-lg'
+                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <div className="flex items-center gap-3 truncate">
+                  <FolderKanban className="w-4 h-4 text-purple-400 shrink-0" />
+                  {!isSidebarCollapsed && <span className="truncate">Program Opportunities</span>}
+                </div>
+              </button>
+              {isSidebarCollapsed && (
+                <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-[#09090b] border border-white/10 text-white font-mono text-xs shadow-2xl opacity-0 group-hover:opacity-100 pointer-events-none transition-all z-50 whitespace-nowrap">
+                  Program Opportunities
+                </div>
+              )}
+            </div>
+
+            {/* ITEM 4.7: Scoped Talent Referrals */}
+            <div className="relative group">
+              <button
+                onClick={() => {
+                  setActiveTab('referrals');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full min-h-[42px] px-3 py-2 rounded-xl flex items-center transition-all cursor-pointer ${
+                  isSidebarCollapsed ? 'justify-center' : 'justify-between'
+                } ${
+                  activeTab === 'referrals'
+                    ? 'bg-emerald-500/10 text-emerald-300 font-bold border-l-2 border-emerald-400 shadow-lg'
+                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <div className="flex items-center gap-3 truncate">
+                  <Share2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  {!isSidebarCollapsed && <span className="truncate">Talent Referrals</span>}
+                </div>
+              </button>
+              {isSidebarCollapsed && (
+                <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-[#09090b] border border-white/10 text-white font-mono text-xs shadow-2xl opacity-0 group-hover:opacity-100 pointer-events-none transition-all z-50 whitespace-nowrap">
+                  Talent Referrals
                 </div>
               )}
             </div>
@@ -1437,6 +1495,21 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({ initialUserData, o
           {/* TAB 7: OPPORTUNITY CENTER */}
           {activeTab === 'opportunities' && (
             <OpportunityCenterView userRole="team_member" showToast={showToast} />
+          )}
+
+          {/* TAB 8: ASSIGNED PROGRAM OPPORTUNITIES */}
+          {activeTab === 'assigned-opportunities' && (
+            <AssignedOpportunitiesPortalTab userRole={profile?.role || 'team_member'} showToast={showToast} />
+          )}
+
+          {/* TAB 9: SCOPED TALENT REFERRALS */}
+          {activeTab === 'referrals' && (
+            <AdminReferralsTab
+              scopedMode
+              showToast={(title, message, type) =>
+                showToast(message ? `${title}: ${message}` : title, type === 'error' ? 'error' : 'success')
+              }
+            />
           )}
           {/* Dashboard Responsive Footer (scrolls naturally with main content) */}
           <footer className="py-6 px-4 sm:px-8 border-t border-white/10 font-mono text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-3 mt-12 mb-4">

@@ -7,6 +7,11 @@ import { generateApplicationConfirmationHtml } from '../services/applicationEmai
 import { generateApplicationAcceptanceHtml } from '../services/applicationAcceptanceEmailTemplate.js';
 import { invalidateTalentOpportunitiesCache } from './talentHubController.js';
 import { sanitizePostgrestFilter } from '../utils/postgrestSanitizer.js';
+import {
+  isAdminRole,
+  getAssignedOpportunityIdsForUser,
+  isUserAssignedToOpportunity,
+} from '../services/opportunityAssignmentService.js';
 
 /**
  * Helper to resolve Authoritative WhatsApp Group URL for an applicant
@@ -300,6 +305,40 @@ export const getApplications = async (req, res) => {
   try {
     const { opportunity_id, include_answers, page, pageSize, limit, search, status } = req.query;
 
+    const isAdmin = isAdminRole(req.user?.role);
+    let assignedIds = null;
+    if (!isAdmin) {
+      assignedIds = await getAssignedOpportunityIdsForUser(req.user);
+      if (!Array.isArray(assignedIds) || assignedIds.length === 0) {
+        const pageNumEmpty = Math.max(1, parseInt(page, 10) || 1);
+        const limitNumEmpty = Math.max(1, Math.min(100, parseInt(pageSize || limit, 10) || 25));
+        return res.json({
+          status: 'success',
+          data: [],
+          count: 0,
+          total: 0,
+          page: pageNumEmpty,
+          pageSize: limitNumEmpty,
+          totalPages: 1,
+          pagination: {
+            page: pageNumEmpty,
+            pageSize: limitNumEmpty,
+            total: 0,
+            totalPages: 1,
+          },
+        });
+      }
+      if (opportunity_id && opportunity_id !== 'all') {
+        const cleanReqOpp = String(opportunity_id).trim().replace(/^op_/, '');
+        const hasAccess = assignedIds.some((aid) => aid === opportunity_id || aid.replace(/^op_/, '') === cleanReqOpp);
+        if (!hasAccess) {
+          return res.status(403).json({
+            error: '403 Access Denied: You are not assigned to view applications for this project.',
+          });
+        }
+      }
+    }
+
     const selectColumns = include_answers === 'false'
       ? 'id, applicant_id, opportunity_id, opportunity_title, applicant_name, applicant_email, applicant_phone, status, admin_notes, sync_status, sync_error, last_synced_at, terms_accepted, terms_accepted_at, terms_version, referral_code, referrer_name, referrer_email, referred_by_id, referral_source, created_at, updated_at'
       : 'id, applicant_id, opportunity_id, opportunity_title, applicant_name, applicant_email, applicant_phone, answers, status, admin_notes, sync_status, sync_error, last_synced_at, terms_accepted, terms_accepted_at, terms_version, referral_code, referrer_name, referrer_email, referred_by_id, referral_source, created_at, updated_at';
@@ -307,6 +346,8 @@ export const getApplications = async (req, res) => {
     let query = supabase.from('opportunity_applications').select(selectColumns, { count: 'exact' }).order('created_at', { ascending: false });
     if (opportunity_id && opportunity_id !== 'all') {
       query = query.eq('opportunity_id', opportunity_id);
+    } else if (!isAdmin && Array.isArray(assignedIds)) {
+      query = query.in('opportunity_id', assignedIds);
     }
     if (status && status !== 'all') {
       query = query.ilike('status', status.trim());
@@ -378,6 +419,13 @@ export const getApplicationById = async (req, res) => {
 
     if (error || !data) {
       return res.status(404).json({ error: 'Application record not found.' });
+    }
+
+    if (!isAdminRole(req.user?.role)) {
+      const allowed = await isUserAssignedToOpportunity(req.user, data.opportunity_id);
+      if (!allowed) {
+        return res.status(403).json({ error: '403 Access Denied: You are not assigned to manage this project.' });
+      }
     }
 
     return res.json({ status: 'success', data });
@@ -796,6 +844,13 @@ export const resendAcceptanceEmailEndpoint = async (req, res) => {
       return res.status(404).json({ error: 'Application record not found.' });
     }
 
+    if (!isAdminRole(req.user?.role)) {
+      const allowed = await isUserAssignedToOpportunity(req.user, appRecord.opportunity_id);
+      if (!allowed) {
+        return res.status(403).json({ error: '403 Access Denied: You are not assigned to manage this project.' });
+      }
+    }
+
     // Force resend explicit administrative action
     const result = await sendApplicationAcceptanceEmail(appRecord, true);
     return res.json({
@@ -818,6 +873,17 @@ export const updateApplication = async (req, res) => {
     // Fetch existing application record before applying update to detect status transition
     const { data: existingData } = await supabase.from('opportunity_applications').select('*').eq('id', id);
     const existingRecord = existingData && existingData.length > 0 ? existingData[0] : null;
+
+    if (!existingRecord) {
+      return res.status(404).json({ error: 'Application record not found.' });
+    }
+
+    if (!isAdminRole(req.user?.role)) {
+      const allowed = await isUserAssignedToOpportunity(req.user, existingRecord.opportunity_id);
+      if (!allowed) {
+        return res.status(403).json({ error: '403 Access Denied: You are not assigned to manage this project.' });
+      }
+    }
 
     const oldStatus = (existingRecord?.status || '').toLowerCase();
     const newStatus = (req.body.status || '').toLowerCase();
@@ -875,6 +941,21 @@ export const deleteApplication = async (req, res) => {
   try {
     const { id } = req.params;
 
+    if (!isAdminRole(req.user?.role)) {
+      const { data: existingApp } = await supabase
+        .from('opportunity_applications')
+        .select('id, opportunity_id')
+        .eq('id', id)
+        .maybeSingle();
+      if (!existingApp) {
+        return res.status(404).json({ error: 'Application record not found.' });
+      }
+      const allowed = await isUserAssignedToOpportunity(req.user, existingApp.opportunity_id);
+      if (!allowed) {
+        return res.status(403).json({ error: '403 Access Denied: You are not assigned to manage this project.' });
+      }
+    }
+
     const { error } = await supabase.from('opportunity_applications').delete().eq('id', id);
     if (error) return res.status(500).json({ error: error.message });
 
@@ -898,6 +979,13 @@ export const resyncApplication = async (req, res) => {
       return res.status(404).json({ error: 'Application record not found.' });
     }
 
+    if (!isAdminRole(req.user?.role)) {
+      const allowed = await isUserAssignedToOpportunity(req.user, data.opportunity_id);
+      if (!allowed) {
+        return res.status(403).json({ error: '403 Access Denied: You are not assigned to manage this project.' });
+      }
+    }
+
     const result = await syncApplicationToGoogleSheet(data);
     return res.json({
       status: result.success ? 'success' : 'failed',
@@ -914,6 +1002,16 @@ export const resyncApplication = async (req, res) => {
 export const resyncOpportunityApplications = async (req, res) => {
   try {
     const { opportunity_id } = req.params;
+
+    if (!isAdminRole(req.user?.role)) {
+      if (!opportunity_id || opportunity_id === 'all') {
+        return res.status(403).json({ error: '403 Access Denied: Global resync is restricted to administrators.' });
+      }
+      const allowed = await isUserAssignedToOpportunity(req.user, opportunity_id);
+      if (!allowed) {
+        return res.status(403).json({ error: '403 Access Denied: You are not assigned to manage this project.' });
+      }
+    }
 
     // Fast count query to determine immediate response vs small synchronous sync
     let countQuery = supabase.from('opportunity_applications').select('id', { count: 'exact', head: true });
