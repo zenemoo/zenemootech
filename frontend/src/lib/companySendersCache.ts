@@ -162,7 +162,7 @@ export const parseAllowedSenders = (raw?: string | string[] | null): string[] =>
   return out;
 };
 
-/** Helper to check if a userProfile object represents a Super Admin / Administrator (not Manager) */
+/** Helper to check if a userProfile object represents a Super Admin / Administrator (never Team/HR/Manager) */
 export const resolveUserEmailRoleFlags = (userProfile?: any) => {
   const normalizedRole = String(userProfile?.role || '')
     .toLowerCase()
@@ -170,13 +170,35 @@ export const resolveUserEmailRoleFlags = (userProfile?: any) => {
     .replace(/\s+/g, '_');
   const userEmail = String(userProfile?.email || '').toLowerCase().trim();
   const isManager = normalizedRole === 'manager';
-  const isFullAdmin =
-    !isManager &&
-    (['admin', 'super_admin', 'administrator', 'superadmin', 'root'].includes(normalizedRole) ||
-      Boolean(userProfile?.isSuperAdmin) ||
-      ['mr.prem2006@gmail.com', 'zenemootech@gmail.com', 'contact@zenemoo.in'].includes(userEmail));
+  const isTeamPortalUser =
+    Boolean(userProfile?.team_member_id) ||
+    [
+      'hr',
+      'team_member',
+      'team',
+      'project_manager',
+      'marketing_lead',
+      'tech_lead',
+      'ai_specialist',
+      'qa_lead',
+      'lead',
+      'core',
+      'user',
+    ].includes(normalizedRole);
 
-  return { normalizedRole, userEmail, isManager, isFullAdmin };
+  const isExplicitAdminRole = ['admin', 'super_admin', 'administrator', 'superadmin', 'root'].includes(normalizedRole);
+  const isOwnerFallbackEmail =
+    !isTeamPortalUser &&
+    !isManager &&
+    (!normalizedRole || isExplicitAdminRole) &&
+    ['mr.prem2006@gmail.com', 'zenemootech@gmail.com', 'contact@zenemoo.in'].includes(userEmail);
+
+  const isFullAdmin =
+    !isTeamPortalUser &&
+    !isManager &&
+    (isExplicitAdminRole || Boolean(userProfile?.isSuperAdmin) || isOwnerFallbackEmail);
+
+  return { normalizedRole, userEmail, isManager, isTeamPortalUser, isFullAdmin };
 };
 
 export const invalidateCompanySendersCache = () => {

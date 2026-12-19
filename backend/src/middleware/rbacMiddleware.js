@@ -307,7 +307,22 @@ export const requireEmailAccess = (req, res, next) => {
   }
 
   // HR, Team Members, Managers, Leads, Core staff all have email access unless explicitly revoked (email_access === false)
-  if (['hr', 'team_member', 'team', 'manager', 'lead', 'core', 'user'].includes(role)) {
+  if (
+    [
+      'hr',
+      'team_member',
+      'team',
+      'manager',
+      'project_manager',
+      'marketing_lead',
+      'tech_lead',
+      'ai_specialist',
+      'qa_lead',
+      'lead',
+      'core',
+      'user',
+    ].includes(role)
+  ) {
     if (req.user.email_access !== false) {
       return next();
     }

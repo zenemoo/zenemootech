@@ -252,7 +252,16 @@ export const createScheduledEmail = async (req, res, next) => {
         });
       }
     } else {
-      if (!fromEmail) fromEmail = permissions.assignedSenders[0] || permissions.userEmail || 'contact@zenemoo.in';
+      if (!fromEmail) fromEmail = permissions.assignedSenders[0] || '';
+      if (!fromEmail || !permissions.assignedSenders.includes(fromEmail)) {
+        return res.status(403).json({
+          success: false,
+          message:
+            permissions.assignedSenders.length === 0
+              ? 'No sender email addresses have been assigned to your account yet. Contact your Administrator.'
+              : `Unauthorized sender email (${fromEmail}). You can only schedule from your assigned company emails.`,
+        });
+      }
     }
     const targetRecipients = recipients || to;
 

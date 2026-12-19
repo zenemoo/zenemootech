@@ -75,6 +75,7 @@ export const grantUserAccess = async (req, res, next) => {
       status = 'active',
       email_access = false,
       notification_access = true,
+      allowed_senders = '',
     } = req.body;
 
     if (!team_member_id) {
@@ -97,6 +98,12 @@ export const grantUserAccess = async (req, res, next) => {
     const email = (teamMember.email || req.body.email || `${teamMember.name.toLowerCase().replace(/\s+/g, '.')}@zenemoo.in`).trim().toLowerCase();
     const passwordHash = await bcrypt.hash(password || 'Team@123', 10);
 
+    const allowedSendersStr = email_access
+      ? Array.isArray(allowed_senders)
+        ? allowed_senders.join(',')
+        : String(allowed_senders || '')
+      : '';
+
     const payload = {
       team_member_id: teamMember.id,
       email,
@@ -105,6 +112,7 @@ export const grantUserAccess = async (req, res, next) => {
       status: status.toLowerCase(),
       email_access: Boolean(email_access),
       notification_access: Boolean(notification_access),
+      allowed_senders: allowedSendersStr,
       password_changed: false,
       temporary_password: true,
       updated_at: new Date().toISOString(),
@@ -126,8 +134,9 @@ export const grantUserAccess = async (req, res, next) => {
       try {
         userRecord = await supabaseService.update('user_accounts', existingAccount.id, payload);
       } catch (dbErr) {
-        if (dbErr.message?.includes('temporary_password') || dbErr.message?.includes('PGRST204')) {
+        if (dbErr.message?.includes('temporary_password') || dbErr.message?.includes('allowed_senders') || dbErr.message?.includes('PGRST204')) {
           delete payload.temporary_password;
+          if (dbErr.message?.includes('allowed_senders')) delete payload.allowed_senders;
           try {
             userRecord = await supabaseService.update('user_accounts', existingAccount.id, payload);
           } catch (_) {
@@ -143,8 +152,9 @@ export const grantUserAccess = async (req, res, next) => {
       try {
         userRecord = await supabaseService.insert('user_accounts', payload);
       } catch (dbErr) {
-        if (dbErr.message?.includes('temporary_password') || dbErr.message?.includes('PGRST204')) {
+        if (dbErr.message?.includes('temporary_password') || dbErr.message?.includes('allowed_senders') || dbErr.message?.includes('PGRST204')) {
           delete payload.temporary_password;
+          if (dbErr.message?.includes('allowed_senders')) delete payload.allowed_senders;
           try {
             userRecord = await supabaseService.insert('user_accounts', payload);
           } catch (retryErr) {
@@ -180,6 +190,7 @@ export const grantUserAccess = async (req, res, next) => {
         status,
         email_access,
         notification_access,
+        allowed_senders: userRecord?.allowed_senders ?? allowedSendersStr,
         password_changed: false,
       },
     });

@@ -1690,16 +1690,14 @@ export const sendInboxEmail = async (req, res, next) => {
       }
     } else {
       if (!fromSender) {
-        fromSender = permissions.assignedSenders[0] || permissions.userEmail || 'contact@zenemoo.in';
+        fromSender = permissions.assignedSenders[0] || '';
       }
-      const allowedSet = new Set([
-        ...permissions.assignedSenders,
-        ...(permissions.userEmail ? [permissions.userEmail] : []),
-      ]);
-      if (!allowedSet.has(fromSender)) {
+      if (!fromSender || !permissions.assignedSenders.includes(fromSender)) {
         return res.status(403).json({
           success: false,
-          message: `Unauthorized sender email address (${fromSender}).`,
+          message: permissions.assignedSenders.length === 0
+            ? 'No sender email addresses have been assigned to your account yet. Contact your Administrator.'
+            : `Unauthorized sender email address (${fromSender}).`,
         });
       }
     }

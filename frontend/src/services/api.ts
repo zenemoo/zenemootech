@@ -713,6 +713,7 @@ export const userManagementApi = {
     status?: string;
     email_access?: boolean;
     notification_access?: boolean;
+    allowed_senders?: string;
   }) => api.post('/users/grant-access', data),
   getUsers: () => api.get('/users'),
   updateUser: (id: string, data: any) => api.put(`/users/${id}`, data),

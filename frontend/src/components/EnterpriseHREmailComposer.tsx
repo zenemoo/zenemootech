@@ -688,7 +688,7 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
   }, []);
 
   // Authorized Senders based on role and RBAC permissions
-  const { isManager, isFullAdmin } = resolveUserEmailRoleFlags(userProfile);
+  const { isFullAdmin } = resolveUserEmailRoleFlags(userProfile);
 
   const getAuthorizedSenders = () => {
     const userEmail = (userProfile?.email || '').toLowerCase().trim();
@@ -717,19 +717,11 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
       if (userEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail)) {
         senders.add(userEmail);
       }
-    } else if (isManager) {
-      // Managers strictly see ONLY their explicitly assigned company sender emails
-      parseAllowedSenders(userProfile?.allowed_senders || userProfile?.allowedSenders).forEach((em) => {
-        senders.add(em);
-      });
     } else {
-      // Staff / HR Members (preserves Team & HR behavior)
+      // Managers, Team Members, and HR strictly see ONLY their explicitly assigned company sender emails
       parseAllowedSenders(userProfile?.allowed_senders || userProfile?.allowedSenders).forEach((em) => {
         senders.add(em);
       });
-      if (userEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail)) {
-        senders.add(userEmail);
-      }
     }
 
     return Array.from(senders);

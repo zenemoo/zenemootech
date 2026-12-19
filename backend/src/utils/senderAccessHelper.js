@@ -267,8 +267,28 @@ export const resolveCallerSenderPermissions = async (req) => {
   }
 
   const isManager = effectiveRole === 'manager';
-  const isOwnerFallback = ['mr.prem2006@gmail.com', 'zenemootech@gmail.com', 'contact@zenemoo.in'].includes(userEmail);
+  const isStaffOrHrRole = [
+    'hr',
+    'team_member',
+    'team',
+    'project_manager',
+    'marketing_lead',
+    'tech_lead',
+    'ai_specialist',
+    'qa_lead',
+    'lead',
+    'core',
+    'user',
+  ].includes(effectiveRole);
+  const isOwnerFallback =
+    !isTeamPortalUser &&
+    !isStaffOrHrRole &&
+    !isManager &&
+    (!effectiveRole || ['admin', 'super_admin', 'administrator', 'superadmin', 'root'].includes(effectiveRole)) &&
+    ['mr.prem2006@gmail.com', 'zenemootech@gmail.com', 'contact@zenemoo.in'].includes(userEmail);
   const isFullAdmin =
+    !isTeamPortalUser &&
+    !isStaffOrHrRole &&
     !isManager &&
     (['admin', 'super_admin', 'administrator', 'superadmin', 'root'].includes(effectiveRole) || isOwnerFallback);
 

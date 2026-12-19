@@ -48,6 +48,7 @@ import { AdminImageSitemapTab } from './AdminImageSitemapTab';
 import { AdminPeopleDirectoryTab } from './AdminPeopleDirectoryTab';
 import { AdminBirthdayWishesTab } from './AdminBirthdayWishesTab';
 import { AdminEmailSettingsModal } from './AdminEmailSettingsModal';
+import { SenderEmailChecklistPicker } from './SenderEmailChecklistPicker';
 import {
   CompanySenderRecord,
   FALLBACK_COMPANY_SENDERS,
@@ -573,7 +574,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
     } else if (activeTab === 'people-directory') {
       setHasVisitedPeopleDirectory(true);
     }
-    if (isAuthenticated && activeTab === 'keys') {
+    if (isAuthenticated && (activeTab === 'keys' || activeTab === 'rbac')) {
       refreshCompanySendersList(false);
     }
   }, [activeTab, isAuthenticated, refreshCompanySendersList]);
@@ -699,6 +700,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const [grantRole, setGrantRole] = useState('team_member');
   const [grantPassword, setGrantPassword] = useState('Team@123');
   const [grantEmailAccess, setGrantEmailAccess] = useState(false);
+  const [grantAllowedSenders, setGrantAllowedSenders] = useState<string[]>([]);
   const [grantNotificationAccess, setGrantNotificationAccess] = useState(true);
   const [isGrantingAccess, setIsGrantingAccess] = useState(false);
   const [isSearchingRoster, setIsSearchingRoster] = useState(false);
@@ -920,6 +922,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         status: 'active',
         email_access: grantEmailAccess,
         notification_access: grantNotificationAccess,
+        allowed_senders: grantEmailAccess ? grantAllowedSenders.join(',') : '',
       });
 
       if (res.data && res.data.success) {
@@ -933,6 +936,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       setIsRbacModalOpen(false);
       setSelectedRosterMember(null);
       setRosterSearchQuery('');
+      setGrantEmailAccess(false);
+      setGrantAllowedSenders([]);
       setIsGrantingAccess(false);
     }
   };
@@ -4377,6 +4382,9 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                     setSelectedRosterMember(null);
                     setRosterSearchQuery('');
                     setRosterSearchResults([]);
+                    setGrantEmailAccess(false);
+                    setGrantAllowedSenders([]);
+                    refreshCompanySendersList(false);
                   }}
                   className="w-full sm:w-auto justify-center px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-black font-bold text-xs shadow-lg flex items-center gap-1.5 shrink-0 cursor-pointer"
                 >
@@ -4422,7 +4430,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
             )}
 
             {isRbacModalOpen && (
-              <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-cyan-500/40 space-y-6 bg-black/90 relative z-50">
+              <div className="glass-panel p-5 sm:p-8 rounded-3xl border border-cyan-500/40 space-y-6 bg-black/90 relative z-0">
                 <div className="flex items-center justify-between border-b border-white/10 pb-4">
                   <div>
                     <h3 className="text-lg font-bold font-display text-white">Create Portal Login Access</h3>
@@ -4593,16 +4601,37 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-6 pt-2">
+                  <div className="space-y-3 pt-2">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={grantEmailAccess}
-                        onChange={(e) => setGrantEmailAccess(e.target.checked)}
+                        onChange={(e) => {
+                          const enabled = e.target.checked;
+                          setGrantEmailAccess(enabled);
+                          if (enabled) {
+                            refreshCompanySendersList(false);
+                          } else {
+                            setGrantAllowedSenders([]);
+                          }
+                        }}
                         className="rounded border-white/20 bg-white/5 text-cyan-500 focus:ring-cyan-400"
                       />
                       <span className="text-slate-300 font-bold">Grant Company Email Access (email_access=true)</span>
                     </label>
+
+                    {grantEmailAccess && (
+                      <SenderEmailChecklistPicker
+                        title="Assign Allowed Sender Emails for This Member / HR"
+                        subtitle="Only checked company emails will appear in their Email Dispatcher (personal email stays hidden unless assigned)."
+                        companySenders={companySenderRecords}
+                        selectedSenders={grantAllowedSenders}
+                        onChange={setGrantAllowedSenders}
+                        canAddSender={isFullAdminOperator}
+                        onAddSenderClick={() => setIsSenderRegistryModalOpen(true)}
+                        accentColor="purple"
+                      />
+                    )}
                   </div>
 
                   <div className="flex justify-end gap-3 pt-4 border-t border-white/10">
@@ -4707,7 +4736,9 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                         </div>
 
                         <span className="text-[10px] font-mono text-slate-400">
-                          {user.email_access ? '✓ Email On' : '✕ No Email'}
+                          {user.email_access
+                            ? `✓ Email On (${parseAllowedSenders(user.allowed_senders).length})`
+                            : '✕ No Email'}
                         </span>
                       </div>
                     </div>
@@ -4813,12 +4844,25 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                             >
                               {user.email_access ? '✓ Email Allowed' : '✕ No Email'}
                             </button>
+                            {user.email_access && (
+                              <div className="text-[10px] text-slate-400 font-mono mt-1">
+                                {(() => {
+                                  const assigned = parseAllowedSenders(user.allowed_senders);
+                                  return assigned.length > 0
+                                    ? `${assigned.length} sender${assigned.length === 1 ? '' : 's'} assigned`
+                                    : 'No sender emails';
+                                })()}
+                              </div>
+                            )}
                           </td>
 
                           <td className="py-3.5 px-4 text-right">
                             <div className="flex items-center justify-end gap-2">
                               <button
-                                onClick={() => setEditingUser(user)}
+                                onClick={() => {
+                                  refreshCompanySendersList(false);
+                                  setEditingUser(user);
+                                }}
                                 className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold cursor-pointer transition-all flex items-center gap-1"
                                 title="Edit Role & Permissions"
                               >
@@ -4952,6 +4996,28 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                         {viewingRbacUser.email_access ? '✓ Email Allowed' : '✕ No Email'}
                       </button>
                     </div>
+                    {viewingRbacUser.email_access && (
+                      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10 space-y-1.5">
+                        <span className="text-[10px] text-slate-500 uppercase block">Assigned Sender Emails</span>
+                        {(() => {
+                          const assigned = parseAllowedSenders(viewingRbacUser.allowed_senders);
+                          return assigned.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {assigned.map((em) => (
+                                <span
+                                  key={em}
+                                  className="px-2 py-0.5 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[10px]"
+                                >
+                                  {em}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-amber-300">No sender emails assigned yet.</p>
+                          );
+                        })()}
+                      </div>
+                    )}
                   </div>
 
                   <div className="px-5 py-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
@@ -4961,6 +5027,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                         onClick={() => {
                           const u = viewingRbacUser;
                           setViewingRbacUser(null);
+                          refreshCompanySendersList(false);
                           setEditingUser(u);
                         }}
                         className="px-3 py-2 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold cursor-pointer flex items-center gap-1"
@@ -5001,8 +5068,8 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
 
             {/* EDIT MEMBER ACCESS & PERMISSIONS MODAL */}
             {editingUser && (
-              <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 font-mono text-xs">
-                <div className="w-full max-w-md bg-[#0c0d12] border border-cyan-500/40 rounded-3xl p-6 space-y-5 shadow-2xl relative">
+              <div className="fixed inset-0 z-[155] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 font-mono text-xs overflow-y-auto">
+                <div className="w-full max-w-lg bg-[#0c0d12] border border-cyan-500/40 rounded-3xl p-6 space-y-5 shadow-2xl relative my-6 max-h-[90vh] overflow-y-auto">
                   <div className="flex items-center justify-between border-b border-white/10 pb-3">
                     <div className="flex items-center gap-3">
                       <img src={editingUser.image_url || '/assets/executive.png'} alt={editingUser.name} className="w-9 h-9 rounded-full object-cover border border-cyan-400" />
@@ -5065,19 +5132,20 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                       </button>
                     </div>
 
-                    {/* Custom Allowed Sender Emails Input (Shown when email_access is enabled) */}
+                    {/* Custom Allowed Sender Emails Checklist (Shown when email_access is enabled) */}
                     {editingUser.email_access && (
-                      <div className="space-y-1.5 p-3 rounded-2xl bg-purple-500/5 border border-purple-500/20">
-                        <label className="text-[11px] font-bold text-purple-300 block">Allowed Sender Email Aliases (comma-separated)</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. hr@zenemoo.in, sangita@zenemoo.in"
-                          value={editingUser.allowed_senders || ''}
-                          onChange={(e) => setEditingUser({ ...editingUser, allowed_senders: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-white font-mono text-xs outline-none focus:border-purple-400 placeholder:text-slate-500"
-                        />
-                        <p className="text-[9.5px] text-slate-400">Assign specific company sender email addresses for this user to dispatch emails from.</p>
-                      </div>
+                      <SenderEmailChecklistPicker
+                        title="Assign Allowed Sender Emails"
+                        subtitle="Only checked company emails will appear when this Team/HR user composes emails."
+                        companySenders={companySenderRecords}
+                        selectedSenders={parseAllowedSenders(editingUser.allowed_senders)}
+                        onChange={(next) =>
+                          setEditingUser({ ...editingUser, allowed_senders: next.join(',') })
+                        }
+                        canAddSender={isFullAdminOperator}
+                        onAddSenderClick={() => setIsSenderRegistryModalOpen(true)}
+                        accentColor="purple"
+                      />
                     )}
 
                     <div className="p-3 rounded-2xl bg-cyan-500/5 border border-cyan-500/20 text-[10px] text-cyan-300 flex items-center gap-2">
@@ -8670,15 +8738,25 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                 </div>
               </div>
 
-              <div className="modern-dashboard-card p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Grant &amp; Sender Access</span>
-                  <span className="text-sm font-bold text-white block font-mono">Administrators &amp; Sender Emails</span>
-                  <span className="text-[10px] font-mono text-emerald-400 block">
-                    {companySenderRecords.length} company sender email{companySenderRecords.length === 1 ? '' : 's'} registered
-                  </span>
+              <div className="modern-dashboard-card p-6 flex flex-col justify-between gap-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">
+                      Grant &amp; Sender Access
+                    </span>
+                    <span className="text-sm font-bold text-white block font-mono leading-snug">
+                      Administrators &amp; Sender Emails
+                    </span>
+                    <span className="text-[11px] font-mono text-emerald-400 block">
+                      {companySenderRecords.length} company sender email{companySenderRecords.length === 1 ? '' : 's'} registered
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
+                    <Mail className="w-5 h-5" />
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+
+                <div className={`grid gap-2.5 w-full ${isFullAdminOperator ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
                   {isFullAdminOperator && (
                     <button
                       type="button"
@@ -8686,10 +8764,11 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                         refreshCompanySendersList(true);
                         setIsSenderRegistryModalOpen(true);
                       }}
-                      className="px-3.5 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                      className="w-full px-3 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap"
                       title="View & add Cloudflare + Brevo company sender emails"
                     >
-                      <Mail className="w-4 h-4" /> Manage Sender Emails
+                      <Mail className="w-4 h-4 shrink-0" />
+                      <span>Sender Emails</span>
                     </button>
                   )}
                   <button
@@ -8707,9 +8786,10 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                       refreshCompanySendersList(false);
                       setIsAddAuthModalOpen(true);
                     }}
-                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                    className="w-full px-3 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap"
                   >
-                    <Plus className="w-4 h-4" /> Grant Access
+                    <Plus className="w-4 h-4 shrink-0" />
+                    <span>Grant Access</span>
                   </button>
                 </div>
               </div>
@@ -9829,93 +9909,16 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                 </div>
 
                 {newAuthRole === 'Manager' ? (
-                  <div className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.04] space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="block font-bold text-emerald-300 text-xs">
-                          Assign Allowed Sender Emails ({newAuthAllowedSenders.length} selected)
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          Only checked company emails will appear when this Manager composes or replies (personal Gmail stays hidden unless selected).
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setNewAuthAllowedSenders(
-                              companySenderRecords
-                                .map((s) => String(s.email || '').trim().toLowerCase())
-                                .filter(Boolean)
-                            )
-                          }
-                          className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold cursor-pointer"
-                        >
-                          Select All
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setNewAuthAllowedSenders([])}
-                          className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 text-[10px] font-bold cursor-pointer"
-                        >
-                          Clear
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
-                      {companySenderRecords.map((senderItem) => {
-                        const cleanSender = String(senderItem.email || '').trim().toLowerCase();
-                        const checked = newAuthAllowedSenders.includes(cleanSender);
-                        return (
-                          <label
-                            key={senderItem.id || cleanSender}
-                            className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
-                              checked
-                                ? 'bg-emerald-500/15 border-emerald-500/40 text-white'
-                                : 'bg-white/[0.02] border-white/10 text-slate-300 hover:border-white/25'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setNewAuthAllowedSenders((prev) =>
-                                    prev.includes(cleanSender) ? prev : [...prev, cleanSender]
-                                  );
-                                } else {
-                                  setNewAuthAllowedSenders((prev) => prev.filter((em) => em !== cleanSender));
-                                }
-                              }}
-                              className="mt-0.5 accent-emerald-500 cursor-pointer shrink-0"
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="font-bold text-[11px] truncate text-cyan-300">{cleanSender}</div>
-                              {senderItem.display_name && (
-                                <div className="text-[10px] text-slate-400 truncate font-sans">
-                                  {senderItem.display_name}
-                                </div>
-                              )}
-                            </div>
-                          </label>
-                        );
-                      })}
-                    </div>
-
-                    {isFullAdminOperator && (
-                      <div className="pt-1 flex items-center justify-between text-[10px] text-slate-400">
-                        <span>Need a new Cloudflare + Brevo email?</span>
-                        <button
-                          type="button"
-                          onClick={() => setIsSenderRegistryModalOpen(true)}
-                          className="text-cyan-300 hover:underline font-bold cursor-pointer"
-                        >
-                          + Add Sender Email
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  <SenderEmailChecklistPicker
+                    title="Assign Allowed Sender Emails"
+                    subtitle="Only checked company emails will appear when this Manager composes or replies (personal Gmail stays hidden unless selected)."
+                    companySenders={companySenderRecords}
+                    selectedSenders={newAuthAllowedSenders}
+                    onChange={setNewAuthAllowedSenders}
+                    canAddSender={isFullAdminOperator}
+                    onAddSenderClick={() => setIsSenderRegistryModalOpen(true)}
+                    accentColor="emerald"
+                  />
                 ) : (
                   <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-200 text-[11px] flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0" />

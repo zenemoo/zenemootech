@@ -415,22 +415,9 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
       if (clean) catalogMap.set(clean, s);
     });
 
-    if (userProfile && isManager) {
-      const assigned = parseAllowedSenders(userProfile?.allowed_senders || userProfile?.allowedSenders);
-      return assigned.map((em) => {
-        const rec = catalogMap.get(em);
-        return {
-          email: em,
-          label: rec?.display_name ? `${rec.display_name} (${em})` : em,
-        };
-      });
-    }
-
     if (userProfile && !isFullAdmin) {
       const assigned = parseAllowedSenders(userProfile?.allowed_senders || userProfile?.allowedSenders);
-      const userEm = String(userProfile?.email || '').trim().toLowerCase();
-      const merged = Array.from(new Set([...assigned, ...(userEm ? [userEm] : [])]));
-      return merged.map((em) => {
+      return assigned.map((em) => {
         const rec = catalogMap.get(em);
         return {
           email: em,
