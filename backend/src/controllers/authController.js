@@ -55,6 +55,13 @@ const writeAuditLog = async (req, eventType, email, details = {}) => {
   }
 };
 
+const AUTHORIZED_ADMIN_ROLES = ['admin', 'super_admin', 'administrator', 'superadmin', 'manager', 'root'];
+
+const hasAuthorizedAdminRole = (role) => {
+  const normalized = String(role || 'admin').toLowerCase().trim().replace(/\s+/g, '_');
+  return AUTHORIZED_ADMIN_ROLES.includes(normalized);
+};
+
 /**
  * Helper: Check Admin Email Authorization
  * Strictly checks the authorized_admin_emails database table for active administrator records.
@@ -74,9 +81,7 @@ const checkAdminEmailAuthorized = async (email) => {
 
       if (!error && data) {
         const status = (data.status || 'active').toLowerCase().trim();
-        const role = (data.role || 'admin').toLowerCase().trim().replace(/\s+/g, '_');
-        const isAdminRole = ['admin', 'super_admin', 'administrator', 'superadmin', 'root'].includes(role);
-        return status === 'active' && isAdminRole;
+        return status === 'active' && hasAuthorizedAdminRole(data.role);
       }
     } catch (err) {
       console.warn('[Auth Check DB Note]', err.message);
@@ -170,12 +175,7 @@ export const login = async (req, res, next) => {
     }
 
     // 3. Must have valid admin role
-    const userRole = (dbUser.role || 'administrator')
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, '_');
-    const isAdminRole = ['admin', 'super_admin', 'administrator', 'superadmin', 'root'].includes(userRole);
-    if (!isAdminRole) {
+    if (!hasAuthorizedAdminRole(dbUser.role || 'administrator')) {
       console.warn(`⚠️ Login blocked: ${cleanEmail} assigned role is '${dbUser.role}'.`);
       await writeAuditLog(req, 'LOGIN_FAILED_INSUFFICIENT_ROLE', cleanEmail, { role: dbUser.role });
       return res.status(403).json({ success: false, message: 'Access Denied: Role is not authorized for Admin access.' });
@@ -382,12 +382,7 @@ export const googleAdminLogin = async (req, res, next) => {
     }
 
     // 6. Role check: must be admin role
-    const userRole = (adminRecord.role || 'administrator')
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, '_');
-    const isAdminRole = ['admin', 'super_admin', 'administrator', 'superadmin', 'root'].includes(userRole);
-    if (!isAdminRole) {
+    if (!hasAuthorizedAdminRole(adminRecord.role || 'administrator')) {
       console.warn(`⛔ [Google Admin Login] INSUFFICIENT ROLE: ${cleanEmail} has role '${adminRecord.role}'.`);
       await writeAuditLog(req, 'GOOGLE_LOGIN_FAILED_INSUFFICIENT_ROLE', cleanEmail, { role: adminRecord.role });
       return res.status(403).json({
@@ -1591,7 +1586,6 @@ export const upsertAuthorizedAdminEmail = async (req, res, next) => {
       email: cleanEmail,
       role: role || 'Administrator',
       added_by: added_by || req.user?.email || 'Super Admin',
-      updated_at: new Date().toISOString(),
     };
 
     if (name !== undefined) payload.name = String(name).trim();

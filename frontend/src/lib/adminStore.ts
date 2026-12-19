@@ -257,13 +257,20 @@ export const saveAuthorizedEmailToSupabase = async (
   if (account.notes !== undefined) insertPayload.notes = account.notes;
   if (account.status !== undefined) insertPayload.status = account.status;
 
+  let savedRow: any = null;
   try {
-    await adminEmailApi.upsert(insertPayload);
+    const res = await adminEmailApi.upsert(insertPayload);
+    if (res.data && res.data.success === false) {
+      throw new Error(res.data.error || res.data.message || 'Failed to save authorized administrator');
+    }
+    savedRow = res.data?.data || null;
   } catch (err: any) {
-    console.warn('Backend upsert authorized_admin_emails error:', err.message);
+    const errMsg = err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Failed to save authorized administrator to database';
+    console.error('Backend upsert authorized_admin_emails error:', errMsg);
+    throw new Error(errMsg);
   }
 
-  // Update local storage backup
+  // Update local storage backup after confirmed DB persistence
   const local = localStorage.getItem('zenemoo_authorized_admin_emails');
   let current: AuthorizedEmailAccount[] = [];
   if (local) {
@@ -279,18 +286,22 @@ export const saveAuthorizedEmailToSupabase = async (
   const photo = account.profile_photo_url || getStoredAdminPhoto(emailClean) || (existingIdx >= 0 ? current[existingIdx].profile_photo_url : '');
   
   const newAccount: AuthorizedEmailAccount = {
-    id: existingIdx >= 0 ? current[existingIdx].id : `auth_${Date.now()}`,
+    id: savedRow?.id || (existingIdx >= 0 ? current[existingIdx].id : `auth_${Date.now()}`),
     email: emailClean,
-    role: account.role,
-    name: account.name || (existingIdx >= 0 ? current[existingIdx].name : emailClean.split('@')[0]),
+    role: savedRow?.role || account.role,
+    name: savedRow?.name || account.name || (existingIdx >= 0 ? current[existingIdx].name : emailClean.split('@')[0]),
     profile_photo_url: photo || '',
-    department: account.department || (existingIdx >= 0 ? current[existingIdx].department : 'Operations'),
-    phone: account.phone || (existingIdx >= 0 ? current[existingIdx].phone : ''),
-    telegram_chat_id: account.telegram_chat_id || (existingIdx >= 0 ? current[existingIdx].telegram_chat_id : ''),
-    notes: account.notes || (existingIdx >= 0 ? current[existingIdx].notes : ''),
-    status: account.status || (existingIdx >= 0 ? current[existingIdx].status : 'active'),
-    added_by: account.added_by,
-    added_at: existingIdx >= 0 ? current[existingIdx].added_at : new Date().toISOString().split('T')[0],
+    department: savedRow?.department || account.department || (existingIdx >= 0 ? current[existingIdx].department : 'Operations'),
+    phone: savedRow?.phone || account.phone || (existingIdx >= 0 ? current[existingIdx].phone : ''),
+    telegram_chat_id: savedRow?.telegram_chat_id || account.telegram_chat_id || (existingIdx >= 0 ? current[existingIdx].telegram_chat_id : ''),
+    notes: savedRow?.notes || account.notes || (existingIdx >= 0 ? current[existingIdx].notes : ''),
+    status: savedRow?.status || account.status || (existingIdx >= 0 ? current[existingIdx].status : 'active'),
+    added_by: savedRow?.added_by || account.added_by,
+    added_at: savedRow?.created_at
+      ? new Date(savedRow.created_at).toISOString().split('T')[0]
+      : existingIdx >= 0
+      ? current[existingIdx].added_at
+      : new Date().toISOString().split('T')[0],
   };
 
   let updated: AuthorizedEmailAccount[];
@@ -318,9 +329,14 @@ export const updateAuthorizedEmailInSupabase = async (
 
   try {
     const dbPayload: any = { ...updates, email: targetEmail || (updates.email ? updates.email.trim().toLowerCase() : undefined) };
-    await adminEmailApi.upsert(dbPayload);
+    const res = await adminEmailApi.upsert(dbPayload);
+    if (res.data && res.data.success === false) {
+      throw new Error(res.data.error || res.data.message || 'Failed to update authorized administrator');
+    }
   } catch (err: any) {
-    console.warn('Backend update authorized_admin_emails error:', err.message);
+    const errMsg = err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Failed to update authorized administrator in database';
+    console.error('Backend update authorized_admin_emails error:', errMsg);
+    throw new Error(errMsg);
   }
 
   const local = localStorage.getItem('zenemoo_authorized_admin_emails');
@@ -361,9 +377,14 @@ export const getStoredMessageHistoryRecords = async (): Promise<MessageHistoryRe
 // Delete Authorized Email directly from Supabase PostgreSQL DB
 export const deleteAuthorizedEmailFromSupabase = async (idOrEmail: string): Promise<AuthorizedEmailAccount[]> => {
   try {
-    await adminEmailApi.delete(idOrEmail);
+    const res = await adminEmailApi.delete(idOrEmail);
+    if (res.data && res.data.success === false) {
+      throw new Error(res.data.error || res.data.message || 'Failed to revoke authorized administrator');
+    }
   } catch (err: any) {
-    console.warn('Backend delete authorized_admin_emails error:', err.message);
+    const errMsg = err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Failed to revoke authorized administrator in database';
+    console.error('Backend delete authorized_admin_emails error:', errMsg);
+    throw new Error(errMsg);
   }
 
   const current = await getStoredAuthorizedEmails();
