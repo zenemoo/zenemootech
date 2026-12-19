@@ -1,6 +1,17 @@
 import { supabase } from './supabaseClient';
 import { opportunityApplicationApi } from '../services/api';
 
+export interface ApplicationStatusHistoryEntry {
+  user_id?: string;
+  name: string;
+  email?: string;
+  role?: string;
+  action?: 'status' | 'notes' | 'status_and_notes' | string;
+  status?: string;
+  note_updated?: boolean;
+  at?: string;
+}
+
 export interface CandidateApplication {
   id: string;
   applicant_id?: string;
@@ -11,6 +22,7 @@ export interface CandidateApplication {
   applicant_phone: string;
   answers?: Record<string, any>;
   status: 'pending' | 'shortlisted' | 'accepted' | 'rejected';
+  status_history?: ApplicationStatusHistoryEntry[];
   admin_notes?: string;
   sync_status?: 'synced' | 'pending' | 'failed' | string;
   sync_error?: string;

@@ -13,6 +13,137 @@ import {
   isUserAssignedToOpportunity,
 } from '../services/opportunityAssignmentService.js';
 
+// 5-minute in-memory actor display-name cache (keeps status/note audit resolution at ~0 Supabase egress)
+const actorProfileCache = new Map();
+const ACTOR_CACHE_TTL_MS = 5 * 60 * 1000;
+
+const formatEmailFallbackName = (email) => {
+  const clean = String(email || '').trim();
+  if (!clean.includes('@')) return clean || 'Team Member';
+  return clean
+    .split('@')[0]
+    .replace(/[._-]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+};
+
+const resolveActorSummary = async (user) => {
+  const email = String(user?.email || '').trim().toLowerCase();
+  const userId = user?.id ? String(user.id) : '';
+  const teamMemberId = user?.team_member_id ? String(user.team_member_id) : '';
+  const role = String(user?.role || '').trim().toLowerCase();
+  const cacheKey = `${userId}|${teamMemberId}|${email}`;
+
+  const now = Date.now();
+  const cached = actorProfileCache.get(cacheKey);
+  if (cached && now - cached.ts < ACTOR_CACHE_TTL_MS) {
+    return cached.actor;
+  }
+
+  let resolvedName = '';
+
+  if (supabase) {
+    try {
+      // 1. Resolve via team_member_id (fastest single-row lookup for Team/HR)
+      let targetTeamId = teamMemberId;
+      if (!targetTeamId && userId && !userId.startsWith('admin_') && !userId.startsWith('usr_')) {
+        const { data: ua } = await supabase
+          .from('user_accounts')
+          .select('team_member_id')
+          .eq('id', userId)
+          .maybeSingle();
+        if (ua?.team_member_id) targetTeamId = String(ua.team_member_id);
+      }
+
+      if (targetTeamId) {
+        const { data: tm } = await supabase
+          .from('team')
+          .select('name')
+          .eq('id', targetTeamId)
+          .maybeSingle();
+        if (tm?.name && String(tm.name).trim()) {
+          resolvedName = String(tm.name).trim();
+        }
+      }
+
+      // 2. Fallback lookup in authorized_admin_emails or team by email
+      if (!resolvedName && email) {
+        const { data: adm } = await supabase
+          .from('authorized_admin_emails')
+          .select('name')
+          .ilike('email', email)
+          .maybeSingle();
+        if (adm?.name && String(adm.name).trim()) {
+          resolvedName = String(adm.name).trim();
+        }
+      }
+
+      if (!resolvedName && email) {
+        const { data: tmByEmail } = await supabase
+          .from('team')
+          .select('name')
+          .ilike('email', email)
+          .maybeSingle();
+        if (tmByEmail?.name && String(tmByEmail.name).trim()) {
+          resolvedName = String(tmByEmail.name).trim();
+        }
+      }
+    } catch (_) {}
+  }
+
+  const actor = {
+    user_id: userId || teamMemberId || undefined,
+    name: resolvedName || formatEmailFallbackName(email),
+    email: email || undefined,
+    role: role || 'team_member',
+  };
+
+  actorProfileCache.set(cacheKey, { actor, ts: now });
+  return actor;
+};
+
+const buildUpdatedStatusHistory = (existingHistory, actor, meta) => {
+  let list = [];
+  if (Array.isArray(existingHistory)) {
+    list = existingHistory;
+  } else if (typeof existingHistory === 'string' && existingHistory.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(existingHistory);
+      if (Array.isArray(parsed)) list = parsed;
+    } catch (_) {}
+  }
+
+  const actorEmail = String(actor.email || '').toLowerCase();
+  const actorUserId = String(actor.user_id || '');
+  const actorNameLower = String(actor.name || '').toLowerCase();
+
+  // Deduplicate by actor so same person never appears twice ("Prem, Prem" -> only "Prem" latest)
+  const filtered = list.filter((entry) => {
+    if (!entry || typeof entry !== 'object') return false;
+    const entryEmail = String(entry.email || '').toLowerCase();
+    const entryUserId = String(entry.user_id || '');
+    const entryNameLower = String(entry.name || '').toLowerCase();
+
+    if (actorEmail && entryEmail && actorEmail === entryEmail) return false;
+    if (actorUserId && entryUserId && actorUserId === entryUserId) return false;
+    if (!actorEmail && !actorUserId && actorNameLower && entryNameLower === actorNameLower) return false;
+    return true;
+  });
+
+  filtered.push({
+    user_id: actor.user_id,
+    name: actor.name,
+    email: actor.email,
+    role: actor.role,
+    action: meta.action,
+    status: meta.status,
+    note_updated: Boolean(meta.note_updated),
+    at: new Date().toISOString(),
+  });
+
+  // Retain only the last 2 distinct updaters
+  return filtered.slice(-2);
+};
+
 /**
  * Helper to resolve Authoritative WhatsApp Group URL for an applicant
  * 1. Honors explicit pre-resolved whatsapp_group_url if already provided on appRecord
@@ -888,14 +1019,46 @@ export const updateApplication = async (req, res) => {
     const oldStatus = (existingRecord?.status || '').toLowerCase();
     const newStatus = (req.body.status || '').toLowerCase();
 
+    const statusChanged = Boolean(newStatus) && newStatus !== oldStatus;
+    const notesChanged =
+      req.body.admin_notes !== undefined &&
+      String(req.body.admin_notes || '') !== String(existingRecord?.admin_notes || '');
+
+    if (statusChanged || notesChanged) {
+      const actor = await resolveActorSummary(req.user);
+      const actionLabel =
+        statusChanged && notesChanged
+          ? 'status_and_notes'
+          : statusChanged
+          ? 'status'
+          : 'notes';
+      updates.status_history = buildUpdatedStatusHistory(existingRecord.status_history, actor, {
+        action: actionLabel,
+        status: statusChanged ? newStatus : oldStatus,
+        note_updated: notesChanged,
+      });
+    }
+
     // Check if status is transitioning to ACCEPTED
     const isTransitionToAccepted = oldStatus !== 'accepted' && newStatus === 'accepted';
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('opportunity_applications')
       .update(updates)
       .eq('id', id)
       .select();
+
+    if (error && updates.status_history !== undefined && String(error.message || '').toLowerCase().includes('status_history')) {
+      const retryUpdates = { ...updates };
+      delete retryUpdates.status_history;
+      const retryRes = await supabase
+        .from('opportunity_applications')
+        .update(retryUpdates)
+        .eq('id', id)
+        .select();
+      data = retryRes.data;
+      error = retryRes.error;
+    }
 
     if (error) {
       console.error('Supabase update application error:', error.message);

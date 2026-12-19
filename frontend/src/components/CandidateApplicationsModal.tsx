@@ -1468,15 +1468,57 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
             </div>
 
             {/* Status & Sync summary */}
-            <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
-              <span className="text-slate-400">Current Status:</span>
-              <span className="px-3 py-1 rounded-lg uppercase font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
-                {viewDetailApp.status}
-              </span>
-              <span className="text-slate-400 ml-4">Sheets Sync:</span>
-              <span className="px-3 py-1 rounded-lg uppercase font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                {viewDetailApp.sync_status || 'synced'}
-              </span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-mono">
+              <div className="flex items-center gap-2">
+                <span className="text-slate-400">Current Status:</span>
+                <span className="px-3 py-1 rounded-lg uppercase font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                  {viewDetailApp.status}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-slate-400">Sheets Sync:</span>
+                <span className="px-3 py-1 rounded-lg uppercase font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                  {viewDetailApp.sync_status || 'synced'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-slate-400">Updated by:</span>
+                {Array.isArray(viewDetailApp.status_history) && viewDetailApp.status_history.length > 0 ? (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {viewDetailApp.status_history.slice(-2).map((entry, idx, arr) => {
+                      const actionText =
+                        entry.action === 'notes'
+                          ? 'Notes edited'
+                          : entry.action === 'status_and_notes'
+                          ? `${(entry.status || '').toUpperCase()} + Notes`
+                          : (entry.status || 'updated').toUpperCase();
+                      const timeText = entry.at
+                        ? new Date(entry.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })
+                        : '';
+                      return (
+                        <React.Fragment key={`${entry.email || entry.name}_${idx}`}>
+                          <span
+                            className="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-200 border border-purple-500/30 font-semibold text-[11px] flex items-center gap-1.5"
+                            title={`${entry.name}${entry.email ? ` (${entry.email})` : ''} • ${actionText}${timeText ? ` • ${timeText}` : ''}`}
+                          >
+                            <span>{entry.name}</span>
+                            <span className="text-[10px] text-purple-300/80 font-normal">
+                              ({actionText})
+                            </span>
+                          </span>
+                          {idx < arr.length - 1 && (
+                            <span className="text-slate-500 font-bold">,</span>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-lg bg-white/5 text-slate-500 border border-white/10 text-[11px]">
+                    —
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Custom Form Answers */}
