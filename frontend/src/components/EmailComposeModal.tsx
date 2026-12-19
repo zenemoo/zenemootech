@@ -35,6 +35,13 @@ import {
 } from 'lucide-react';
 import { emailApi, emailInboxApi, scheduledEmailApi } from '../services/api';
 import {
+  CompanySenderRecord,
+  FALLBACK_COMPANY_SENDERS,
+  getCachedCompanySenders,
+  parseAllowedSenders,
+  resolveUserEmailRoleFlags,
+} from '../lib/companySendersCache';
+import {
   getDateTimeInTimezone,
   parseLocalDateInTimezoneToUtc,
   formatScheduledDateInTimezone,
@@ -369,6 +376,7 @@ interface EmailComposeModalProps {
   originalEmail?: EmailMessageRecord | null;
   onSendSuccess: (sentRecord: EmailMessageRecord) => void;
   addToast: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
+  userProfile?: any;
 }
 
 export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
@@ -378,7 +386,67 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
   originalEmail,
   onSendSuccess,
   addToast,
+  userProfile,
 }) => {
+  const [companySenders, setCompanySenders] = useState<CompanySenderRecord[]>(FALLBACK_COMPANY_SENDERS);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let mounted = true;
+    getCachedCompanySenders(false).then((list) => {
+      if (mounted && Array.isArray(list) && list.length > 0) {
+        setCompanySenders(list);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [isOpen]);
+
+  const { isManager, isFullAdmin } = resolveUserEmailRoleFlags(userProfile);
+
+  const availableSenders = useMemo(() => {
+    const activeCatalog = companySenders.filter(
+      (s) => String(s.status || 'verified').toLowerCase() !== 'disabled' && s.outgoing_enabled !== false
+    );
+    const catalogMap = new Map<string, CompanySenderRecord>();
+    activeCatalog.forEach((s) => {
+      const clean = String(s.email || '').trim().toLowerCase();
+      if (clean) catalogMap.set(clean, s);
+    });
+
+    if (userProfile && isManager) {
+      const assigned = parseAllowedSenders(userProfile?.allowed_senders || userProfile?.allowedSenders);
+      return assigned.map((em) => {
+        const rec = catalogMap.get(em);
+        return {
+          email: em,
+          label: rec?.display_name ? `${rec.display_name} (${em})` : em,
+        };
+      });
+    }
+
+    if (userProfile && !isFullAdmin) {
+      const assigned = parseAllowedSenders(userProfile?.allowed_senders || userProfile?.allowedSenders);
+      const userEm = String(userProfile?.email || '').trim().toLowerCase();
+      const merged = Array.from(new Set([...assigned, ...(userEm ? [userEm] : [])]));
+      return merged.map((em) => {
+        const rec = catalogMap.get(em);
+        return {
+          email: em,
+          label: rec?.display_name ? `${rec.display_name} (${em})` : em,
+        };
+      });
+    }
+
+    return activeCatalog.map((s) => {
+      const clean = String(s.email).trim().toLowerCase();
+      return {
+        email: clean,
+        label: s.display_name ? `${s.display_name} (${clean})` : clean,
+      };
+    });
+  }, [companySenders, userProfile, isManager, isFullAdmin]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
@@ -521,7 +589,12 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
     const existingDraft = composerDraftsStore[draftKey];
 
     if (existingDraft) {
-      setFromSenderState(existingDraft.fromSender);
+      const allowedSet = new Set(availableSenders.map((s) => s.email.toLowerCase()));
+      const restoredSender =
+        existingDraft.fromSender && allowedSet.has(existingDraft.fromSender.toLowerCase())
+          ? existingDraft.fromSender
+          : availableSenders[0]?.email || '';
+      setFromSenderState(restoredSender);
       setToRecipientsState(existingDraft.toRecipients || []);
       setShowCcState(existingDraft.showCc);
       setShowBccState(existingDraft.showBcc);
@@ -540,9 +613,9 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
       }
     } else {
       const matchingSender = originalEmail
-        ? VERIFIED_SENDERS.find((s) => s.email.toLowerCase() === (originalEmail.mailbox_email || '').toLowerCase())
+        ? availableSenders.find((s) => s.email.toLowerCase() === (originalEmail.mailbox_email || '').toLowerCase())
         : null;
-      const initFrom = matchingSender ? matchingSender.email : 'contact@zenemoo.in';
+      const initFrom = matchingSender ? matchingSender.email : availableSenders[0]?.email || '';
 
       let initTo: string[] = [];
       let initCc: string[] = [];
@@ -693,6 +766,19 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
       }
     }
   }, [isOpen, draftKey]);
+
+  // Keep selected sender synced with dynamic company/Manager sender permissions
+  useEffect(() => {
+    if (!isOpen) return;
+    if (availableSenders.length === 0) {
+      if (fromSender !== '') setFromSenderState('');
+      return;
+    }
+    const isAllowed = availableSenders.some((s) => s.email.toLowerCase() === fromSender.toLowerCase());
+    if (!isAllowed) {
+      setFromSenderState(availableSenders[0].email);
+    }
+  }, [isOpen, availableSenders, fromSender]);
 
   // Rich Text Command Handlers (Restores & Preserves Selection)
   const execFormat = useCallback((command: string, value: string | undefined = undefined) => {
@@ -878,6 +964,11 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
 
   const validateAndBuildMessage = () => {
     setErrorMsg(null);
+
+    if (!fromSender || availableSenders.length === 0) {
+      setErrorMsg('No sender email addresses are assigned to your account. Contact a Super Admin or Administrator.');
+      return null;
+    }
 
     // Validate and normalize recipients (deduplicate case-insensitively across To, CC, BCC)
     const cleanTo = parseEmailTokens(toRecipients);
@@ -1359,17 +1450,29 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
               <select
                 value={fromSender}
                 onChange={(e) => handleFromSenderChange(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-cyan-300 font-bold text-xs focus:outline-none focus:border-cyan-400 cursor-pointer appearance-none pr-8"
+                disabled={availableSenders.length === 0}
+                className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-cyan-300 font-bold text-xs focus:outline-none focus:border-cyan-400 cursor-pointer appearance-none pr-8 disabled:opacity-60"
               >
-                {VERIFIED_SENDERS.map((s) => (
-                  <option key={s.email} value={s.email} className="bg-[#0b0f19] text-white">
-                    {s.label}
+                {availableSenders.length === 0 ? (
+                  <option value="" className="bg-[#0b0f19] text-amber-300">
+                    No sender emails assigned yet
                   </option>
-                ))}
+                ) : (
+                  availableSenders.map((s) => (
+                    <option key={s.email} value={s.email} className="bg-[#0b0f19] text-white">
+                      {s.label}
+                    </option>
+                  ))
+                )}
               </select>
               <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-2.5 pointer-events-none" />
             </div>
           </div>
+          {availableSenders.length === 0 && (
+            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px]">
+              No sender email addresses are assigned to your account yet. Ask a Super Admin or Administrator to assign your sender emails under Authorized Administrators.
+            </div>
+          )}
 
           {/* TO RECIPIENTS FIELD (Multi-Chip) */}
           <RecipientChipInput
@@ -1738,7 +1841,7 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
             <button
               type="button"
               onClick={handleOpenScheduleModal}
-              disabled={isSending || isScheduling}
+              disabled={isSending || isScheduling || availableSenders.length === 0}
               title="Schedule this email or reply to be sent at a future date and time"
               className="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
             >
@@ -1757,7 +1860,7 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
             <button
               type="button"
               onClick={handleSend}
-              disabled={isSending || isScheduling}
+              disabled={isSending || isScheduling || availableSenders.length === 0}
               className="flex-1 sm:flex-none px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 transition-all cursor-pointer disabled:opacity-50"
             >
               {isSending ? (

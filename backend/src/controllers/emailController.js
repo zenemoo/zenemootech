@@ -11,6 +11,10 @@ import {
 import { encrypt, decrypt } from '../services/encryptionService.js';
 import { sanitizePostgrestExact, sanitizePostgrestFilter } from '../utils/postgrestSanitizer.js';
 import { emailR2Service } from '../services/emailR2Service.js';
+import {
+  resolveCallerSenderPermissions,
+  getActiveCompanySenderEmails,
+} from '../utils/senderAccessHelper.js';
 
 // Helper for non-hanging async queries with timeout
 const withTimeout = (promise, ms = 8000) => {
@@ -24,13 +28,70 @@ const withTimeout = (promise, ms = 8000) => {
 const memoryHistory = [];
 const memoryDrafts = [];
 
+const getEmailRoleFlags = (req) => {
+  const normalizedRole = String(req.user?.role || '').toLowerCase().trim().replace(/\s+/g, '_');
+  const userEmail = String(req.user?.email || '').toLowerCase().trim();
+  const isSuperAdmin =
+    ['admin', 'super_admin', 'administrator', 'superadmin', 'root'].includes(normalizedRole) ||
+    ['mr.prem2006@gmail.com', 'zenemootech@gmail.com', 'contact@zenemoo.in'].includes(userEmail);
+  const hasEmailAccess = Boolean(req.user?.email_access || isSuperAdmin || normalizedRole === 'hr' || normalizedRole === 'manager');
+  return { normalizedRole, userEmail, isSuperAdmin, hasEmailAccess };
+};
+
 // POST /api/email/send - Send email via Brevo SMTP and store AES-256 encrypted log in Supabase
 export const sendEmail = async (req, res, next) => {
   try {
     const { sender, from, recipients, to, cc, bcc, subject, html, text, attachments = [] } = req.body;
 
     const targetRecipients = recipients || to;
-    const fromSender = sender || from || 'contact@zenemoo.in';
+    const permissions = await resolveCallerSenderPermissions(req);
+    const activeCompanySenders = await getActiveCompanySenderEmails();
+
+    let fromSender = String(sender || from || '').trim().toLowerCase();
+
+    if (permissions.isManager) {
+      if (!fromSender) {
+        fromSender = permissions.assignedSenders[0] || '';
+      }
+      if (!fromSender || !permissions.assignedSenders.includes(fromSender)) {
+        return res.status(403).json({
+          success: false,
+          message:
+            permissions.assignedSenders.length === 0
+              ? 'No sender email addresses have been assigned to your Manager account yet. Contact a Super Admin or Administrator.'
+              : `Unauthorized sender email (${fromSender}). You can only send from your assigned company emails.`,
+        });
+      }
+    } else if (permissions.isFullAdmin) {
+      if (!fromSender) {
+        fromSender = 'contact@zenemoo.in';
+      }
+      const allowedSet = new Set([
+        ...activeCompanySenders,
+        'zenemootech@gmail.com',
+        ...(permissions.userEmail ? [permissions.userEmail] : []),
+      ]);
+      if (!allowedSet.has(fromSender)) {
+        return res.status(400).json({
+          success: false,
+          message: `Sender email (${fromSender}) is not registered under Manage Sender Emails.`,
+        });
+      }
+    } else {
+      if (!fromSender) {
+        fromSender = permissions.assignedSenders[0] || permissions.userEmail || 'contact@zenemoo.in';
+      }
+      const allowedSet = new Set([
+        ...permissions.assignedSenders,
+        ...(permissions.userEmail ? [permissions.userEmail] : []),
+      ]);
+      if (permissions.assignedSenders.length > 0 && !allowedSet.has(fromSender)) {
+        return res.status(403).json({
+          success: false,
+          message: `Unauthorized sender email (${fromSender}).`,
+        });
+      }
+    }
 
     let safeHtml = html ? sanitizeHtml(html) : '';
     if (!safeHtml && text) {
@@ -259,17 +320,8 @@ const sanitizeAttachmentMeta = (attachmentsMeta) => {
 // GET /api/email/history - Server-side paginated & egress-optimized email history
 export const getEmailHistory = async (req, res, next) => {
   try {
-    const userRole = (req.user?.role || '').toLowerCase();
-    const userEmail = (req.user?.email || '').toLowerCase();
+    const { userEmail, isSuperAdmin, hasEmailAccess } = getEmailRoleFlags(req);
     const userId = req.user?.id || req.user?.team_member_id;
-    const isSuperAdmin =
-      userRole === 'admin' ||
-      userRole === 'super_admin' ||
-      userRole === 'administrator' ||
-      userEmail === 'mr.prem2006@gmail.com' ||
-      userEmail === 'zenemootech@gmail.com' ||
-      userEmail === 'contact@zenemoo.in';
-    const hasEmailAccess = Boolean(req.user?.email_access || isSuperAdmin || userRole === 'hr');
 
     if (!hasEmailAccess) {
       return res.json({
@@ -529,17 +581,8 @@ export const getEmailHistory = async (req, res, next) => {
 export const getEmailHistoryById = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const userRole = (req.user?.role || '').toLowerCase();
-    const userEmail = (req.user?.email || '').toLowerCase();
+    const { userEmail, isSuperAdmin, hasEmailAccess } = getEmailRoleFlags(req);
     const userId = req.user?.id || req.user?.team_member_id;
-    const isSuperAdmin =
-      userRole === 'admin' ||
-      userRole === 'super_admin' ||
-      userRole === 'administrator' ||
-      userEmail === 'mr.prem2006@gmail.com' ||
-      userEmail === 'zenemootech@gmail.com' ||
-      userEmail === 'contact@zenemoo.in';
-    const hasEmailAccess = Boolean(req.user?.email_access || isSuperAdmin || userRole === 'hr');
 
     if (!hasEmailAccess) {
       return res.status(403).json({
@@ -667,16 +710,8 @@ export const getEmailHistoryById = async (req, res, next) => {
 export const deleteEmailHistory = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const userRole = (req.user?.role || '').toLowerCase();
-    const userEmail = (req.user?.email || '').toLowerCase();
+    const { userEmail, isSuperAdmin } = getEmailRoleFlags(req);
     const userId = req.user?.id || req.user?.team_member_id;
-    const isSuperAdmin =
-      userRole === 'admin' ||
-      userRole === 'super_admin' ||
-      userRole === 'administrator' ||
-      userEmail === 'mr.prem2006@gmail.com' ||
-      userEmail === 'zenemootech@gmail.com' ||
-      userEmail === 'contact@zenemoo.in';
 
     // 1. Fetch record first to check authorization and retrieve R2 keys
     let record = null;

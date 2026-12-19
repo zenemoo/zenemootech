@@ -2,6 +2,7 @@ import express from 'express';
 import {
   getEmailAddresses,
   addEmailAddress,
+  deleteEmailAddress,
   getIncomingEmails,
   getSentEmails,
   getIncomingEmailById,
@@ -13,7 +14,7 @@ import {
   getAttachmentDownload,
   getGlobalContactsDirectory,
 } from '../controllers/emailInboxController.js';
-import { verifyToken, requireRole } from '../middleware/rbacMiddleware.js';
+import { verifyToken, requireRole, requireEmailAccess } from '../middleware/rbacMiddleware.js';
 import { emailSendRateLimiter } from '../middleware/rateLimiter.js';
 
 const router = express.Router();
@@ -36,8 +37,9 @@ router.patch('/inbox/:id', verifyToken, requireRole(['admin']), updateIncomingEm
 router.delete('/inbox/:id', verifyToken, requireRole(['admin']), deleteIncomingEmail);
 
 // Admin Zenemoo Email Address Management Routes
-router.get('/addresses', verifyToken, requireRole(['admin']), getEmailAddresses);
+router.get('/addresses', verifyToken, requireEmailAccess, getEmailAddresses);
 router.post('/addresses', verifyToken, requireRole(['admin']), addEmailAddress);
+router.delete('/addresses/:id', verifyToken, requireRole(['admin']), deleteEmailAddress);
 
 // Attachment Route Handlers (Inbox, Sent, History)
 router.get('/inbox/:id/attachments/:attachmentId/preview', verifyToken, requireRole(['admin']), (req, res, next) => {

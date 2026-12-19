@@ -8,134 +8,18 @@ import { sendMailViaBrevo, parseRecipients, validateEmail, sanitizeHtml, extract
 import { sendZenemooNotification } from '../services/pushNotificationEngine.js';
 import { sanitizePostgrestFilter, sanitizePostgrestExact } from '../utils/postgrestSanitizer.js';
 import { emailR2Service } from '../services/emailR2Service.js';
+import {
+  CORE_COMPANY_SENDERS,
+  invalidateCompanySenderCache,
+  getRegisteredCompanySenderRecords,
+  getActiveCompanySenderEmails,
+  resolveCallerSenderPermissions,
+} from '../utils/senderAccessHelper.js';
 
 const getCloudflareWebhookSecret = () => (process.env.CLOUDFLARE_WEBHOOK_SECRET ? process.env.CLOUDFLARE_WEBHOOK_SECRET.trim() : null);
 
-const DEFAULT_VERIFIED_ADDRESSES = [
-  {
-    id: 'addr_contact',
-    display_name: 'Zenemoo Business Team',
-    email: 'contact@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Primary corporate business inquiries, partnerships, and client communications',
-    mailbox_type: 'general',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_support',
-    display_name: 'Zenemoo Customer Support',
-    email: 'support@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Customer helpdesk, technical assistance, platform onboarding, and tickets',
-    mailbox_type: 'support',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_info',
-    display_name: 'Zenemoo Information Desk',
-    email: 'info@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'General public queries, media inquiries, press releases, and announcements',
-    mailbox_type: 'info',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_prem',
-    display_name: 'Prem Founder',
-    email: 'prem@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Executive founder desk for strategic partnerships and core operations',
-    mailbox_type: 'executive',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_hemanta',
-    display_name: 'Hemanta Kumar Sahu',
-    email: 'hemanta@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Engineering and data operations desk',
-    mailbox_type: 'executive',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_sangita',
-    display_name: 'Sangita HR',
-    email: 'sangita@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Human resources, contributor hiring, careers, and team onboarding',
-    mailbox_type: 'hr',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_noreply',
-    display_name: 'Zenemoo System',
-    email: 'noreply@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Automated system notifications, meeting confirmations, and reminders',
-    mailbox_type: 'system',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: false,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_greetings',
-    display_name: 'Zenemoo Greetings',
-    email: 'greetings@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Automated birthday wishes and community celebration greetings',
-    mailbox_type: 'greetings',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-];
-
 // In-Memory Fallback Caches for Seamless Dev/Testing Operation
-const inMemoryAddresses = [...DEFAULT_VERIFIED_ADDRESSES];
+const inMemoryAddresses = [...CORE_COMPANY_SENDERS];
 const inMemoryEmails = [];
 
 // Server-side response cache for storage usage to eliminate redundant Supabase PostgREST egress
@@ -179,18 +63,8 @@ const autoCategorizeEmail = (subject = '', body = '', recipient = '') => {
  */
 export const getEmailAddresses = async (req, res, next) => {
   try {
-    if (supabase) {
-      const { data: addresses, error } = await supabase
-        .from('zenemoo_email_addresses')
-        .select('*')
-        .order('created_at', { ascending: true });
-
-      if (!error && addresses && addresses.length > 0) {
-        return res.json({ success: true, addresses });
-      }
-    }
-
-    return res.json({ success: true, addresses: inMemoryAddresses });
+    const addresses = await getRegisteredCompanySenderRecords(inMemoryAddresses);
+    return res.json({ success: true, addresses });
   } catch (err) {
     next(err);
   }
@@ -198,27 +72,47 @@ export const getEmailAddresses = async (req, res, next) => {
 
 /**
  * POST /api/emails/addresses
- * Add a new Zenemoo email address account (marked Pending Verification until Cloudflare config)
+ * Register a Cloudflare + Brevo verified company sender email address (Super Admin / Administrator only)
  */
 export const addEmailAddress = async (req, res, next) => {
   try {
+    const permissions = await resolveCallerSenderPermissions(req);
+    if (!permissions.isFullAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Only Super Admin or Administrator can add company sender emails.',
+      });
+    }
+
     const { display_name, email, description, mailbox_type } = req.body;
 
     if (!display_name || !email) {
       return res.status(400).json({ success: false, message: 'display_name and email are required.' });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = String(email).trim().toLowerCase();
+    if (!validateEmail(cleanEmail)) {
+      return res.status(400).json({ success: false, message: `Invalid email address format: ${cleanEmail}` });
+    }
+
+    const existingList = await getRegisteredCompanySenderRecords(inMemoryAddresses);
+    if (existingList.some((a) => String(a.email || '').toLowerCase() === cleanEmail)) {
+      return res.status(409).json({
+        success: false,
+        message: `${cleanEmail} is already registered as a company sender address.`,
+      });
+    }
+
     const domain = cleanEmail.split('@')[1] || 'zenemoo.in';
 
     const newRecord = {
       id: `addr_${Date.now()}`,
-      display_name: display_name.trim(),
+      display_name: String(display_name).trim(),
       email: cleanEmail,
       domain,
-      description: description ? description.trim() : 'Custom Zenemoo email account',
+      description: description ? String(description).trim() : 'Custom Cloudflare & Brevo verified sender',
       mailbox_type: mailbox_type || 'general',
-      status: 'pending', // IMPORTANT: Display pending verification until Cloudflare infrastructure verified
+      status: 'verified',
       spf_status: true,
       dkim_status: true,
       dmarc_status: true,
@@ -235,13 +129,58 @@ export const addEmailAddress = async (req, res, next) => {
         .select()
         .maybeSingle();
 
-      if (!error && data) {
+      if (error) {
+        return res.status(500).json({ success: false, message: error.message || 'Failed to save sender email.' });
+      }
+      if (data) {
+        invalidateCompanySenderCache();
         return res.status(201).json({ success: true, address: data });
       }
     }
 
     inMemoryAddresses.push(newRecord);
+    invalidateCompanySenderCache();
     return res.status(201).json({ success: true, address: newRecord });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * DELETE /api/emails/addresses/:id
+ * Remove a registered sender email address (Super Admin / Administrator only)
+ */
+export const deleteEmailAddress = async (req, res, next) => {
+  try {
+    const permissions = await resolveCallerSenderPermissions(req);
+    if (!permissions.isFullAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Only Super Admin or Administrator can delete company sender emails.',
+      });
+    }
+
+    const target = String(req.params.id || '').trim().toLowerCase();
+    if (!target) {
+      return res.status(400).json({ success: false, message: 'Address identifier is required.' });
+    }
+
+    if (supabase) {
+      const isEmailTarget = target.includes('@');
+      const query = supabase.from('zenemoo_email_addresses').delete();
+      const { error } = isEmailTarget ? await query.eq('email', target) : await query.eq('id', req.params.id);
+      if (error) {
+        return res.status(500).json({ success: false, message: error.message || 'Failed to delete sender email.' });
+      }
+    }
+
+    const idx = inMemoryAddresses.findIndex(
+      (a) => String(a.id).toLowerCase() === target || String(a.email).toLowerCase() === target
+    );
+    if (idx >= 0) inMemoryAddresses.splice(idx, 1);
+
+    invalidateCompanySenderCache();
+    return res.json({ success: true, message: 'Sender email removed.' });
   } catch (err) {
     next(err);
   }
@@ -1717,23 +1656,52 @@ export const sendInboxEmail = async (req, res, next) => {
       attachments = [],
     } = req.body;
 
-    const allowedSenders = [
-      'contact@zenemoo.in',
-      'support@zenemoo.in',
-      'info@zenemoo.in',
-      'prem@zenemoo.in',
-      'hemanta@zenemoo.in',
-      'sangita@zenemoo.in',
-      'noreply@zenemoo.in',
-      'greetings@zenemoo.in',
-    ];
+    const permissions = await resolveCallerSenderPermissions(req);
+    const activeCompanySenders = await getActiveCompanySenderEmails(inMemoryAddresses);
 
-    const fromSender = (from || 'contact@zenemoo.in').toLowerCase().trim();
-    if (!allowedSenders.includes(fromSender)) {
-      return res.status(400).json({
-        success: false,
-        message: `Unauthorized sender email address (${fromSender}). Must be a verified Zenemoo sender address.`,
-      });
+    let fromSender = from ? String(from).toLowerCase().trim() : '';
+
+    if (permissions.isManager) {
+      if (!fromSender) {
+        fromSender = permissions.assignedSenders[0] || '';
+      }
+      if (!fromSender || !permissions.assignedSenders.includes(fromSender)) {
+        return res.status(403).json({
+          success: false,
+          message: permissions.assignedSenders.length === 0
+            ? 'No sender email address has been assigned to your Manager account yet.'
+            : `Unauthorized sender email address (${fromSender}). You can only send from your assigned company emails.`,
+        });
+      }
+    } else if (permissions.isFullAdmin) {
+      if (!fromSender) {
+        fromSender = 'contact@zenemoo.in';
+      }
+      const allowedSet = new Set([
+        ...activeCompanySenders,
+        'zenemootech@gmail.com',
+        ...(permissions.userEmail ? [permissions.userEmail] : []),
+      ]);
+      if (!allowedSet.has(fromSender)) {
+        return res.status(400).json({
+          success: false,
+          message: `Unauthorized sender email address (${fromSender}). Register it under Manage Sender Emails first.`,
+        });
+      }
+    } else {
+      if (!fromSender) {
+        fromSender = permissions.assignedSenders[0] || permissions.userEmail || 'contact@zenemoo.in';
+      }
+      const allowedSet = new Set([
+        ...permissions.assignedSenders,
+        ...(permissions.userEmail ? [permissions.userEmail] : []),
+      ]);
+      if (!allowedSet.has(fromSender)) {
+        return res.status(403).json({
+          success: false,
+          message: `Unauthorized sender email address (${fromSender}).`,
+        });
+      }
     }
 
     const parsedTo = parseRecipients(to);

@@ -27,6 +27,7 @@ export interface AuthorizedEmailAccount {
   telegram_chat_id?: string;
   notes?: string;
   status?: 'active' | 'disabled';
+  allowed_senders?: string;
   last_login?: string;
   last_password_reset?: string;
   added_by: string;
@@ -206,6 +207,7 @@ export const getStoredAuthorizedEmails = async (): Promise<AuthorizedEmailAccoun
           telegram_chat_id: item.telegram_chat_id || '',
           notes: item.notes || '',
           status: item.status || 'active',
+          allowed_senders: item.allowed_senders || '',
           last_login: item.last_login || '',
           last_password_reset: item.last_password_reset || '',
           added_by: item.added_by || 'Super Admin',
@@ -256,6 +258,7 @@ export const saveAuthorizedEmailToSupabase = async (
   if (account.telegram_chat_id !== undefined) insertPayload.telegram_chat_id = account.telegram_chat_id;
   if (account.notes !== undefined) insertPayload.notes = account.notes;
   if (account.status !== undefined) insertPayload.status = account.status;
+  if (account.allowed_senders !== undefined) insertPayload.allowed_senders = account.allowed_senders;
 
   let savedRow: any = null;
   try {
@@ -296,6 +299,14 @@ export const saveAuthorizedEmailToSupabase = async (
     telegram_chat_id: savedRow?.telegram_chat_id || account.telegram_chat_id || (existingIdx >= 0 ? current[existingIdx].telegram_chat_id : ''),
     notes: savedRow?.notes || account.notes || (existingIdx >= 0 ? current[existingIdx].notes : ''),
     status: savedRow?.status || account.status || (existingIdx >= 0 ? current[existingIdx].status : 'active'),
+    allowed_senders:
+      savedRow?.allowed_senders !== undefined
+        ? savedRow.allowed_senders
+        : account.allowed_senders !== undefined
+        ? account.allowed_senders
+        : existingIdx >= 0
+        ? current[existingIdx].allowed_senders || ''
+        : '',
     added_by: savedRow?.added_by || account.added_by,
     added_at: savedRow?.created_at
       ? new Date(savedRow.created_at).toISOString().split('T')[0]

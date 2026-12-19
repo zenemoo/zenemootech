@@ -9,6 +9,10 @@ import {
 import { encrypt, decrypt } from '../services/encryptionService.js';
 import { runScheduledEmailProcessorTick } from '../services/scheduledEmailWorker.js';
 import { emailR2Service } from '../services/emailR2Service.js';
+import {
+  resolveCallerSenderPermissions,
+  getActiveCompanySenderEmails,
+} from '../utils/senderAccessHelper.js';
 
 // In-memory fallback cache for high-resiliency background processing
 export const memoryScheduledEmails = [];
@@ -219,7 +223,37 @@ export const createScheduledEmail = async (req, res, next) => {
       headers,
     } = req.body;
 
-    const fromEmail = sender || from || 'contact@zenemoo.in';
+    const permissions = await resolveCallerSenderPermissions(req);
+    const activeCompanySenders = await getActiveCompanySenderEmails();
+
+    let fromEmail = String(sender || from || '').trim().toLowerCase();
+    if (permissions.isManager) {
+      if (!fromEmail) fromEmail = permissions.assignedSenders[0] || '';
+      if (!fromEmail || !permissions.assignedSenders.includes(fromEmail)) {
+        return res.status(403).json({
+          success: false,
+          message:
+            permissions.assignedSenders.length === 0
+              ? 'No sender email addresses have been assigned to your Manager account yet.'
+              : `Unauthorized sender email (${fromEmail}). You can only schedule from your assigned company emails.`,
+        });
+      }
+    } else if (permissions.isFullAdmin) {
+      if (!fromEmail) fromEmail = 'contact@zenemoo.in';
+      const allowedSet = new Set([
+        ...activeCompanySenders,
+        'zenemootech@gmail.com',
+        ...(permissions.userEmail ? [permissions.userEmail] : []),
+      ]);
+      if (!allowedSet.has(fromEmail)) {
+        return res.status(400).json({
+          success: false,
+          message: `Unauthorized sender email (${fromEmail}). Register it under Manage Sender Emails first.`,
+        });
+      }
+    } else {
+      if (!fromEmail) fromEmail = permissions.assignedSenders[0] || permissions.userEmail || 'contact@zenemoo.in';
+    }
     const targetRecipients = recipients || to;
 
     if (!targetRecipients || !subject || (!html && !text)) {

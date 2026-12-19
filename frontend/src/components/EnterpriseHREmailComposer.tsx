@@ -49,6 +49,13 @@ import {
 } from 'lucide-react';
 import { emailApi, scheduledEmailApi, userManagementApi } from '../services/api';
 import {
+  CompanySenderRecord,
+  FALLBACK_COMPANY_SENDERS,
+  getCachedCompanySenders,
+  parseAllowedSenders,
+  resolveUserEmailRoleFlags,
+} from '../lib/companySendersCache';
+import {
   getDateTimeInTimezone,
   parseLocalDateInTimezoneToUtc,
   formatScheduledDateInTimezone,
@@ -455,6 +462,11 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
       setToInput('');
     }
 
+    if (!selectedSender || authorizedSenders.length === 0) {
+      showToast('No sender email assigned yet. Contact a Super Admin or Administrator to assign sender access.', 'error');
+      return;
+    }
+
     if (currentTo.length === 0) {
       showToast('Please specify at least one valid recipient in the "To" field before scheduling.', 'error');
       return;
@@ -658,55 +670,66 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
     }
   };
 
-  // Roster Quick Picker State
+  // Roster Quick Picker State & Dynamic Company Sender Registry
   const [rosterMembers, setRosterMembers] = useState<any[]>([]);
   const [activePickerField, setActivePickerField] = useState<'to' | 'cc' | 'bcc' | null>(null);
+  const [companySenderRecords, setCompanySenderRecords] = useState<CompanySenderRecord[]>(FALLBACK_COMPANY_SENDERS);
+
+  useEffect(() => {
+    let mounted = true;
+    getCachedCompanySenders(false).then((list) => {
+      if (mounted && Array.isArray(list) && list.length > 0) {
+        setCompanySenderRecords(list);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Authorized Senders based on role and RBAC permissions
+  const { isManager, isFullAdmin } = resolveUserEmailRoleFlags(userProfile);
+
   const getAuthorizedSenders = () => {
-    const role = (userProfile?.role || '').toLowerCase();
-    const userEmail = (userProfile?.email || '').toLowerCase();
-    const isSuperAdmin =
-      role === 'admin' ||
-      role === 'super_admin' ||
-      Boolean(userProfile?.isSuperAdmin) ||
-      userEmail === 'mr.prem2006@gmail.com' ||
-      userEmail === 'zenemootech@gmail.com' ||
-      userEmail === 'contact@zenemoo.in';
+    const userEmail = (userProfile?.email || '').toLowerCase().trim();
+
+    const operationalDefaults = [
+      'contact@zenemoo.in',
+      'support@zenemoo.in',
+      'info@zenemoo.in',
+      'hr@zenemoo.in',
+      'careers@zenemoo.in',
+      'noreply@zenemoo.in',
+    ];
+
+    const dynamicCompanyEmails = companySenderRecords
+      .filter((s) => String(s?.status || 'verified').toLowerCase() !== 'disabled' && s?.outgoing_enabled !== false)
+      .map((s) => String(s?.email || '').trim().toLowerCase())
+      .filter(Boolean);
+
     const senders = new Set<string>();
 
-    if (isSuperAdmin) {
+    if (isFullAdmin) {
       senders.add('prem@zenemoo.in');
-      senders.add('contact@zenemoo.in');
-      senders.add('support@zenemoo.in');
-      senders.add('info@zenemoo.in');
-      senders.add('noreply@zenemoo.in');
-      senders.add('hr@zenemoo.in');
-      senders.add('careers@zenemoo.in');
+      dynamicCompanyEmails.forEach((em) => senders.add(em));
+      operationalDefaults.forEach((em) => senders.add(em));
       senders.add('zenemootech@gmail.com');
-      if (userEmail) senders.add(userEmail);
-    } else {
-      // Non-admin (HR, Marketing Lead, PM, Tech Lead, etc.): NO static defaults! Fetches strictly assigned allowed_senders + user email!
-      const customAllowed = userProfile?.allowed_senders || userProfile?.allowedSenders;
-      if (customAllowed) {
-        const customList = Array.isArray(customAllowed)
-          ? customAllowed
-          : String(customAllowed).split(/[,;\s]+/);
-        customList.forEach((em: string) => {
-          const clean = em.trim().toLowerCase();
-          if (clean && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-            senders.add(clean);
-          }
-        });
-      }
-
       if (userEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail)) {
         senders.add(userEmail);
       }
-    }
-
-    if (senders.size === 0 && userEmail) {
-      senders.add(userEmail);
+    } else if (isManager) {
+      // Managers strictly see ONLY their explicitly assigned company sender emails
+      parseAllowedSenders(userProfile?.allowed_senders || userProfile?.allowedSenders).forEach((em) => {
+        senders.add(em);
+      });
+    } else {
+      // Staff / HR Members (preserves Team & HR behavior)
+      parseAllowedSenders(userProfile?.allowed_senders || userProfile?.allowedSenders).forEach((em) => {
+        senders.add(em);
+      });
+      if (userEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail)) {
+        senders.add(userEmail);
+      }
     }
 
     return Array.from(senders);
@@ -736,14 +759,18 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
     loadRoster();
   }, []);
 
-  // Auto-fill initial default sender (always prioritize prem@zenemoo.in)
+  // Auto-fill initial default sender (prioritize prem@zenemoo.in for Admins)
   useEffect(() => {
-    if (authorizedSenders.includes('prem@zenemoo.in')) {
+    if (authorizedSenders.length === 0) {
+      if (selectedSender !== '') setSelectedSender('');
+      return;
+    }
+    if (isFullAdmin && authorizedSenders.includes('prem@zenemoo.in')) {
       setSelectedSender('prem@zenemoo.in');
-    } else if (authorizedSenders.length > 0 && !authorizedSenders.includes(selectedSender)) {
+    } else if (!authorizedSenders.includes(selectedSender)) {
       setSelectedSender(authorizedSenders[0]);
     }
-  }, [userProfile]);
+  }, [userProfile, companySenderRecords]);
 
   // Sync contenteditable editor when htmlContent changes externally
   useEffect(() => {
@@ -1402,6 +1429,11 @@ ${customPara}
       setToInput('');
     }
 
+    if (!selectedSender || authorizedSenders.length === 0) {
+      showToast('No sender email assigned yet. Contact a Super Admin or Administrator to assign sender access.', 'error');
+      return;
+    }
+
     if (currentTo.length === 0) {
       showToast('Please specify at least one valid recipient in the "To" field.', 'error');
       return;
@@ -1582,16 +1614,28 @@ ${customPara}
               <select
                 value={selectedSender}
                 onChange={(e) => setSelectedSender(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-emerald-300 font-mono text-xs focus:outline-none focus:border-emerald-400 appearance-none cursor-pointer pr-10"
+                disabled={authorizedSenders.length === 0}
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-emerald-300 font-mono text-xs focus:outline-none focus:border-emerald-400 appearance-none cursor-pointer pr-10 disabled:opacity-60"
               >
-                {authorizedSenders.map((email) => (
-                  <option key={email} value={email} className="bg-[#090d16] text-white">
-                    {email}
+                {authorizedSenders.length === 0 ? (
+                  <option value="" className="bg-[#090d16] text-amber-300">
+                    No sender emails assigned yet
                   </option>
-                ))}
+                ) : (
+                  authorizedSenders.map((email) => (
+                    <option key={email} value={email} className="bg-[#090d16] text-white">
+                      {email}
+                    </option>
+                  ))
+                )}
               </select>
               <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
+            {authorizedSenders.length === 0 && (
+              <p className="text-[10px] text-amber-300 mt-1.5">
+                Contact a Super Admin or Administrator under Authorized Administrators to assign your sender emails.
+              </p>
+            )}
           </div>
 
           <div className="sm:col-span-2 flex items-end justify-between gap-2 flex-wrap">

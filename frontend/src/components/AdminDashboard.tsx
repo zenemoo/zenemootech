@@ -47,6 +47,14 @@ import { AdminPrivateDocumentsVault } from './AdminPrivateDocumentsVault';
 import { AdminImageSitemapTab } from './AdminImageSitemapTab';
 import { AdminPeopleDirectoryTab } from './AdminPeopleDirectoryTab';
 import { AdminBirthdayWishesTab } from './AdminBirthdayWishesTab';
+import { AdminEmailSettingsModal } from './AdminEmailSettingsModal';
+import {
+  CompanySenderRecord,
+  FALLBACK_COMPANY_SENDERS,
+  getCachedCompanySenders,
+  parseAllowedSenders,
+  resolveUserEmailRoleFlags,
+} from '../lib/companySendersCache';
 import { toBrandedCdnUrl, toCloudinaryDirectUrl } from '../lib/cdnHelper';
 import { syncGlobalContactsDirectoryOncePerDay } from '../utils/recentContactsService';
 
@@ -417,7 +425,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const [newAuthTelegramInput, setNewAuthTelegramInput] = useState('');
   const [newAuthNotesInput, setNewAuthNotesInput] = useState('');
   const [newAuthAvatarUrl, setNewAuthAvatarUrl] = useState('');
+  const [newAuthAllowedSenders, setNewAuthAllowedSenders] = useState<string[]>([]);
+  const [isSenderRegistryModalOpen, setIsSenderRegistryModalOpen] = useState(false);
+  const [companySenderRecords, setCompanySenderRecords] = useState<CompanySenderRecord[]>(FALLBACK_COMPANY_SENDERS);
   const [isAuthAvatarUploading, setIsAuthAvatarUploading] = useState(false);
+
+  const { isFullAdmin: isFullAdminOperator } = resolveUserEmailRoleFlags(
+    adminProfile || { email: adminEmail, role: 'admin' }
+  );
+
+  const refreshCompanySendersList = useCallback(async (forceRefresh = false) => {
+    const list = await getCachedCompanySenders(forceRefresh);
+    setCompanySenderRecords(list);
+  }, []);
 
   // Brevo SMTP Email Engine & Encrypted Supabase Storage State
   const [emailLogs, setEmailLogs] = useState<any[]>([]);
@@ -553,7 +573,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
     } else if (activeTab === 'people-directory') {
       setHasVisitedPeopleDirectory(true);
     }
-  }, [activeTab, isAuthenticated]);
+    if (isAuthenticated && activeTab === 'keys') {
+      refreshCompanySendersList(false);
+    }
+  }, [activeTab, isAuthenticated, refreshCompanySendersList]);
 
   // Persist active tab across page refreshes and keep URL clean (only when authenticated or after session check)
   useEffect(() => {
@@ -5167,6 +5190,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
             addToast={addToast}
             showConfirm={showConfirm}
             onUnreadCountChange={(count) => setEmailInboxUnreadCount(count)}
+            userProfile={adminProfile || { email: adminEmail, name: 'Admin', role: 'admin' }}
           />
         )}
 
@@ -8646,29 +8670,48 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                 </div>
               </div>
 
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Grant Access</span>
-                  <span className="text-sm font-bold text-white block font-mono">Add Administrator Account</span>
-                  <span className="text-[10px] font-mono text-emerald-400 block">Cloudinary photo + RBAC role</span>
+              <div className="modern-dashboard-card p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Grant &amp; Sender Access</span>
+                  <span className="text-sm font-bold text-white block font-mono">Administrators &amp; Sender Emails</span>
+                  <span className="text-[10px] font-mono text-emerald-400 block">
+                    {companySenderRecords.length} company sender email{companySenderRecords.length === 1 ? '' : 's'} registered
+                  </span>
                 </div>
-                <button
-                  onClick={() => {
-                    setEditingAuthAccount(null);
-                    setNewAuthEmailInput('');
-                    setNewAuthNameInput('');
-                    setNewAuthRole('Administrator');
-                    setNewAuthDeptInput('Operations');
-                    setNewAuthPhoneInput('');
-                    setNewAuthTelegramInput('');
-                    setNewAuthNotesInput('');
-                    setNewAuthAvatarUrl('');
-                    setIsAddAuthModalOpen(true);
-                  }}
-                  className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
-                >
-                  <Plus className="w-4 h-4" /> Grant Access
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {isFullAdminOperator && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        refreshCompanySendersList(true);
+                        setIsSenderRegistryModalOpen(true);
+                      }}
+                      className="px-3.5 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                      title="View & add Cloudflare + Brevo company sender emails"
+                    >
+                      <Mail className="w-4 h-4" /> Manage Sender Emails
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      setEditingAuthAccount(null);
+                      setNewAuthEmailInput('');
+                      setNewAuthNameInput('');
+                      setNewAuthRole('Administrator');
+                      setNewAuthDeptInput('Operations');
+                      setNewAuthPhoneInput('');
+                      setNewAuthTelegramInput('');
+                      setNewAuthNotesInput('');
+                      setNewAuthAvatarUrl('');
+                      setNewAuthAllowedSenders([]);
+                      refreshCompanySendersList(false);
+                      setIsAddAuthModalOpen(true);
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 shrink-0 cursor-pointer transition-all"
+                  >
+                    <Plus className="w-4 h-4" /> Grant Access
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -8830,6 +8873,16 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                           >
                             {acc.role}
                           </span>
+                          {acc.role === 'Manager' && (
+                            <div className="text-[10px] text-slate-400 mt-1">
+                              {(() => {
+                                const assigned = parseAllowedSenders(acc.allowed_senders);
+                                return assigned.length > 0
+                                  ? `${assigned.length} sender${assigned.length === 1 ? '' : 's'} assigned`
+                                  : 'No sender emails';
+                              })()}
+                            </div>
+                          )}
                         </td>
                         <td className="p-3.5 text-[11px] text-slate-300">{acc.department || 'Operations'}</td>
                         <td className="p-3.5 text-[11px] text-slate-400">
@@ -8874,6 +8927,8 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                               setNewAuthTelegramInput(acc.telegram_chat_id || '');
                               setNewAuthNotesInput(acc.notes || '');
                               setNewAuthAvatarUrl(acc.profile_photo_url || getStoredAdminPhoto(acc.email) || '');
+                              setNewAuthAllowedSenders(parseAllowedSenders(acc.allowed_senders));
+                              refreshCompanySendersList(false);
                               setIsAddAuthModalOpen(true);
                             }}
                             className="p-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/20 cursor-pointer"
@@ -9022,6 +9077,29 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                         <p className="text-slate-300 font-sans break-words">{viewingAuthAdmin.notes}</p>
                       </div>
                     )}
+
+                    {viewingAuthAdmin.role === 'Manager' && (
+                      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10 space-y-1.5">
+                        <span className="text-[10px] text-slate-500 uppercase block">Assigned Sender Emails</span>
+                        {(() => {
+                          const assigned = parseAllowedSenders(viewingAuthAdmin.allowed_senders);
+                          return assigned.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {assigned.map((em) => (
+                                <span
+                                  key={em}
+                                  className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px]"
+                                >
+                                  {em}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-amber-300">No sender emails assigned yet.</p>
+                          );
+                        })()}
+                      </div>
+                    )}
                   </div>
 
                   <div className="px-5 py-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
@@ -9040,6 +9118,8 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                           setNewAuthTelegramInput(acc.telegram_chat_id || '');
                           setNewAuthNotesInput(acc.notes || '');
                           setNewAuthAvatarUrl(acc.profile_photo_url || getStoredAdminPhoto(acc.email) || '');
+                          setNewAuthAllowedSenders(parseAllowedSenders(acc.allowed_senders));
+                          refreshCompanySendersList(false);
                           setIsAddAuthModalOpen(true);
                         }}
                         className="px-3 py-2 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold cursor-pointer flex items-center gap-1"
@@ -9592,6 +9672,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                       notes: newAuthNotesInput,
                       status: 'active' as const,
                       added_by: adminEmail,
+                      allowed_senders: newAuthRole === 'Manager' ? newAuthAllowedSenders.join(',') : '',
                     };
 
                     let updated: AuthorizedEmailAccount[];
@@ -9602,6 +9683,13 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                     }
 
                     setAuthorizedEmails(updated);
+                    if (adminEmail && adminEmail.toLowerCase() === cleanEmail && adminProfile) {
+                      setAdminProfile({
+                        ...adminProfile,
+                        role: payload.role,
+                        allowed_senders: payload.allowed_senders,
+                      });
+                    }
                     setIsAddAuthModalOpen(false);
                     addToast('Account Saved', `Updated admin details & profile photo for ${cleanEmail}`, 'success');
                   } catch (err: any) {
@@ -9740,6 +9828,101 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                   </div>
                 </div>
 
+                {newAuthRole === 'Manager' ? (
+                  <div className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.04] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="block font-bold text-emerald-300 text-xs">
+                          Assign Allowed Sender Emails ({newAuthAllowedSenders.length} selected)
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          Only checked company emails will appear when this Manager composes or replies (personal Gmail stays hidden unless selected).
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNewAuthAllowedSenders(
+                              companySenderRecords
+                                .map((s) => String(s.email || '').trim().toLowerCase())
+                                .filter(Boolean)
+                            )
+                          }
+                          className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold cursor-pointer"
+                        >
+                          Select All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setNewAuthAllowedSenders([])}
+                          className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 text-[10px] font-bold cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                      {companySenderRecords.map((senderItem) => {
+                        const cleanSender = String(senderItem.email || '').trim().toLowerCase();
+                        const checked = newAuthAllowedSenders.includes(cleanSender);
+                        return (
+                          <label
+                            key={senderItem.id || cleanSender}
+                            className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
+                              checked
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-white'
+                                : 'bg-white/[0.02] border-white/10 text-slate-300 hover:border-white/25'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setNewAuthAllowedSenders((prev) =>
+                                    prev.includes(cleanSender) ? prev : [...prev, cleanSender]
+                                  );
+                                } else {
+                                  setNewAuthAllowedSenders((prev) => prev.filter((em) => em !== cleanSender));
+                                }
+                              }}
+                              className="mt-0.5 accent-emerald-500 cursor-pointer shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="font-bold text-[11px] truncate text-cyan-300">{cleanSender}</div>
+                              {senderItem.display_name && (
+                                <div className="text-[10px] text-slate-400 truncate font-sans">
+                                  {senderItem.display_name}
+                                </div>
+                              )}
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    {isFullAdminOperator && (
+                      <div className="pt-1 flex items-center justify-between text-[10px] text-slate-400">
+                        <span>Need a new Cloudflare + Brevo email?</span>
+                        <button
+                          type="button"
+                          onClick={() => setIsSenderRegistryModalOpen(true)}
+                          className="text-cyan-300 hover:underline font-bold cursor-pointer"
+                        >
+                          + Add Sender Email
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-200 text-[11px] flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <span>All registered company sender emails ({companySenderRecords.length}) are automatically enabled for <strong>{newAuthRole}</strong> accounts.</span>
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-slate-300 font-bold mb-1">Internal Admin Notes</label>
                   <textarea
@@ -9766,6 +9949,14 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       </AnimatePresence>
 
 
+
+      {/* 8B. MANAGE SENDER EMAILS MODAL (CLOUDFLARE + BREVO REGISTRY) */}
+      <AdminEmailSettingsModal
+        isOpen={isSenderRegistryModalOpen}
+        onClose={() => setIsSenderRegistryModalOpen(false)}
+        addToast={addToast}
+        onAddressesChanged={(updatedList) => setCompanySenderRecords(updatedList)}
+      />
 
       {/* 10. ENTERPRISE TOAST NOTIFICATION CONTAINER */}
       <div className="fixed top-5 right-5 z-[200] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">

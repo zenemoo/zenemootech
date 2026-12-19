@@ -903,6 +903,7 @@ export const emailInboxApi = {
     description?: string;
     mailbox_type?: string;
   }) => api.post('/emails/addresses', data),
+  deleteEmailAddress: (id: string) => api.delete(`/emails/addresses/${encodeURIComponent(id)}`),
   getContactsDirectory: () => api.get('/emails/directory'),
 };
 

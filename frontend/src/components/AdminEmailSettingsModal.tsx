@@ -14,8 +14,14 @@ import {
   Clock,
   Check,
   RefreshCw,
+  Trash2,
 } from 'lucide-react';
 import { emailInboxApi } from '../services/api';
+import {
+  FALLBACK_COMPANY_SENDERS,
+  getCachedCompanySenders,
+  invalidateCompanySendersCache,
+} from '../lib/companySendersCache';
 
 export interface ZenemooEmailAddressAccount {
   id: string;
@@ -25,133 +31,29 @@ export interface ZenemooEmailAddressAccount {
   description?: string;
   mailbox_type: string;
   status: 'verified' | 'pending' | 'disabled';
-  spf_status: boolean;
-  dkim_status: boolean;
-  dmarc_status: boolean;
-  domain_verified: boolean;
-  incoming_enabled: boolean;
-  outgoing_enabled: boolean;
+  spf_status?: boolean;
+  dkim_status?: boolean;
+  dmarc_status?: boolean;
+  domain_verified?: boolean;
+  incoming_enabled?: boolean;
+  outgoing_enabled?: boolean;
   created_at?: string;
 }
 
-const DEFAULT_VERIFIED_ADDRESSES: ZenemooEmailAddressAccount[] = [
-  {
-    id: 'addr_contact',
-    display_name: 'Zenemoo Business Team',
-    email: 'contact@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Primary corporate business inquiries, partnerships, and client communications',
-    mailbox_type: 'general',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_support',
-    display_name: 'Zenemoo Customer Support',
-    email: 'support@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Customer helpdesk, technical assistance, platform onboarding, and tickets',
-    mailbox_type: 'support',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_info',
-    display_name: 'Zenemoo Information Desk',
-    email: 'info@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'General public queries, media inquiries, press releases, and announcements',
-    mailbox_type: 'info',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_prem',
-    display_name: 'Prem Founder',
-    email: 'prem@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Executive founder desk for strategic partnerships and core operations',
-    mailbox_type: 'executive',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_hemanta',
-    display_name: 'Hemanta Kumar Sahu',
-    email: 'hemanta@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Engineering and data operations desk',
-    mailbox_type: 'executive',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_sangita',
-    display_name: 'Sangita HR',
-    email: 'sangita@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Human resources, contributor hiring, careers, and team onboarding',
-    mailbox_type: 'hr',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: true,
-    outgoing_enabled: true,
-  },
-  {
-    id: 'addr_noreply',
-    display_name: 'Zenemoo System',
-    email: 'noreply@zenemoo.in',
-    domain: 'zenemoo.in',
-    description: 'Automated system notifications, meeting confirmations, and reminders',
-    mailbox_type: 'system',
-    status: 'verified',
-    spf_status: true,
-    dkim_status: true,
-    dmarc_status: true,
-    domain_verified: true,
-    incoming_enabled: false,
-    outgoing_enabled: true,
-  },
-];
+const DEFAULT_VERIFIED_ADDRESSES: ZenemooEmailAddressAccount[] = FALLBACK_COMPANY_SENDERS;
 
 interface AdminEmailSettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
   addToast: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
+  onAddressesChanged?: (addresses: ZenemooEmailAddressAccount[]) => void;
 }
 
 export const AdminEmailSettingsModal: React.FC<AdminEmailSettingsModalProps> = ({
   isOpen,
   onClose,
   addToast,
+  onAddressesChanged,
 }) => {
   const [addresses, setAddresses] = useState<ZenemooEmailAddressAccount[]>(DEFAULT_VERIFIED_ADDRESSES);
   const [loading, setLoading] = useState(false);
@@ -159,23 +61,25 @@ export const AdminEmailSettingsModal: React.FC<AdminEmailSettingsModalProps> = (
 
   // New Address Form State
   const [displayName, setDisplayName] = useState('');
-  const [emailPrefix, setEmailPrefix] = useState('');
+  const [emailInput, setEmailInput] = useState('');
   const [description, setDescription] = useState('');
   const [mailboxType, setMailboxType] = useState('general');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
-      fetchAddresses();
+      fetchAddresses(false);
     }
   }, [isOpen]);
 
-  const fetchAddresses = async () => {
+  const fetchAddresses = async (forceRefresh = false) => {
     setLoading(true);
     try {
-      const res = await emailInboxApi.getEmailAddresses();
-      if (res.data?.success && Array.isArray(res.data.addresses) && res.data.addresses.length > 0) {
-        setAddresses(res.data.addresses);
+      const list = await getCachedCompanySenders(forceRefresh);
+      if (Array.isArray(list) && list.length > 0) {
+        setAddresses(list as ZenemooEmailAddressAccount[]);
+        onAddressesChanged?.(list as ZenemooEmailAddressAccount[]);
       }
     } catch (_) {
       // Fallback to verified default list if DB not seeded yet
@@ -184,15 +88,24 @@ export const AdminEmailSettingsModal: React.FC<AdminEmailSettingsModalProps> = (
     }
   };
 
+  const resolveInputEmail = (raw: string): string => {
+    const trimmed = raw.trim().toLowerCase();
+    if (!trimmed) return '';
+    return trimmed.includes('@') ? trimmed : `${trimmed}@zenemoo.in`;
+  };
+
   const handleAddAddressSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanPrefix = emailPrefix.trim().toLowerCase().replace(/@zenemoo\.in$/, '');
-    if (!cleanPrefix || !displayName.trim()) {
-      addToast('Validation Error', 'Display name and email prefix are required.', 'error');
+    const fullEmail = resolveInputEmail(emailInput);
+    if (!fullEmail || !displayName.trim()) {
+      addToast('Validation Error', 'Display name and email address are required.', 'error');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fullEmail)) {
+      addToast('Invalid Email', `Please enter a valid email address (e.g. sanjukta@zenemoo.in).`, 'error');
       return;
     }
 
-    const fullEmail = `${cleanPrefix}@zenemoo.in`;
     const existing = addresses.find((a) => a.email.toLowerCase() === fullEmail.toLowerCase());
     if (existing) {
       addToast('Duplicate Address', `${fullEmail} is already registered in the system.`, 'warning');
@@ -200,47 +113,67 @@ export const AdminEmailSettingsModal: React.FC<AdminEmailSettingsModalProps> = (
     }
 
     setIsSubmitting(true);
-    const newRecord: ZenemooEmailAddressAccount = {
-      id: `addr_${Date.now()}`,
-      display_name: displayName.trim(),
-      email: fullEmail,
-      domain: 'zenemoo.in',
-      description: description.trim() || 'Custom Zenemoo operational email mailbox',
-      mailbox_type: mailboxType,
-      status: 'pending', // IMPORTANT: Display pending verification until Cloudflare routing configured
-      spf_status: true,
-      dkim_status: true,
-      dmarc_status: true,
-      domain_verified: true,
-      incoming_enabled: true,
-      outgoing_enabled: true,
-      created_at: new Date().toISOString(),
-    };
-
     try {
-      await emailInboxApi.addEmailAddress({
-        display_name: newRecord.display_name,
-        email: newRecord.email,
-        description: newRecord.description,
-        mailbox_type: newRecord.mailbox_type,
+      const res = await emailInboxApi.addEmailAddress({
+        display_name: displayName.trim(),
+        email: fullEmail,
+        description: description.trim() || 'Cloudflare & Brevo verified company sender',
+        mailbox_type: mailboxType,
       });
-      addToast('Address Added', `${fullEmail} added as Pending Verification.`, 'info');
-    } catch (_) {
-      addToast('Local Record Created', `${fullEmail} recorded as Pending Verification.`, 'info');
-    } finally {
-      setAddresses((prev) => [...prev, newRecord]);
+      const created: ZenemooEmailAddressAccount = res.data?.address || {
+        id: `addr_${Date.now()}`,
+        display_name: displayName.trim(),
+        email: fullEmail,
+        domain: fullEmail.split('@')[1] || 'zenemoo.in',
+        description: description.trim() || 'Cloudflare & Brevo verified company sender',
+        mailbox_type: mailboxType,
+        status: 'verified',
+        spf_status: true,
+        dkim_status: true,
+        dmarc_status: true,
+        domain_verified: true,
+        incoming_enabled: true,
+        outgoing_enabled: true,
+        created_at: new Date().toISOString(),
+      };
+      invalidateCompanySendersCache();
+      const nextList = [...addresses, created];
+      setAddresses(nextList);
+      onAddressesChanged?.(nextList);
+      addToast('Sender Email Registered', `${fullEmail} is now available for Admins and Manager assignment.`, 'success');
       setDisplayName('');
-      setEmailPrefix('');
+      setEmailInput('');
       setDescription('');
       setShowAddForm(false);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Failed to register sender email.';
+      addToast('Registration Failed', msg, 'error');
+    } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteAddress = async (addr: ZenemooEmailAddressAccount) => {
+    setDeletingId(addr.id);
+    try {
+      await emailInboxApi.deleteEmailAddress(addr.id || addr.email);
+      invalidateCompanySendersCache();
+      const nextList = addresses.filter((a) => a.id !== addr.id && a.email.toLowerCase() !== addr.email.toLowerCase());
+      setAddresses(nextList);
+      onAddressesChanged?.(nextList);
+      addToast('Sender Removed', `${addr.email} removed from sender registry.`, 'info');
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Failed to remove sender email.';
+      addToast('Delete Failed', msg, 'error');
+    } finally {
+      setDeletingId(null);
     }
   };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in font-sans">
+    <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in font-sans">
       <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-cyan-500/40 max-w-4xl w-full my-6 space-y-6 max-h-[90vh] overflow-y-auto relative shadow-2xl bg-[#0b0f19] text-slate-200">
         
         {/* Header */}
@@ -358,20 +291,22 @@ export const AdminEmailSettingsModal: React.FC<AdminEmailSettingsModalProps> = (
               </div>
 
               <div>
-                <label className="block text-slate-400 font-bold mb-1">Email Address Prefix *</label>
-                <div className="flex items-center">
-                  <input
-                    type="text"
-                    placeholder="e.g. projects"
-                    value={emailPrefix}
-                    onChange={(e) => setEmailPrefix(e.target.value)}
-                    required
-                    className="w-full px-3.5 py-2 rounded-l-xl bg-white/[0.04] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
-                  />
-                  <span className="px-3 py-2 rounded-r-xl bg-white/10 border border-l-0 border-white/10 text-cyan-300 font-bold text-xs">
-                    @zenemoo.in
-                  </span>
-                </div>
+                <label className="block text-slate-400 font-bold mb-1">
+                  Sender Email Address * <span className="text-[10px] font-normal text-slate-500">(full email or prefix)</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. sanjukta@zenemoo.in or name@domain.com"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  required
+                  className="w-full px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                />
+                {emailInput.trim() && (
+                  <p className="text-[10px] text-cyan-300 mt-1">
+                    Will register: <span className="font-bold">{resolveInputEmail(emailInput)}</span>
+                  </p>
+                )}
               </div>
             </div>
 
@@ -404,10 +339,10 @@ export const AdminEmailSettingsModal: React.FC<AdminEmailSettingsModalProps> = (
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] flex items-start gap-2">
-              <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+            <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-200 text-[11px] flex items-start gap-2">
+              <Info className="w-4 h-4 shrink-0 mt-0.5 text-cyan-400" />
               <div>
-                <span className="font-bold">Cloudflare Infrastructure Notice:</span> Adding an email address here records the local application mailbox metadata. The status will display as <span className="font-bold underline">Pending Verification</span> until Cloudflare Email Routing rules confirm domain DNS verification.
+                <span className="font-bold">Cloudflare &amp; Brevo Sync:</span> Add any email address you created and verified on Cloudflare and Brevo (type a full address like <span className="font-bold">sanjukta@zenemoo.in</span> or any verified domain). Once saved, it becomes immediately usable by <span className="font-bold">Super Admin &amp; Administrator</span> and selectable when assigning emails to a <span className="font-bold">Manager</span>.
               </div>
             </div>
 
@@ -483,10 +418,19 @@ export const AdminEmailSettingsModal: React.FC<AdminEmailSettingsModalProps> = (
                   </div>
 
                   <button
-                    onClick={() => addToast('Configuration Info', `Mailbox ${addr.email} is active and routed via Cloudflare.`, 'info')}
+                    onClick={() => addToast('Configuration Info', `Mailbox ${addr.email} is active and routed via Cloudflare + Brevo.`, 'info')}
                     className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 font-bold text-[11px] transition-all cursor-pointer"
                   >
                     Details
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteAddress(addr)}
+                    disabled={deletingId === addr.id}
+                    title={`Remove ${addr.email}`}
+                    className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

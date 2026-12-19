@@ -50,6 +50,13 @@ import { emailInboxApi, emailApi } from '../services/api';
 import { AdminEmailSettingsModal } from './AdminEmailSettingsModal';
 import { EmailComposeModal } from './EmailComposeModal';
 import {
+  CompanySenderRecord,
+  FALLBACK_COMPANY_SENDERS,
+  getCachedCompanySenders,
+  parseAllowedSenders,
+  resolveUserEmailRoleFlags,
+} from '../lib/companySendersCache';
+import {
   decodeMimeHeader,
   normalizeMojibake,
   normalizeEmailBody,
@@ -122,16 +129,6 @@ const initialAdvancedFilters: AdvancedFiltersState = {
   labelFilter: 'all',
 };
 
-const MAILBOX_LIST = [
-  { email: 'all', label: 'All Inboxes', color: 'text-cyan-400' },
-  { email: 'contact@zenemoo.in', label: 'contact@zenemoo.in', color: 'text-purple-400' },
-  { email: 'support@zenemoo.in', label: 'support@zenemoo.in', color: 'text-emerald-400' },
-  { email: 'info@zenemoo.in', label: 'info@zenemoo.in', color: 'text-amber-400' },
-  { email: 'prem@zenemoo.in', label: 'prem@zenemoo.in', color: 'text-blue-400' },
-  { email: 'hemanta@zenemoo.in', label: 'hemanta@zenemoo.in', color: 'text-indigo-400' },
-  { email: 'sangita@zenemoo.in', label: 'sangita@zenemoo.in', color: 'text-pink-400' },
-];
-
 const LABEL_LIST = [
   { id: 'all', label: 'All Labels', icon: Tag, color: 'text-cyan-400' },
   { id: 'general', label: 'General', icon: Mail, color: 'text-slate-400' },
@@ -146,6 +143,7 @@ interface AdminEmailInboxTabProps {
   addToast: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
   showConfirm: (title: string, message: string, onConfirm: () => void, opts?: any) => void;
   onUnreadCountChange?: (count: number) => void;
+  userProfile?: any;
 }
 
 function getAttachmentIcon(contentType: string, filename: string) {
@@ -177,7 +175,50 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
   addToast,
   showConfirm,
   onUnreadCountChange,
+  userProfile,
 }) => {
+  const { isManager, isFullAdmin } = resolveUserEmailRoleFlags(userProfile);
+  const [companySenders, setCompanySenders] = useState<CompanySenderRecord[]>(FALLBACK_COMPANY_SENDERS);
+
+  useEffect(() => {
+    let mounted = true;
+    getCachedCompanySenders(false).then((list) => {
+      if (mounted && Array.isArray(list) && list.length > 0) {
+        setCompanySenders(list);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const dynamicMailboxList = useMemo(() => {
+    const managerAssigned = isManager
+      ? new Set(parseAllowedSenders(userProfile?.allowed_senders || userProfile?.allowedSenders))
+      : null;
+    const filteredSenders = companySenders.filter((s) => {
+      const clean = String(s.email || '').trim().toLowerCase();
+      if (!clean || String(s.status || 'verified').toLowerCase() === 'disabled') return false;
+      if (managerAssigned) return managerAssigned.has(clean);
+      return true;
+    });
+    const colors = [
+      'text-purple-400',
+      'text-emerald-400',
+      'text-amber-400',
+      'text-blue-400',
+      'text-indigo-400',
+      'text-pink-400',
+    ];
+    return [
+      { email: 'all', label: 'All Inboxes', color: 'text-cyan-400' },
+      ...filteredSenders.map((s, idx) => ({
+        email: String(s.email).trim().toLowerCase(),
+        label: String(s.email).trim().toLowerCase(),
+        color: colors[idx % colors.length],
+      })),
+    ];
+  }, [companySenders, isManager, userProfile]);
   // Navigation & View State
   const [mailTab, setMailTab] = useState<'incoming' | 'sent'>('incoming');
   const [activeSidebarView, setActiveSidebarView] = useState<InboxView>({ type: 'mailbox', value: 'all' });
@@ -915,14 +956,16 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
             <span>Refresh</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsSettingsOpen(true)}
-            className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 cursor-pointer transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
-            title="Email Settings & Domain Verification"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
+          {isFullAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(true)}
+              className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 cursor-pointer transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
+              title="Email Settings & Sender Registry"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -1054,7 +1097,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
             <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block px-2">
               Mailboxes
             </span>
-            {MAILBOX_LIST.map((mb) => {
+            {dynamicMailboxList.map((mb) => {
               const isActive = activeSidebarView.type === 'mailbox' && activeSidebarView.value === mb.email;
               return (
                 <button
@@ -2042,6 +2085,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
           originalEmail={selectedEmailDetail || undefined}
           onSendSuccess={handleSendSuccess}
           addToast={addToast}
+          userProfile={userProfile}
         />
       )}
 
@@ -2255,11 +2299,12 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
       )}
 
       {/* SETTINGS MODAL */}
-      {isSettingsOpen && (
+      {isSettingsOpen && isFullAdmin && (
         <AdminEmailSettingsModal
           isOpen={isSettingsOpen}
           onClose={() => setIsSettingsOpen(false)}
           addToast={addToast}
+          onAddressesChanged={(updatedList) => setCompanySenders(updatedList)}
         />
       )}
     </div>

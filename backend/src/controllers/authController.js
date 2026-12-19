@@ -141,7 +141,7 @@ export const login = async (req, res, next) => {
         console.log(`🌐 Querying database for authorized admin email: ${cleanEmail}`);
         const { data, error } = await supabase
           .from('authorized_admin_emails')
-          .select('id, email, role, status, name, profile_photo_url, telegram_chat_id, password_hash')
+          .select('*')
           .eq('email', cleanEmail)
           .maybeSingle();
 
@@ -284,6 +284,7 @@ export const login = async (req, res, next) => {
         role: dbUser.role || 'Administrator',
         email: cleanEmail,
         name: dbUser.name || cleanEmail.split('@')[0],
+        allowed_senders: dbUser.allowed_senders || '',
       },
     });
   } catch (err) {
@@ -346,7 +347,7 @@ export const googleAdminLogin = async (req, res, next) => {
     // 3. Strict Check: Lookup email in authorized_admin_emails table
     const { data: adminRecord, error: dbError } = await supabase
       .from('authorized_admin_emails')
-      .select('id, email, role, status, name, profile_photo_url, telegram_chat_id')
+      .select('*')
       .eq('email', cleanEmail)
       .maybeSingle();
 
@@ -449,6 +450,7 @@ export const googleAdminLogin = async (req, res, next) => {
         role: adminRecord.role || 'Administrator',
         name: adminRecord.name || cleanEmail.split('@')[0],
         profile_photo_url: adminRecord.profile_photo_url || user.user_metadata?.avatar_url || '',
+        allowed_senders: adminRecord.allowed_senders || '',
       },
     });
   } catch (err) {
@@ -1029,11 +1031,22 @@ export const getProfile = async (req, res) => {
   
   if (supabase && cleanEmail) {
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('authorized_admin_emails')
-        .select('id, email, role, name, profile_photo_url, department, phone, telegram_chat_id, notes, status, created_at, last_password_reset')
+        .select('id, email, role, name, profile_photo_url, department, phone, telegram_chat_id, notes, status, allowed_senders, created_at, last_password_reset')
         .eq('email', cleanEmail)
         .maybeSingle();
+
+      if (error && String(error.message || '').includes('allowed_senders')) {
+        const fallback = await supabase
+          .from('authorized_admin_emails')
+          .select('id, email, role, name, profile_photo_url, department, phone, telegram_chat_id, notes, status, created_at, last_password_reset')
+          .eq('email', cleanEmail)
+          .maybeSingle();
+        data = fallback.data;
+        error = fallback.error;
+      }
+
       if (!error && data) {
         let maskedPhone = null;
         if (data.phone) {
@@ -1544,10 +1557,19 @@ export const changePassword = async (req, res, next) => {
  */
 export const getAuthorizedAdminEmails = async (req, res, next) => {
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('authorized_admin_emails')
-      .select('id, email, role, added_by, created_at, telegram_chat_id, last_password_reset, name, profile_photo_url, department, phone, notes, status')
+      .select('id, email, role, added_by, created_at, telegram_chat_id, last_password_reset, name, profile_photo_url, department, phone, notes, status, allowed_senders')
       .order('created_at', { ascending: true });
+
+    if (error && String(error.message || '').includes('allowed_senders')) {
+      const fallback = await supabase
+        .from('authorized_admin_emails')
+        .select('id, email, role, added_by, created_at, telegram_chat_id, last_password_reset, name, profile_photo_url, department, phone, notes, status')
+        .order('created_at', { ascending: true });
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error) {
       return res.status(500).json({ success: false, error: error.message });
@@ -1575,6 +1597,7 @@ export const upsertAuthorizedAdminEmail = async (req, res, next) => {
       notes,
       status,
       added_by,
+      allowed_senders,
     } = req.body;
 
     if (!email) {
@@ -1595,11 +1618,29 @@ export const upsertAuthorizedAdminEmail = async (req, res, next) => {
     if (telegram_chat_id !== undefined) payload.telegram_chat_id = telegram_chat_id;
     if (notes !== undefined) payload.notes = notes;
     if (status !== undefined) payload.status = status;
+    if (allowed_senders !== undefined) {
+      payload.allowed_senders = Array.isArray(allowed_senders)
+        ? allowed_senders.join(',')
+        : String(allowed_senders || '');
+    }
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('authorized_admin_emails')
       .upsert([payload], { onConflict: 'email' })
       .select();
+
+    let missingAllowedSendersCol = false;
+    if (error && String(error.message || '').includes('allowed_senders')) {
+      missingAllowedSendersCol = true;
+      const retryPayload = { ...payload };
+      delete retryPayload.allowed_senders;
+      const fallback = await supabase
+        .from('authorized_admin_emails')
+        .upsert([retryPayload], { onConflict: 'email' })
+        .select();
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error) {
       return res.status(500).json({ success: false, error: error.message });
@@ -1610,7 +1651,10 @@ export const upsertAuthorizedAdminEmail = async (req, res, next) => {
     return res.json({
       success: true,
       data: data && data.length > 0 ? data[0] : payload,
-      message: 'Authorized administrator updated successfully.',
+      missingAllowedSendersCol,
+      message: missingAllowedSendersCol
+        ? 'Admin saved, but allowed_senders column is not yet added in Supabase.'
+        : 'Authorized administrator updated successfully.',
     });
   } catch (err) {
     next(err);
