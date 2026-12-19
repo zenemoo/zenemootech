@@ -57,6 +57,8 @@ export const AdminAnnouncementsTab: React.FC<AdminAnnouncementsTabProps> = ({ ad
   const [formStartAt, setFormStartAt] = useState('');
   const [formEndAt, setFormEndAt] = useState('');
 
+  // Delete Confirmation & View Modal State
+  const [viewingItem, setViewingItem] = useState<AdminAnnouncementItem | null>(null);
   // Delete Confirmation Modal State
   const [itemToDelete, setItemToDelete] = useState<AdminAnnouncementItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -356,7 +358,7 @@ export const AdminAnnouncementsTab: React.FC<AdminAnnouncementsTabProps> = ({ ad
       {/* Filter Tabs & Search Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Status Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1 rounded-2xl bg-[#06080d] border border-white/10">
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-[#06080d] border border-white/10">
           {(['all', 'active', 'scheduled', 'disabled', 'expired'] as const).map((st) => (
             <button
               key={st}
@@ -411,7 +413,118 @@ export const AdminAnnouncementsTab: React.FC<AdminAnnouncementsTabProps> = ({ ad
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Compact Card List (Zero Horizontal Scroll) */}
+            <div className="md:hidden divide-y divide-white/10">
+              {filteredList.map((item, idx) => (
+                <div
+                  key={`m-ann-${item.id}`}
+                  onClick={() => setViewingItem(item)}
+                  className="p-3.5 space-y-2.5 hover:bg-white/[0.03] transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-[10px] font-mono font-bold text-slate-300">
+                        #{item.sortOrder || idx + 1}
+                      </span>
+                      {renderStatusBadge(item.computedStatus)}
+                      <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[10px] font-mono text-slate-400">
+                        P: {item.priority || 0}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveOrder(idx, 'up')}
+                        disabled={idx === 0}
+                        className="p-1 rounded-md bg-white/5 text-slate-400 hover:text-cyan-400 disabled:opacity-25 cursor-pointer"
+                        title="Move Up"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveOrder(idx, 'down')}
+                        disabled={idx === filteredList.length - 1}
+                        className="p-1 rounded-md bg-white/5 text-slate-400 hover:text-cyan-400 disabled:opacity-25 cursor-pointer"
+                        title="Move Down"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-start gap-1.5">
+                      <span className="text-cyan-400 font-bold shrink-0">{item.icon || '✦'}</span>
+                      <p className="font-semibold text-white text-sm leading-snug line-clamp-2 break-words">
+                        {item.message}
+                      </p>
+                    </div>
+                    {item.title && (
+                      <p className="text-[11px] font-mono text-slate-400 truncate">
+                        Title: {item.title}
+                      </p>
+                    )}
+                    {item.linkUrl && (
+                      <p className="text-[11px] font-mono text-cyan-300 truncate">
+                        Link: {item.linkText || item.linkUrl}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[10px] font-mono text-slate-500 truncate">
+                      {item.startAt || item.endAt ? 'Scheduled window' : 'Immediate / Ongoing'}
+                    </span>
+
+                    <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => setViewingItem(item)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold cursor-pointer"
+                        title="View Full Announcement"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStatus(item)}
+                        className={`p-1.5 rounded-lg border cursor-pointer ${
+                          item.active
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                            : 'bg-slate-800/60 text-slate-400 border-slate-700'
+                        }`}
+                        title={item.active ? 'Disable Announcement' : 'Enable Announcement'}
+                      >
+                        <Power className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(item)}
+                        className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 cursor-pointer"
+                        title="Edit Announcement"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setItemToDelete(item)}
+                        className="p-1.5 rounded-lg bg-red-500/10 text-red-400 border border-red-500/30 cursor-pointer"
+                        title="Delete Announcement"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Full Table */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-300">
               <thead className="border-b border-white/10 bg-white/[0.02] text-slate-400 font-mono uppercase text-[10px] tracking-wider">
                 <tr>
@@ -570,8 +683,133 @@ export const AdminAnnouncementsTab: React.FC<AdminAnnouncementsTabProps> = ({ ad
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
+
+      {/* ANNOUNCEMENT DETAIL VIEW MODAL (EYE BUTTON) */}
+      {viewingItem && (
+        <div
+          onClick={() => setViewingItem(null)}
+          style={{ paddingTop: 'calc(var(--sat, env(safe-area-inset-top, 0px)) + 1rem)' }}
+          className="fixed inset-0 z-[260] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ backgroundColor: '#0a0c12' }}
+            className="w-full max-w-lg rounded-2xl bg-[#0a0c12] border border-white/15 shadow-2xl overflow-hidden"
+          >
+            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
+                  <Megaphone className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-sm font-bold text-white truncate">
+                    {viewingItem.title || 'Announcement Details'}
+                  </h4>
+                  <p className="text-[10px] font-mono text-slate-400">
+                    Order #{viewingItem.sortOrder || 1} &bull; Priority {viewingItem.priority || 0}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingItem(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 text-xs max-h-[68vh] overflow-y-auto">
+              <div className="flex items-center justify-between">
+                {renderStatusBadge(viewingItem.computedStatus)}
+                <span className="font-mono text-[11px] text-slate-400">
+                  {viewingItem.active ? 'Enabled' : 'Disabled'}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-1">
+                <span className="text-[10px] font-mono uppercase text-slate-500 block">Ticker Message</span>
+                <p className="text-sm font-semibold text-white leading-relaxed break-words">
+                  <span className="text-cyan-400 mr-1.5">{viewingItem.icon || '✦'}</span>
+                  {viewingItem.message}
+                </p>
+              </div>
+
+              {viewingItem.linkUrl && (
+                <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-1">
+                  <span className="text-[10px] font-mono uppercase text-slate-500 block">Target Link</span>
+                  {viewingItem.linkText && (
+                    <p className="text-slate-200 font-semibold">{viewingItem.linkText}</p>
+                  )}
+                  <a
+                    href={viewingItem.linkUrl}
+                    target={viewingItem.linkUrl.startsWith('http') ? '_blank' : '_self'}
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-cyan-300 hover:underline font-mono break-all"
+                  >
+                    <span>{viewingItem.linkUrl}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                </div>
+              )}
+
+              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-1 font-mono">
+                <span className="text-[10px] uppercase text-slate-500 block">Schedule Window</span>
+                {viewingItem.startAt || viewingItem.endAt ? (
+                  <div className="space-y-0.5 text-[11px]">
+                    {viewingItem.startAt && (
+                      <div className="text-slate-300">Start: {new Date(viewingItem.startAt).toLocaleString()}</div>
+                    )}
+                    {viewingItem.endAt && (
+                      <div className="text-amber-300">End: {new Date(viewingItem.endAt).toLocaleString()}</div>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-slate-300">Immediate / Ongoing</span>
+                )}
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewingItem;
+                    setViewingItem(null);
+                    handleOpenEdit(target);
+                  }}
+                  className="px-3 py-2 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold cursor-pointer flex items-center gap-1"
+                >
+                  <Edit2 className="w-3.5 h-3.5" /> Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewingItem;
+                    setViewingItem(null);
+                    setItemToDelete(target);
+                  }}
+                  className="p-2 rounded-xl bg-red-500/15 text-red-400 border border-red-500/30 cursor-pointer"
+                  title="Delete"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingItem(null)}
+                className="px-4 py-2 rounded-xl bg-white/10 text-white font-bold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* CREATE / EDIT MODAL WITH LIVE TICKER PREVIEW */}
       {isModalOpen && (

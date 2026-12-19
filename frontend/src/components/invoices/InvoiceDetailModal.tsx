@@ -95,17 +95,20 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
   const outstanding = invoice.outstanding_balance ?? (invoice.total_amount - (invoice.amount_paid || 0));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="w-full max-w-3xl rounded-xl bg-slate-900 border border-white/10 shadow-2xl my-8 overflow-hidden">
+    <div
+      style={{ paddingTop: 'calc(var(--sat, env(safe-area-inset-top, 0px)) + 1rem)' }}
+      className="fixed inset-0 z-[260] flex items-start sm:items-center justify-center px-3 pb-4 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto"
+    >
+      <div className="w-full max-w-3xl rounded-xl bg-slate-900 border border-white/10 shadow-2xl my-4 sm:my-8 overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-slate-950/60">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-400">
+        <div className="px-4 sm:px-6 py-4 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-950/60">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-400 shrink-0">
               <FileText className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-white font-mono">{invoice.invoice_number}</h3>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-base font-bold text-white font-mono truncate">{invoice.invoice_number}</h3>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border ${
                     statusColors[invoice.status] || 'bg-slate-800 text-slate-400'
@@ -114,11 +117,11 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
                   {invoice.status.replace('_', ' ')}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">{invoice.project_name || 'Service Engagement'}</p>
+              <p className="text-xs text-slate-400 mt-0.5 truncate">{invoice.project_name || 'Service Engagement'}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {onEditInvoice && (
               <button
                 onClick={() => {

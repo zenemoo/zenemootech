@@ -706,7 +706,68 @@ export const AdminPaymentLinksPage: React.FC<AdminPaymentLinksPageProps> = ({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Compact Card List (Zero Horizontal Scroll) */}
+            <div className="md:hidden divide-y divide-white/10 font-mono text-xs">
+              {paginatedLinks.map((link) => (
+                <div
+                  key={`m-${link.link_id}`}
+                  onClick={() => setSelectedLink(link)}
+                  className="p-3.5 space-y-2.5 hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2.5 min-w-0">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-cyan-400 text-[11px] truncate">{link.link_id}</p>
+                      <p className="font-sans font-semibold text-white text-sm truncate mt-0.5">
+                        {link.link_purpose || 'Support Zenemoo'}
+                      </p>
+                      <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                        {link.customer_name || 'Supporter'}
+                        {link.customer_phone ? ` · +91 ${link.customer_phone}` : link.customer_email ? ` · ${link.customer_email}` : ''}
+                      </p>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <p className="font-extrabold text-sm text-cyan-300 font-display whitespace-nowrap tabular-nums">
+                        ₹{Number(link.link_amount || 0).toLocaleString('en-IN')}
+                      </p>
+                      <p className="text-[10px] text-slate-500 mt-0.5 whitespace-nowrap">
+                        {new Date(link.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {renderStatusBadge(link.link_status)}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(link.link_url, `Link ${link.link_id}`)}
+                        className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-cyan-500/20 text-slate-300 border border-white/10 transition-colors cursor-pointer"
+                        title="Copy Link URL"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLink(link)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold transition-all cursor-pointer"
+                        title="View Payment Link Details"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Full Table */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse font-mono text-xs">
               <thead>
                 <tr className="border-b border-white/10 bg-white/[0.02] text-slate-400 uppercase text-[10px] tracking-wider">
@@ -830,6 +891,7 @@ export const AdminPaymentLinksPage: React.FC<AdminPaymentLinksPageProps> = ({
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {/* Table Pagination Footer */}
@@ -1223,7 +1285,7 @@ export const AdminPaymentLinksPage: React.FC<AdminPaymentLinksPageProps> = ({
       {/* 6. LINK DETAILS SLIDE-OVER DRAWER */}
       <AnimatePresence>
         {selectedLink && (
-          <div className="fixed inset-0 z-50 flex justify-end font-mono">
+          <div className="fixed inset-0 z-[260] flex justify-end font-mono">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -1237,7 +1299,8 @@ export const AdminPaymentLinksPage: React.FC<AdminPaymentLinksPageProps> = ({
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 26, stiffness: 260 }}
-              className="relative w-full max-w-md bg-[#070b14] border-l border-white/10 h-full overflow-y-auto p-6 z-10 space-y-6 shadow-2xl flex flex-col justify-between"
+              style={{ paddingTop: 'calc(var(--sat, env(safe-area-inset-top, 0px)) + 1.25rem)', paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)' }}
+              className="relative w-full max-w-md bg-[#070b14] border-l border-white/10 h-full overflow-y-auto px-5 sm:px-6 z-10 space-y-6 shadow-2xl flex flex-col justify-between"
             >
               <div className="space-y-6">
                 <div className="flex items-center justify-between border-b border-white/10 pb-4">

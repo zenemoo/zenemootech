@@ -1123,8 +1123,92 @@ export const AdminSupportContributionsPage: React.FC<AdminSupportContributionsPa
               )}
             </div>
           ) : (
-            /* Payment Data Table */
-            <div className="overflow-x-auto">
+            /* Mobile Compact Cards + Desktop Data Table */
+            <>
+              {/* Mobile Card List (Zero Horizontal Scroll) */}
+              <div className="md:hidden divide-y divide-white/10 font-mono text-xs">
+                {paginatedPayments.map((p) => {
+                  const dateObj = new Date(p.payment_time || p.created_at);
+                  const formattedDate = dateObj.toLocaleDateString('en-IN', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                  });
+                  const formattedTime = dateObj.toLocaleTimeString('en-IN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+                  const isLinkSource =
+                    p.source === 'Payment Link' ||
+                    p.source === 'Admin Payment Link' ||
+                    p.link_id ||
+                    p.order_id?.startsWith('PL_');
+
+                  return (
+                    <div
+                      key={`m-${p.order_id || p.id}`}
+                      onClick={() => setSelectedPayment(p)}
+                      className="p-3.5 space-y-2.5 hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-2.5 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-500/20 to-purple-500/20 border border-cyan-500/30 flex items-center justify-center text-xs font-bold text-cyan-300 shrink-0">
+                            {(p.customer_name || 'A').charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-sans font-semibold text-white text-sm truncate">
+                              {p.customer_name || 'Anonymous Supporter'}
+                            </p>
+                            <p className="text-[11px] text-cyan-400 truncate">
+                              {p.purpose || 'Support Zenemoo'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <p className="font-extrabold text-sm text-cyan-300 font-display whitespace-nowrap tabular-nums">
+                            ₹{Number(p.amount || 0).toLocaleString('en-IN')}
+                          </p>
+                          <p className="text-[10px] text-slate-500 mt-0.5 whitespace-nowrap">
+                            {formattedDate} · {formattedTime}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                          {renderStatusBadge(p.status)}
+                          {isLinkSource ? (
+                            <span className="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[9px] font-semibold">
+                              Payment Link
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-500/15 text-slate-400 border border-slate-500/20 text-[9px]">
+                              Web
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedPayment(p);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold transition-all cursor-pointer shrink-0"
+                          title="View Payment Details"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Full Table */}
+              <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse font-mono text-xs">
                 <thead>
                   <tr className="border-b border-white/10 bg-white/[0.02] text-slate-400 uppercase text-[10px] tracking-wider">
@@ -1264,6 +1348,7 @@ export const AdminSupportContributionsPage: React.FC<AdminSupportContributionsPa
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {/* Table Footer: Pagination & Record Selector */}
@@ -1419,23 +1504,23 @@ export const AdminSupportContributionsPage: React.FC<AdminSupportContributionsPa
                             <div
                               key={p.order_id}
                               onClick={() => setSelectedPayment(p)}
-                              className="py-2.5 flex items-center justify-between text-xs hover:text-cyan-300 cursor-pointer transition-colors"
+                              className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:text-cyan-300 cursor-pointer transition-colors"
                             >
-                              <div className="flex items-center gap-2">
-                                <span className="text-white font-medium">{p.customer_name}</span>
-                                <span className="text-slate-500 text-[11px]">({p.customer_email || 'No email'})</span>
+                              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                <span className="text-white font-medium truncate max-w-full">{p.customer_name}</span>
+                                <span className="text-slate-500 text-[11px] truncate max-w-full">({p.customer_email || 'No email'})</span>
                                 {p.purpose && (
-                                  <span className="px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 text-[9px]">
+                                  <span className="px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 text-[9px] truncate max-w-[180px]">
                                     {p.purpose}
                                   </span>
                                 )}
                               </div>
-                              <div className="flex items-center gap-3">
-                                <span className="font-bold text-white">
+                              <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                                <span className="font-bold text-white tabular-nums">
                                   ₹{p.amount.toLocaleString('en-IN')}
                                 </span>
-                                <span className="text-[10px] font-mono text-slate-500">
-                                  {p.order_id}
+                                <span className="p-1 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                                  <Eye className="w-3.5 h-3.5" />
                                 </span>
                               </div>
                             </div>
@@ -1454,7 +1539,7 @@ export const AdminSupportContributionsPage: React.FC<AdminSupportContributionsPa
       {/* 7. PAYMENT DETAILS SLIDE-OVER DRAWER */}
       <AnimatePresence>
         {selectedPayment && (
-          <div className="fixed inset-0 z-50 flex justify-end">
+          <div className="fixed inset-0 z-[260] flex justify-end">
             {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
@@ -1470,7 +1555,8 @@ export const AdminSupportContributionsPage: React.FC<AdminSupportContributionsPa
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 26, stiffness: 260 }}
-              className="relative w-full max-w-md bg-[#070b14] border-l border-white/10 h-full overflow-y-auto p-6 z-10 space-y-6 shadow-2xl flex flex-col justify-between font-mono"
+              style={{ paddingTop: 'calc(var(--sat, env(safe-area-inset-top, 0px)) + 1.25rem)', paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.25rem)' }}
+              className="relative w-full max-w-md bg-[#070b14] border-l border-white/10 h-full overflow-y-auto px-5 sm:px-6 z-10 space-y-6 shadow-2xl flex flex-col justify-between font-mono"
             >
               <div className="space-y-6">
                 {/* Header */}

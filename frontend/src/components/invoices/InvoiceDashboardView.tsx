@@ -192,16 +192,16 @@ export const InvoiceDashboardView: React.FC<InvoiceDashboardViewProps> = ({
 
       {/* 4. RECENT INVOICES LEDGER PREVIEW */}
       <div className="rounded-xl bg-slate-900/60 border border-white/10 overflow-hidden">
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-          <div>
+        <div className="px-4 sm:px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
+          <div className="min-w-0">
             <h3 className="text-sm font-semibold text-white">Recent Invoices</h3>
-            <p className="text-xs text-slate-400">Latest authoritative financial records generated</p>
+            <p className="text-xs text-slate-400 truncate">Latest authoritative financial records generated</p>
           </div>
           <button
             onClick={() => onNavigateTab('history')}
-            className="text-xs font-medium text-blue-400 hover:text-blue-300 flex items-center gap-1"
+            className="text-xs font-medium text-blue-400 hover:text-blue-300 flex items-center gap-1 shrink-0"
           >
-            View All Invoices
+            <span>View All</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -222,7 +222,84 @@ export const InvoiceDashboardView: React.FC<InvoiceDashboardViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Compact Card List (Zero Horizontal Scroll) */}
+            <div className="md:hidden divide-y divide-white/10">
+              {recentInvoices.slice(0, 5).map((inv) => {
+                const statusColors: Record<string, string> = {
+                  draft: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
+                  issued: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+                  paid: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+                  partially_paid: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+                  cancelled: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+                };
+                const balance = inv.outstanding_balance ?? inv.total_amount;
+
+                return (
+                  <div
+                    key={`m-${inv.id}`}
+                    onClick={() => onViewInvoice(inv)}
+                    className="p-3.5 space-y-2.5 hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-2.5 min-w-0">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-mono font-bold text-white text-xs truncate">
+                          {inv.invoice_number}
+                        </p>
+                        <p className="font-medium text-slate-200 text-sm truncate mt-0.5">
+                          {inv.client_snapshot?.company_name || '—'}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                          {inv.invoice_date} &bull; Due {inv.due_date}
+                        </p>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <p className="font-bold text-sm text-white whitespace-nowrap tabular-nums">
+                          {formatCurrency(inv.total_amount, inv.currency)}
+                        </p>
+                        <p className={`text-[10px] mt-0.5 whitespace-nowrap ${balance > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                          Bal: {formatCurrency(balance, inv.currency)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border uppercase tracking-wider ${
+                          statusColors[inv.status] || 'bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {inv.status.replace('_', ' ')}
+                      </span>
+
+                      <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => onDownloadPdf(inv)}
+                          className="p-1.5 text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition-colors cursor-pointer"
+                          title="Download PDF"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onViewInvoice(inv)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold transition-all cursor-pointer"
+                          title="View Details"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Full Table */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-white/5 text-slate-400 uppercase tracking-wider font-medium border-b border-white/10">
                 <tr>
@@ -302,6 +379,7 @@ export const InvoiceDashboardView: React.FC<InvoiceDashboardViewProps> = ({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
     </div>

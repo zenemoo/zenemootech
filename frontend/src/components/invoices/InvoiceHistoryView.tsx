@@ -280,7 +280,95 @@ export const InvoiceHistoryView: React.FC<InvoiceHistoryViewProps> = ({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Compact Card List (Zero Horizontal Scroll) */}
+            <div className="md:hidden divide-y divide-white/10">
+              {invoices.map((inv) => {
+                const outstanding = inv.outstanding_balance ?? (inv.total_amount - (inv.amount_paid || 0));
+
+                return (
+                  <div
+                    key={`m-${inv.id}`}
+                    onClick={() => onViewInvoice(inv)}
+                    className="p-3.5 space-y-2.5 hover:bg-white/[0.03] active:bg-white/[0.05] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-2.5 min-w-0">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-mono font-bold text-white text-xs truncate">
+                          {inv.invoice_number}
+                        </p>
+                        <p className="font-semibold text-slate-200 text-sm truncate mt-0.5">
+                          {inv.client_snapshot?.company_name || '—'}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                          {inv.invoice_date} &bull; Due {inv.due_date}
+                        </p>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <p className="font-bold text-sm text-white whitespace-nowrap tabular-nums">
+                          {formatCurrency(inv.total_amount, inv.currency)}
+                        </p>
+                        <p className={`text-[10px] mt-0.5 whitespace-nowrap font-medium ${outstanding > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                          Bal: {formatCurrency(outstanding, inv.currency)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border uppercase tracking-wider ${
+                          statusColors[inv.status] || 'bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {inv.status.replace('_', ' ')}
+                      </span>
+
+                      <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => onDownloadPdf(inv)}
+                          className="p-1.5 text-blue-400 hover:text-blue-300 bg-blue-500/10 border border-blue-500/20 rounded-lg transition-colors cursor-pointer"
+                          title="Download PDF"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => (onEditInvoice ? onEditInvoice(inv) : onEditDraft(inv))}
+                          className="p-1.5 text-amber-400 hover:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg transition-colors cursor-pointer"
+                          title={inv.status === 'draft' ? 'Edit Draft' : 'Edit Invoice'}
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        {(inv.status === 'issued' || inv.status === 'partially_paid') && (
+                          <button
+                            type="button"
+                            onClick={() => openPaymentModal(inv)}
+                            className="p-1.5 text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-lg transition-colors cursor-pointer"
+                            title="Record Payment"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onViewInvoice(inv)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold transition-all cursor-pointer"
+                          title="View Full Details"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Full Table */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-white/5 text-slate-400 uppercase tracking-wider font-medium border-b border-white/10">
                 <tr>
@@ -436,6 +524,7 @@ export const InvoiceHistoryView: React.FC<InvoiceHistoryViewProps> = ({
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {/* Pagination Footer */}

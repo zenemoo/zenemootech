@@ -282,6 +282,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isHeaderActionsOpen, setIsHeaderActionsOpen] = useState(false);
   const [isDesktopSearchOpen, setIsDesktopSearchOpen] = useState(false);
+  const [viewingRbacUser, setViewingRbacUser] = useState<any | null>(null);
+  const [viewingAuthAdmin, setViewingAuthAdmin] = useState<AuthorizedEmailAccount | null>(null);
   const mainScrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const notifScrollRef = useRef<HTMLDivElement>(null);
@@ -4340,8 +4342,8 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                 </div>
               </div>
 
-              <div className="modern-dashboard-card p-6 flex items-center justify-between">
-                <div className="space-y-1">
+              <div className="modern-dashboard-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0">
                   <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Create Portal Credentials</span>
                   <span className="text-xs text-slate-300 block">Search existing Team Roster</span>
                   <span className="text-[10px] text-emerald-400 block">No duplicate records created</span>
@@ -4353,7 +4355,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                     setRosterSearchQuery('');
                     setRosterSearchResults([]);
                   }}
-                  className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-black font-bold text-xs shadow-lg flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  className="w-full sm:w-auto justify-center px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 hover:from-cyan-400 hover:to-purple-500 text-black font-bold text-xs shadow-lg flex items-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Plus className="w-4 h-4 text-black" /> Create Login Access
                 </button>
@@ -4600,25 +4602,97 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
               </div>
             )}
 
-            {/* Active User Accounts Table */}
-            <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-4">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-cyan-400" /> Active User Accounts &amp; Permissions Registry
+            {/* Active User Accounts Table (Desktop) + Mobile Cards */}
+            <div className="glass-panel p-4 sm:p-6 rounded-3xl border border-white/10 space-y-4 overflow-hidden">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2 min-w-0">
+                  <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0" />
+                  <span className="break-words">Active User Accounts &amp; Permissions Registry</span>
                 </h3>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
                   <ExportButton
                     sectionId="users-rbac"
                     dataset={rbacUsers}
                     showToast={(msg, type) => addToast(msg, type)}
                   />
-                  <button onClick={loadRbacUsers} className="text-cyan-400 hover:underline flex items-center gap-1">
+                  <button
+                    onClick={loadRbacUsers}
+                    className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-cyan-400 text-xs font-mono flex items-center gap-1.5 cursor-pointer shrink-0"
+                  >
                     <RefreshCw className="w-3.5 h-3.5" /> Refresh List
                   </button>
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
+              {/* Mobile Compact Cards (Zero Horizontal Scroll) */}
+              <div className="md:hidden divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.01]">
+                {rbacUsers.length === 0 ? (
+                  <div className="py-8 px-4 text-center text-slate-500 text-xs">
+                    No portal user accounts created yet. Click 'Create Login Access' to assign credentials from Team Roster.
+                  </div>
+                ) : (
+                  rbacUsers.map((user) => (
+                    <div
+                      key={`m-rbac-${user.team_member_id || user.id}`}
+                      onClick={() => setViewingRbacUser(user)}
+                      className="p-3.5 space-y-2.5 hover:bg-white/[0.03] transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-2.5 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <img
+                            src={user.image_url || '/assets/executive.png'}
+                            alt={user.name}
+                            className="w-9 h-9 rounded-full object-cover border border-cyan-400/40 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold text-white text-sm truncate">{user.name}</p>
+                            <p className="text-[11px] text-slate-400 font-mono truncate">{user.email}</p>
+                            <p className="text-[10px] text-cyan-400 font-mono truncate mt-0.5">
+                              {user.designation} &bull; {user.employee_id}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setViewingRbacUser(user);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold shrink-0 cursor-pointer"
+                          title="View User Access Details"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View</span>
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase bg-white/5 border border-white/10 text-cyan-300">
+                            {(user.role || 'team_member').replace(/_/g, ' ')}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              user.status === 'active'
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                : 'bg-red-500/20 text-red-400 border border-red-500/30'
+                            }`}
+                          >
+                            ● {user.status.toUpperCase()}
+                          </span>
+                        </div>
+
+                        <span className="text-[10px] font-mono text-slate-400">
+                          {user.email_access ? '✓ Email On' : '✕ No Email'}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-white/10 text-[10px] text-slate-400 uppercase">
@@ -4750,6 +4824,157 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                 </table>
               </div>
             </div>
+
+            {/* MOBILE RBAC USER DETAIL MODAL (EYE BUTTON) */}
+            {viewingRbacUser && (
+              <div
+                onClick={() => setViewingRbacUser(null)}
+                style={{ paddingTop: 'calc(var(--sat, env(safe-area-inset-top, 0px)) + 1rem)' }}
+                className="fixed inset-0 z-[260] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 font-mono text-xs"
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ backgroundColor: '#0a0c12' }}
+                  className="w-full max-w-md bg-[#0a0c12] border border-white/15 rounded-2xl overflow-hidden shadow-2xl"
+                >
+                  <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img
+                        src={viewingRbacUser.image_url || '/assets/executive.png'}
+                        alt={viewingRbacUser.name}
+                        className="w-10 h-10 rounded-full object-cover border border-cyan-400/50 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-white font-sans truncate">{viewingRbacUser.name}</h4>
+                        <p className="text-[11px] text-cyan-300 truncate">{viewingRbacUser.email}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setViewingRbacUser(null)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="p-5 space-y-3 max-h-[68vh] overflow-y-auto">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                        <span className="text-[10px] text-slate-500 uppercase block">Employee ID</span>
+                        <span className="text-cyan-300 font-bold">{viewingRbacUser.employee_id || '—'}</span>
+                      </div>
+                      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                        <span className="text-[10px] text-slate-500 uppercase block">Department</span>
+                        <span className="text-white">{viewingRbacUser.department || '—'}</span>
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                      <span className="text-[10px] text-slate-500 uppercase block mb-1">Designation</span>
+                      <span className="text-white font-sans">{viewingRbacUser.designation || '—'}</span>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10 space-y-1.5">
+                      <span className="text-[10px] text-slate-500 uppercase block">Assigned Portal Role</span>
+                      <select
+                        value={viewingRbacUser.role || 'team_member'}
+                        onChange={(e) => {
+                          const nextRole = e.target.value;
+                          handleUpdateUserRole(viewingRbacUser, nextRole);
+                          setViewingRbacUser({ ...viewingRbacUser, role: nextRole });
+                        }}
+                        className="w-full px-3 py-2 rounded-xl bg-[#121622] border border-white/15 text-white text-xs cursor-pointer"
+                      >
+                        <option value="team_member">Team Member</option>
+                        <option value="hr">HR Manager</option>
+                        <option value="project_manager">Project Manager</option>
+                        <option value="marketing_lead">Marketing Lead</option>
+                        <option value="tech_lead">Tech Lead</option>
+                        <option value="ai_specialist">Data &amp; AI Specialist</option>
+                        <option value="qa_lead">QA Lead</option>
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextStatus = viewingRbacUser.status === 'active' ? 'inactive' : 'active';
+                          handleToggleUserStatus(viewingRbacUser);
+                          setViewingRbacUser({ ...viewingRbacUser, status: nextStatus });
+                        }}
+                        className={`p-2.5 rounded-xl border text-center font-bold cursor-pointer ${
+                          viewingRbacUser.status === 'active'
+                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                            : 'bg-red-500/15 border-red-500/30 text-red-300'
+                        }`}
+                      >
+                        ● {viewingRbacUser.status.toUpperCase()}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextEmail = !viewingRbacUser.email_access;
+                          handleToggleEmailAccess(viewingRbacUser);
+                          setViewingRbacUser({ ...viewingRbacUser, email_access: nextEmail });
+                        }}
+                        className={`p-2.5 rounded-xl border text-center font-bold cursor-pointer ${
+                          viewingRbacUser.email_access
+                            ? 'bg-purple-500/15 border-purple-500/30 text-purple-300'
+                            : 'bg-white/5 border-white/10 text-slate-300'
+                        }`}
+                      >
+                        {viewingRbacUser.email_access ? '✓ Email Allowed' : '✕ No Email'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="px-5 py-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const u = viewingRbacUser;
+                          setViewingRbacUser(null);
+                          setEditingUser(u);
+                        }}
+                        className="px-3 py-2 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold cursor-pointer flex items-center gap-1"
+                      >
+                        <Edit className="w-3.5 h-3.5" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleResetUserPassword(viewingRbacUser.id, viewingRbacUser.name)}
+                        className="px-3 py-2 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold cursor-pointer"
+                      >
+                        Reset Pass
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const u = viewingRbacUser;
+                          setViewingRbacUser(null);
+                          setDeleteConfirm({ userId: u.id, userName: u.name, teamMemberId: u.team_member_id });
+                        }}
+                        className="p-2 rounded-xl bg-red-500/15 text-red-400 border border-red-500/30 cursor-pointer"
+                        title="Revoke login access"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setViewingRbacUser(null)}
+                      className="px-4 py-2 rounded-xl bg-white/10 text-white font-bold cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* EDIT MEMBER ACCESS & PERMISSIONS MODAL */}
             {editingUser && (
@@ -8447,18 +8672,105 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
               </div>
             </div>
 
-            {/* Upgraded Authorized Email Accounts Table */}
-            <div className="glass-panel p-6 rounded-3xl border border-white/10 space-y-4">
-              <div className="flex items-center justify-between font-mono text-xs">
+            {/* Upgraded Authorized Email Accounts Table (Desktop) + Mobile Cards */}
+            <div className="glass-panel p-4 sm:p-6 rounded-3xl border border-white/10 space-y-4 overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
                 <h4 className="text-sm font-bold font-display text-white flex items-center gap-2">
-                  <Key className="w-4 h-4 text-emerald-400" /> Authorized Admin Accounts ({authorizedEmails.length})
+                  <Key className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Authorized Admin Accounts ({authorizedEmails.length})</span>
                 </h4>
                 <span className="text-cyan-400 font-bold">
                   {authorizedEmails.filter((a) => a.role === 'Super Admin').length} Super Admins
                 </span>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.01]">
+              {/* Mobile Compact Cards (Zero Horizontal Scroll) */}
+              <div className="md:hidden divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.01] font-mono text-xs">
+                {filteredAuthorizedEmails.length === 0 ? (
+                  <div className="p-8 text-center text-slate-400">
+                    No authorized administrators match "{searchQuery}".
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="ml-2 text-cyan-400 hover:underline cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  filteredAuthorizedEmails.map((acc) => (
+                    <div
+                      key={`m-auth-${acc.id}`}
+                      onClick={() => setViewingAuthAdmin(acc)}
+                      className="p-3.5 space-y-2.5 hover:bg-white/[0.03] transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-2.5 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <div className="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-purple-600 p-[1.5px] shrink-0 overflow-hidden">
+                            {acc.profile_photo_url ? (
+                              <img src={acc.profile_photo_url} alt={acc.email} className="w-full h-full object-cover rounded-[10px]" />
+                            ) : (
+                              <div className="w-full h-full rounded-[10px] bg-[#0d0e15] flex items-center justify-center text-xs font-black text-cyan-300 uppercase">
+                                {acc.name ? acc.name.substring(0, 2) : acc.email.substring(0, 2).toUpperCase()}
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold text-white font-sans text-sm truncate">
+                              {acc.name || acc.email.split('@')[0]}
+                            </p>
+                            <p className="text-cyan-300 text-[11px] font-mono truncate">{acc.email}</p>
+                            <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                              {acc.department || 'Operations'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setViewingAuthAdmin(acc);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold shrink-0 cursor-pointer"
+                          title="View Admin Details"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View</span>
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+                        <span
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${
+                            acc.role === 'Super Admin'
+                              ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                              : acc.role === 'Administrator'
+                              ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
+                              : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                          }`}
+                        >
+                          {acc.role}
+                        </span>
+
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${
+                            acc.status === 'disabled'
+                              ? 'bg-red-500/20 text-red-300 border border-red-500/40'
+                              : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                          }`}
+                        >
+                          {acc.status || 'active'}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.01]">
                 <table className="w-full text-left font-mono text-xs">
                   <thead className="bg-white/[0.03] text-slate-300 border-b border-white/10 uppercase text-[10px] tracking-wider font-bold">
                     <tr>
@@ -8608,6 +8920,164 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                 </table>
               </div>
             </div>
+
+            {/* MOBILE AUTHORIZED ADMIN DETAIL MODAL (EYE BUTTON) */}
+            {viewingAuthAdmin && (
+              <div
+                onClick={() => setViewingAuthAdmin(null)}
+                style={{ paddingTop: 'calc(var(--sat, env(safe-area-inset-top, 0px)) + 1rem)' }}
+                className="fixed inset-0 z-[260] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 font-mono text-xs"
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  style={{ backgroundColor: '#0a0c12' }}
+                  className="w-full max-w-md bg-[#0a0c12] border border-white/15 rounded-2xl overflow-hidden shadow-2xl"
+                >
+                  <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-purple-600 p-[1.5px] shrink-0 overflow-hidden">
+                        {viewingAuthAdmin.profile_photo_url ? (
+                          <img src={viewingAuthAdmin.profile_photo_url} alt={viewingAuthAdmin.email} className="w-full h-full object-cover rounded-[10px]" />
+                        ) : (
+                          <div className="w-full h-full rounded-[10px] bg-[#0d0e15] flex items-center justify-center text-xs font-black text-cyan-300 uppercase">
+                            {viewingAuthAdmin.name ? viewingAuthAdmin.name.substring(0, 2) : viewingAuthAdmin.email.substring(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-white font-sans truncate">
+                          {viewingAuthAdmin.name || viewingAuthAdmin.email.split('@')[0]}
+                        </h4>
+                        <p className="text-[11px] text-cyan-300 truncate">{viewingAuthAdmin.email}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setViewingAuthAdmin(null)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="p-5 space-y-3 max-h-[68vh] overflow-y-auto">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                        <span className="text-[10px] text-slate-500 uppercase block">Role</span>
+                        <span className="text-cyan-300 font-bold">{viewingAuthAdmin.role}</span>
+                      </div>
+                      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                        <span className="text-[10px] text-slate-500 uppercase block">Department</span>
+                        <span className="text-white">{viewingAuthAdmin.department || 'Operations'}</span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                        <span className="text-[10px] text-slate-500 uppercase block">Telegram</span>
+                        <span className={viewingAuthAdmin.telegram_chat_id ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                          {viewingAuthAdmin.telegram_chat_id ? '✓ Linked' : '✕ Not Linked'}
+                        </span>
+                      </div>
+                      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                        <span className="text-[10px] text-slate-500 uppercase block">Status</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const nextStatus = viewingAuthAdmin.status === 'disabled' ? 'active' : 'disabled';
+                            const updated = await updateAuthorizedEmailInSupabase(viewingAuthAdmin.id || viewingAuthAdmin.email, { status: nextStatus });
+                            setAuthorizedEmails(updated);
+                            setViewingAuthAdmin({ ...viewingAuthAdmin, status: nextStatus });
+                            addToast('Status Updated', `Changed account status to ${nextStatus.toUpperCase()}`, 'info');
+                          }}
+                          className={`mt-0.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase cursor-pointer ${
+                            viewingAuthAdmin.status === 'disabled'
+                              ? 'bg-red-500/20 text-red-300 border border-red-500/40'
+                              : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                          }`}
+                        >
+                          {viewingAuthAdmin.status || 'active'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                      <span className="text-[10px] text-slate-500 uppercase block mb-0.5">Authorized By</span>
+                      <p className="text-slate-200 break-all">{viewingAuthAdmin.added_by || 'System'}</p>
+                      {viewingAuthAdmin.added_at && (
+                        <p className="text-[10px] text-slate-500 mt-0.5">{viewingAuthAdmin.added_at}</p>
+                      )}
+                    </div>
+
+                    {viewingAuthAdmin.phone && (
+                      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                        <span className="text-[10px] text-slate-500 uppercase block">Phone</span>
+                        <span className="text-slate-200">{viewingAuthAdmin.phone}</span>
+                      </div>
+                    )}
+
+                    {viewingAuthAdmin.notes && (
+                      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10">
+                        <span className="text-[10px] text-slate-500 uppercase block mb-0.5">Notes</span>
+                        <p className="text-slate-300 font-sans break-words">{viewingAuthAdmin.notes}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="px-5 py-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const acc = viewingAuthAdmin;
+                          setViewingAuthAdmin(null);
+                          setEditingAuthAccount(acc);
+                          setNewAuthEmailInput(acc.email);
+                          setNewAuthNameInput(acc.name || '');
+                          setNewAuthRole(acc.role);
+                          setNewAuthDeptInput(acc.department || 'Operations');
+                          setNewAuthPhoneInput(acc.phone || '');
+                          setNewAuthTelegramInput(acc.telegram_chat_id || '');
+                          setNewAuthNotesInput(acc.notes || '');
+                          setNewAuthAvatarUrl(acc.profile_photo_url || getStoredAdminPhoto(acc.email) || '');
+                          setIsAddAuthModalOpen(true);
+                        }}
+                        className="px-3 py-2 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold cursor-pointer flex items-center gap-1"
+                      >
+                        <Edit className="w-3.5 h-3.5" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (viewingAuthAdmin.email === 'mr.prem2006@gmail.com') {
+                            addToast('Action Prohibited', 'Primary Owner Super Admin email (mr.prem2006@gmail.com) cannot be revoked.', 'warning');
+                            return;
+                          }
+                          const target = viewingAuthAdmin;
+                          setViewingAuthAdmin(null);
+                          showConfirm('Revoke Administrator Access?', `Do you really want to revoke administrator access for "${target.email}"?`, async () => {
+                            const updated = await deleteAuthorizedEmailFromSupabase(target.id || target.email);
+                            setAuthorizedEmails(updated);
+                            addToast('Access Revoked', `Revoked access for ${target.email} in Supabase DB`, 'warning');
+                          });
+                        }}
+                        className="p-2 rounded-xl bg-red-500/15 text-red-400 border border-red-500/30 cursor-pointer"
+                        title="Revoke Admin Access"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setViewingAuthAdmin(null)}
+                      className="px-4 py-2 rounded-xl bg-white/10 text-white font-bold cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

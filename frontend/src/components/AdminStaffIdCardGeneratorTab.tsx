@@ -1119,7 +1119,7 @@ export const AdminStaffIdCardGeneratorTab: React.FC<AdminStaffIdCardGeneratorTab
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
           <button
             onClick={() => {
               const nextState = !showSavedCardsDrawer;
@@ -1128,18 +1128,18 @@ export const AdminStaffIdCardGeneratorTab: React.FC<AdminStaffIdCardGeneratorTab
                 fetchSavedCards();
               }
             }}
-            className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 text-xs font-mono flex items-center gap-2 transition-all cursor-pointer shadow-md"
+            className="flex-1 sm:flex-none justify-center px-3.5 sm:px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 text-xs font-mono flex items-center gap-2 transition-all cursor-pointer shadow-md"
           >
-            <Layers className="w-4 h-4 text-cyan-400" />
+            <Layers className="w-4 h-4 text-cyan-400 shrink-0" />
             <span>Saved Cards ({savedCards.length})</span>
           </button>
 
           <button
             onClick={handleSaveCardConfiguration}
             disabled={isSavingCard}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-black font-bold font-mono text-xs flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-cyan-500/20 disabled:opacity-50"
+            className="flex-1 sm:flex-none justify-center px-3.5 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-black font-bold font-mono text-xs flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-cyan-500/20 disabled:opacity-50"
           >
-            {isSavingCard ? <RefreshCw className="w-4 h-4 animate-spin" /> : <FileCheck className="w-4 h-4" />}
+            {isSavingCard ? <RefreshCw className="w-4 h-4 animate-spin shrink-0" /> : <FileCheck className="w-4 h-4 shrink-0" />}
             <span>Save Configuration</span>
           </button>
         </div>
@@ -1154,21 +1154,21 @@ export const AdminStaffIdCardGeneratorTab: React.FC<AdminStaffIdCardGeneratorTab
         {/* ============================================================ */}
         <div className="lg:col-span-6 space-y-6">
           {/* Mode Selector Toggle */}
-          <div className="glass-panel p-1.5 rounded-2xl border border-white/10 flex bg-black/40 backdrop-blur-xl">
+          <div className="glass-panel p-1.5 rounded-2xl border border-white/10 flex flex-col sm:flex-row gap-1 bg-black/40 backdrop-blur-xl">
             <button
               type="button"
               onClick={() => {
                 setMode('fetched');
                 setLookupError(null);
               }}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-mono font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-mono font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                 mode === 'fetched'
                   ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-black shadow-lg shadow-cyan-500/20'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Search className="w-4 h-4" />
-              <span>Mode B: Fetch from Roster</span>
+              <Search className="w-4 h-4 shrink-0" />
+              <span className="truncate">Mode B: Fetch from Roster</span>
             </button>
 
             <button
@@ -1177,14 +1177,14 @@ export const AdminStaffIdCardGeneratorTab: React.FC<AdminStaffIdCardGeneratorTab
                 setMode('manual');
                 setLookupError(null);
               }}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-mono font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-mono font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                 mode === 'manual'
                   ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-black shadow-lg shadow-cyan-500/20'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Unlock className="w-4 h-4" />
-              <span>Mode A: Manual Entry</span>
+              <Unlock className="w-4 h-4 shrink-0" />
+              <span className="truncate">Mode A: Manual Entry</span>
             </button>
           </div>
 
@@ -1198,8 +1198,8 @@ export const AdminStaffIdCardGeneratorTab: React.FC<AdminStaffIdCardGeneratorTab
                 <span className="text-[10px] font-mono text-slate-400">Exact indexed lookup</span>
               </div>
 
-              <form onSubmit={handleLookupStaff} className="flex gap-2">
-                <div className="relative flex-1">
+              <form onSubmit={handleLookupStaff} className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1 min-w-0">
                   <input
                     type="text"
                     value={lookupQuery}
@@ -1470,7 +1470,7 @@ export const AdminStaffIdCardGeneratorTab: React.FC<AdminStaffIdCardGeneratorTab
                 <ImageIcon className="w-4 h-4 text-cyan-400" /> Employee Portrait
               </label>
 
-              <div className="flex items-center gap-4 p-3 rounded-xl bg-black/40 border border-white/5">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 p-3 rounded-xl bg-black/40 border border-white/5">
                 <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-cyan-400/40 p-0.5 bg-black shrink-0">
                   {photoUrl ? (
                     <img src={photoUrl} alt="Thumbnail" className="w-full h-full object-cover rounded-full" />
@@ -1485,7 +1485,7 @@ export const AdminStaffIdCardGeneratorTab: React.FC<AdminStaffIdCardGeneratorTab
                   <div className="text-xs font-mono text-white truncate">
                     {photoIsOwned ? (
                       <span className="text-emerald-400 font-bold flex items-center gap-1">
-                        <Check className="w-3 h-3" /> Card-Specific Cloudinary Photo
+                        <Check className="w-3 h-3 shrink-0" /> <span className="truncate">Card-Specific Cloudinary Photo</span>
                       </span>
                     ) : (
                       <span className="text-slate-400">Source Profile Photo</span>
@@ -1495,7 +1495,7 @@ export const AdminStaffIdCardGeneratorTab: React.FC<AdminStaffIdCardGeneratorTab
                 </div>
 
                 {/* Change Image Trigger */}
-                <label className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 text-xs font-mono flex items-center gap-1.5 transition-all cursor-pointer shrink-0">
+                <label className="w-full sm:w-auto justify-center px-3 py-2 sm:py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 text-xs font-mono flex items-center gap-1.5 transition-all cursor-pointer shrink-0">
                   <Crop className="w-3.5 h-3.5" />
                   <span>Change Image</span>
                   <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileSelect} className="hidden" />
@@ -1588,25 +1588,24 @@ export const AdminStaffIdCardGeneratorTab: React.FC<AdminStaffIdCardGeneratorTab
           </div>
 
           {/* Interactive Live Card Canvas Display Container */}
-          <div className="relative p-6 sm:p-10 rounded-3xl bg-gradient-to-b from-[#0B0F19] to-[#04060A] border border-white/10 shadow-2xl flex items-center justify-center overflow-hidden w-full min-h-[720px]">
+          <div className="relative p-3 sm:p-8 rounded-3xl bg-gradient-to-b from-[#0B0F19] to-[#04060A] border border-white/10 shadow-2xl flex items-center justify-center overflow-x-auto overflow-y-hidden w-full min-h-[380px] sm:min-h-[680px]">
             {/* Ambient Lighting Glow Behind Card */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 sm:w-96 sm:h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
 
-            {/* Print-Ready Canvas Target with Dynamic Zoom */}
+            {/* Responsive Print-Ready Canvas Target (auto-fits narrow mobile screens without clipping) */}
             <div
               style={{
-                transform: `scale(${previewZoom / 100})`,
-                transformOrigin: 'center center',
-                transition: 'transform 0.2s ease',
+                width: '100%',
+                maxWidth: `${Math.round(PREVIEW_WIDTH * (previewZoom / 100))}px`,
+                transition: 'max-width 0.2s ease',
               }}
-              className="relative shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] rounded-[20px] overflow-hidden border border-white/15"
+              className="relative mx-auto shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] rounded-[16px] sm:rounded-[20px] overflow-hidden border border-white/15 shrink-0"
             >
               <canvas
                 ref={previewCanvasRef}
                 width={PREVIEW_WIDTH}
                 height={PREVIEW_HEIGHT}
-                className="block rounded-[20px]"
-                style={{ width: `${PREVIEW_WIDTH}px`, height: `${PREVIEW_HEIGHT}px` }}
+                className="block w-full h-auto aspect-[2/3] rounded-[16px] sm:rounded-[20px]"
               />
             </div>
           </div>

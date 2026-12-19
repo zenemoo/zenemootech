@@ -588,9 +588,9 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
                         <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-500/30 flex items-center justify-center text-xs font-bold text-cyan-300 shrink-0 mt-0.5">
                           {getInitials(person.primaryName)}
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-semibold text-sm text-white break-words leading-snug">
+                        <div className="min-w-0 flex-1 overflow-hidden">
+                          <div className="flex items-center gap-1.5 flex-wrap min-w-0 w-full">
+                            <span className="font-semibold text-sm text-white leading-snug min-w-0 max-w-full [overflow-wrap:anywhere] break-words">
                               {person.primaryName}
                             </span>
                             {person.isSuppressed && (
@@ -936,9 +936,9 @@ export const AdminPeopleDirectoryTab: React.FC<AdminPeopleDirectoryTabProps> = (
                   <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-cyan-500/25 to-purple-600/25 border border-cyan-400/30 flex items-center justify-center text-xs sm:text-sm font-bold text-cyan-200 shrink-0">
                     {getInitials(footprint?.person?.primaryName || activePersonSummary?.primaryName || 'ZN')}
                   </div>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-base sm:text-lg font-bold text-white break-words">
+                  <div className="min-w-0 flex-1 space-y-1 overflow-hidden">
+                    <div className="flex items-center gap-2 flex-wrap min-w-0 w-full">
+                      <h3 className="text-base sm:text-lg font-bold text-white min-w-0 max-w-full [overflow-wrap:anywhere] break-words">
                         {footprint?.person?.primaryName || activePersonSummary?.primaryName}
                       </h3>
                       {(footprint?.person?.isSuppressed || activePersonSummary?.isSuppressed) && (

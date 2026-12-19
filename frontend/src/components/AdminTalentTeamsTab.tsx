@@ -71,8 +71,9 @@ export const AdminTalentTeamsTab: React.FC<AdminTalentTeamsTabProps> = ({ showTo
   const [memberTotalPages, setMemberTotalPages] = useState(1);
   const [memberTotalCount, setMemberTotalCount] = useState(0);
 
-  // Active member for View Details modal
+  // Active member / vendor for View Details modal
   const [viewingMember, setViewingMember] = useState<TeamMember | null>(null);
+  const [viewingVendor, setViewingVendor] = useState<VendorOverview | null>(null);
 
   // Export dropdown state
   const [showExportDropdown, setShowExportDropdown] = useState(false);
@@ -448,7 +449,45 @@ export const AdminTalentTeamsTab: React.FC<AdminTalentTeamsTabProps> = ({ showTo
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Compact Member Cards (Zero Horizontal Scroll) */}
+                <div className="md:hidden divide-y divide-slate-800/70">
+                  {vendorMembers.map((member) => (
+                    <div
+                      key={`m-mem-${member.id}`}
+                      onClick={() => setViewingMember(member)}
+                      className="p-3.5 space-y-2 hover:bg-slate-800/40 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-2.5 min-w-0">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-slate-100 text-sm truncate">{member.full_name}</p>
+                          <p className="text-[11px] font-mono text-sky-400 truncate">{member.member_code}</p>
+                          <p className="text-[11px] text-slate-400 truncate mt-0.5">{member.email || member.phone || '-'}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setViewingMember(member);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[11px] font-semibold shrink-0 cursor-pointer"
+                          title="Inspect Details"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View</span>
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                        <span className="truncate">
+                          {member.city_district || '-'}
+                          {member.state ? `, ${member.state}` : ''}
+                        </span>
+                        <span className="shrink-0 text-slate-300">{member.availability || 'Immediately'}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-300">
                     <thead className="bg-slate-950/60 text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
                       <tr>
@@ -570,7 +609,66 @@ export const AdminTalentTeamsTab: React.FC<AdminTalentTeamsTabProps> = ({ showTo
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                {/* Mobile Compact Vendor / Talent Team Cards (Zero Horizontal Scroll) */}
+                <div className="md:hidden divide-y divide-slate-800/70">
+                  {vendors.map((vendor) => (
+                    <div
+                      key={`m-vnd-${vendor.id}`}
+                      onClick={() => setViewingVendor(vendor)}
+                      className="p-3.5 space-y-2.5 hover:bg-slate-800/40 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-2.5 min-w-0">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-slate-100 text-sm truncate">{vendor.full_name}</p>
+                          <p className="text-[11px] text-slate-400 truncate">{vendor.email}</p>
+                          <p className="text-[11px] font-mono font-semibold text-sky-400 truncate mt-0.5">
+                            {vendor.registration_code || '-'}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setViewingVendor(vendor);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold shrink-0 cursor-pointer"
+                          title="View Vendor Details"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View</span>
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <div className="flex items-center gap-2 text-[11px]">
+                          <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-semibold">
+                            Team: {vendor.totalMembers}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">
+                            Active: {vendor.activeMembers}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedVendor(vendor);
+                            setMemberPage(1);
+                            setMemberSearchQuery('');
+                            setDebouncedMemberSearch('');
+                          }}
+                          className="bg-sky-500 hover:bg-sky-400 text-white font-semibold text-[11px] px-2.5 py-1 rounded-lg transition-colors cursor-pointer shrink-0"
+                        >
+                          Open Team
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-300">
                     <thead className="bg-slate-950/60 text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
                       <tr>
@@ -713,10 +811,103 @@ export const AdminTalentTeamsTab: React.FC<AdminTalentTeamsTabProps> = ({ showTo
         </div>
       )}
 
+      {/* ── VENDOR DETAILS MODAL (EYE BUTTON) ── */}
+      <AnimatePresence>
+        {viewingVendor && (
+          <div
+            onClick={() => setViewingVendor(null)}
+            style={{ paddingTop: 'calc(var(--sat, env(safe-area-inset-top, 0px)) + 1rem)' }}
+            className="fixed inset-0 z-[260] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              onClick={(e) => e.stopPropagation()}
+              style={{ backgroundColor: '#0a0c12' }}
+              className="bg-[#0a0c12] border border-slate-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl p-5 space-y-4"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-slate-100 truncate">{viewingVendor.full_name}</h3>
+                  <div className="text-xs font-mono text-sky-400 truncate mt-0.5">
+                    {viewingVendor.registration_code || 'No Reg Code'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewingVendor(null)}
+                  className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 col-span-2">
+                  <span className="text-slate-500 font-semibold block uppercase text-[10px]">Email</span>
+                  <span className="text-slate-200 font-mono break-all">{viewingVendor.email || '-'}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <span className="text-slate-500 font-semibold block uppercase text-[10px]">Phone</span>
+                  <span className="text-slate-200">{viewingVendor.phone || '-'}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <span className="text-slate-500 font-semibold block uppercase text-[10px]">Status</span>
+                  <span className="text-emerald-400 font-semibold capitalize">{viewingVendor.status || 'active'}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 col-span-2">
+                  <span className="text-slate-500 font-semibold block uppercase text-[10px]">Location</span>
+                  <span className="text-slate-200">
+                    {viewingVendor.city_district || '-'}
+                    {viewingVendor.state ? `, ${viewingVendor.state}` : ''}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <span className="text-slate-500 font-semibold block uppercase text-[10px]">Total Members</span>
+                  <span className="text-white font-bold text-base">{viewingVendor.totalMembers}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <span className="text-slate-500 font-semibold block uppercase text-[10px]">Active Members</span>
+                  <span className="text-emerald-400 font-bold text-base">{viewingVendor.activeMembers}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setViewingVendor(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewingVendor;
+                    setViewingVendor(null);
+                    setSelectedVendor(target);
+                    setMemberPage(1);
+                    setMemberSearchQuery('');
+                    setDebouncedMemberSearch('');
+                  }}
+                  className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-semibold cursor-pointer"
+                >
+                  View Team ({viewingVendor.totalMembers})
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* ── MEMBER INSPECT MODAL ── */}
       <AnimatePresence>
         {viewingMember && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div
+            style={{ paddingTop: 'calc(var(--sat, env(safe-area-inset-top, 0px)) + 1rem)' }}
+            className="fixed inset-0 z-[260] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          >
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
