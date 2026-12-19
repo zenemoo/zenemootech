@@ -85,10 +85,43 @@ function generateZenemooFileName(datasetName, language, fileType, originalName, 
 
 const DATASET_COLUMNS = 'id, name, slug, description, language, drive_folder_id, status, total_files, total_size_bytes, created_at, updated_at';
 const DATASET_FOLDER_COLUMNS = 'id, dataset_id, name, folder_type, drive_folder_id, parent_folder_id, created_at, updated_at';
+const DATASET_FILE_PUBLIC_COLUMNS = 'id, dataset_id, file_name, original_file_name, file_type, mime_type, file_size, drive_file_id, drive_folder_id, drive_url, thumbnail_url, status, created_at, updated_at';
+
+// Low-Egress In-Memory Caches (5-minute TTL, invalidated on all writes & background Drive sync)
+const DATASET_CACHE_TTL_MS = 5 * 60 * 1000;
+const datasetListCache = new Map();
+const datasetDetailCache = new Map();
+const fileContentCache = new Map(); // Max 30 entries, < 1 MB each
+
+const setBoundedCache = (map, key, value, maxEntries) => {
+  if (map.has(key)) map.delete(key);
+  map.set(key, value);
+  while (map.size > maxEntries) {
+    const oldestKey = map.keys().next().value;
+    map.delete(oldestKey);
+  }
+};
+
+export const invalidateDatasetCaches = (fileId = null) => {
+  datasetListCache.clear();
+  datasetDetailCache.clear();
+  if (fileId) {
+    fileContentCache.delete(String(fileId));
+  }
+};
 
 export const getDatasets = async (req, res) => {
   try {
-    const { search, category, status } = req.query;
+    const { search, category, status, fresh } = req.query;
+    const cacheKey = `${status || 'all'}::${String(search || '').trim().toLowerCase()}::${category || ''}`;
+    const now = Date.now();
+
+    if (fresh !== 'true') {
+      const cached = datasetListCache.get(cacheKey);
+      if (cached && now - cached.ts < DATASET_CACHE_TTL_MS) {
+        return res.json({ ...cached.payload, cached: true });
+      }
+    }
 
     if (supabase) {
       try {
@@ -113,7 +146,9 @@ export const getDatasets = async (req, res) => {
             total_files: d.total_files || 0,
             total_size_bytes: d.total_size_bytes || 0,
           }));
-          return res.json({ success: true, datasets: normalized });
+          const payload = { success: true, datasets: normalized };
+          setBoundedCache(datasetListCache, cacheKey, { payload, ts: now }, 40);
+          return res.json(payload);
         }
       } catch (dbErr) {
         console.warn('Supabase getDatasets query skipped, using memory store:', dbErr.message);
@@ -142,6 +177,17 @@ export const getDatasets = async (req, res) => {
 export const getDatasetBySlugOrId = async (req, res) => {
   try {
     const { identifier } = req.params;
+    const includeFolders = req.query?.include_folders === 'true';
+    const fresh = req.query?.fresh === 'true';
+    const cacheKey = `${identifier}::folders=${includeFolders}`;
+    const now = Date.now();
+
+    if (!fresh) {
+      const cached = datasetDetailCache.get(cacheKey);
+      if (cached && now - cached.ts < DATASET_CACHE_TTL_MS) {
+        return res.json({ ...cached.payload, cached: true });
+      }
+    }
 
     let dataset = null;
     let files = [];
@@ -161,16 +207,23 @@ export const getDatasetBySlugOrId = async (req, res) => {
 
         if (dsData) {
           dataset = dsData;
-          const [filesRes, foldersRes] = await Promise.all([
-            supabase
-              .from('dataset_files')
-              .select('id, dataset_id, file_name, original_file_name, file_type, mime_type, file_size, drive_file_id, drive_folder_id, drive_url, thumbnail_url, status, created_at, updated_at')
-              .eq('dataset_id', dataset.id)
-              .order('created_at', { ascending: false }),
-            supabase.from('dataset_folders').select(DATASET_FOLDER_COLUMNS).eq('dataset_id', dataset.id),
-          ]);
-          files = filesRes.data || [];
-          folders = foldersRes.data || [];
+          const filesPromise = supabase
+            .from('dataset_files')
+            .select(DATASET_FILE_PUBLIC_COLUMNS)
+            .eq('dataset_id', dataset.id)
+            .order('created_at', { ascending: false });
+
+          if (includeFolders) {
+            const [filesRes, foldersRes] = await Promise.all([
+              filesPromise,
+              supabase.from('dataset_folders').select(DATASET_FOLDER_COLUMNS).eq('dataset_id', dataset.id),
+            ]);
+            files = filesRes.data || [];
+            folders = foldersRes.data || [];
+          } else {
+            const filesRes = await filesPromise;
+            files = filesRes.data || [];
+          }
         }
       } catch (dbErr) {
         console.warn('Supabase getDatasetBySlugOrId query skipped:', dbErr.message);
@@ -181,14 +234,16 @@ export const getDatasetBySlugOrId = async (req, res) => {
       dataset = fallbackDatasets.find((d) => d.slug === identifier || d.id === identifier);
       if (dataset) {
         files = fallbackFiles.filter((f) => f.dataset_id === dataset.id);
-        folders = [
-          { id: `folder_audio_${dataset.id}`, name: 'AUDIO', folder_type: 'AUDIO' },
-          { id: `folder_video_${dataset.id}`, name: 'VIDEO', folder_type: 'VIDEO' },
-          { id: `folder_image_${dataset.id}`, name: 'IMAGE', folder_type: 'IMAGE' },
-          { id: `folder_json_${dataset.id}`, name: 'JSON', folder_type: 'JSON' },
-          { id: `folder_csv_${dataset.id}`, name: 'CSV', folder_type: 'CSV' },
-          { id: `folder_pdf_${dataset.id}`, name: 'PDF', folder_type: 'PDF' },
-        ];
+        if (includeFolders) {
+          folders = [
+            { id: `folder_audio_${dataset.id}`, name: 'AUDIO', folder_type: 'AUDIO' },
+            { id: `folder_video_${dataset.id}`, name: 'VIDEO', folder_type: 'VIDEO' },
+            { id: `folder_image_${dataset.id}`, name: 'IMAGE', folder_type: 'IMAGE' },
+            { id: `folder_json_${dataset.id}`, name: 'JSON', folder_type: 'JSON' },
+            { id: `folder_csv_${dataset.id}`, name: 'CSV', folder_type: 'CSV' },
+            { id: `folder_pdf_${dataset.id}`, name: 'PDF', folder_type: 'PDF' },
+          ];
+        }
       }
     }
 
@@ -196,12 +251,15 @@ export const getDatasetBySlugOrId = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Dataset not found' });
     }
 
-    res.json({
+    const payload = {
       success: true,
       dataset,
       files,
-      folders,
-    });
+      ...(includeFolders ? { folders } : {}),
+    };
+    setBoundedCache(datasetDetailCache, cacheKey, { payload, ts: now }, 50);
+
+    res.json(payload);
   } catch (err) {
     console.error('getDatasetBySlugOrId error:', err);
     res.status(500).json({ success: false, error: err.message });
@@ -211,6 +269,21 @@ export const getDatasetBySlugOrId = async (req, res) => {
 export const getDatasetFileContent = async (req, res) => {
   try {
     const { fileId } = req.params;
+    const now = Date.now();
+
+    const cachedFile = fileContentCache.get(String(fileId));
+    if (cachedFile && now - cachedFile.ts < DATASET_CACHE_TTL_MS) {
+      return res.json({
+        success: true,
+        cached: true,
+        fileId: cachedFile.file.id,
+        fileName: cachedFile.file.file_name,
+        fileType: cachedFile.file.file_type,
+        mimeType: cachedFile.file.mime_type || 'application/json',
+        fileSize: cachedFile.file.file_size,
+        content: cachedFile.content,
+      });
+    }
 
     let file = null;
     let dataset = null;
@@ -259,16 +332,12 @@ export const getDatasetFileContent = async (req, res) => {
 
     let content = file.raw_content;
 
-    // If raw_content is missing in DB but drive_file_id exists, fetch from Drive
+    // If raw_content is missing in DB but drive_file_id exists, fetch from Drive and cache in Node memory (zero Supabase writeback)
     if (!content && file.drive_file_id && !file.drive_file_id.startsWith('drive_') && !file.drive_file_id.startsWith('mock_')) {
       try {
         const driveRes = await fetch(`https://drive.google.com/uc?export=download&id=${file.drive_file_id}`);
         if (driveRes.ok) {
           content = await driveRes.text();
-          // Cache small text back to Supabase (< 1MB)
-          if (supabase && content && content.length < 1024 * 1024) {
-            await supabase.from('dataset_files').update({ raw_content: content }).eq('id', file.id);
-          }
         }
       } catch (driveErr) {
         console.warn('Google Drive content fetch error:', driveErr.message);
@@ -277,6 +346,10 @@ export const getDatasetFileContent = async (req, res) => {
 
     if (content === null || content === undefined) {
       return res.status(404).json({ success: false, message: 'File content not available' });
+    }
+
+    if (typeof content === 'string' && content.length < 1024 * 1024) {
+      setBoundedCache(fileContentCache, String(file.id), { file, content, ts: Date.now() }, 30);
     }
 
     res.json({
@@ -297,6 +370,20 @@ export const getDatasetFileContent = async (req, res) => {
 export const downloadDatasetFile = async (req, res) => {
   try {
     const { fileId } = req.params;
+    const now = Date.now();
+
+    const cachedFile = fileContentCache.get(String(fileId));
+    if (cachedFile && now - cachedFile.ts < DATASET_CACHE_TTL_MS && cachedFile.content !== undefined) {
+      const f = cachedFile.file;
+      const isJson = f.file_type === 'JSON' || (f.mime_type && f.mime_type.includes('json'));
+      const mimeType = isJson ? 'application/json; charset=utf-8' : (f.mime_type || 'application/octet-stream');
+      res.setHeader('Content-Type', mimeType);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${encodeURIComponent(f.file_name)}"; filename*=UTF-8''${encodeURIComponent(f.file_name)}`
+      );
+      return res.send(cachedFile.content);
+    }
 
     let file = null;
     let dataset = null;
@@ -349,9 +436,6 @@ export const downloadDatasetFile = async (req, res) => {
         const driveRes = await fetch(`https://drive.google.com/uc?export=download&id=${file.drive_file_id}`);
         if (driveRes.ok) {
           content = await driveRes.text();
-          if (supabase && content && content.length < 1024 * 1024) {
-            await supabase.from('dataset_files').update({ raw_content: content }).eq('id', file.id);
-          }
         }
       } catch (driveErr) {
         console.warn('Google Drive download fetch error:', driveErr.message);
@@ -359,6 +443,9 @@ export const downloadDatasetFile = async (req, res) => {
     }
 
     if (content !== null && content !== undefined) {
+      if (typeof content === 'string' && content.length < 1024 * 1024) {
+        setBoundedCache(fileContentCache, String(file.id), { file, content, ts: Date.now() }, 30);
+      }
       const isJson = file.file_type === 'JSON' || (file.mime_type && file.mime_type.includes('json'));
       const mimeType = isJson ? 'application/json; charset=utf-8' : (file.mime_type || 'application/octet-stream');
       const fileName = file.file_name;
@@ -452,6 +539,8 @@ export const createDataset = async (req, res) => {
             console.warn('Folder category insert warning:', catErr?.message);
           }
 
+          invalidateDatasetCaches();
+
           return res.status(201).json({
             success: true,
             dataset: createdDs,
@@ -467,6 +556,7 @@ export const createDataset = async (req, res) => {
 
     // Save to memory store
     fallbackDatasets.unshift(newDatasetObj);
+    invalidateDatasetCaches();
 
     return res.status(201).json({
       success: true,
@@ -516,6 +606,7 @@ export const createFolder = async (req, res) => {
           .single();
 
         if (createdFolder) {
+          invalidateDatasetCaches();
           return res.status(201).json({ success: true, folder: createdFolder });
         }
       } catch (err) {}
@@ -657,6 +748,7 @@ export const uploadFile = async (req, res) => {
     }
 
     // ⚡ Respond to client immediately (< 500ms)
+    invalidateDatasetCaches();
     res.status(201).json({ success: true, file: insertedDbFile || fileRecord });
 
     // If base64Data was provided, run background Google Drive upload with zenemooFileName
@@ -693,6 +785,7 @@ export const uploadFile = async (req, res) => {
                 if (thumbnailUrlRes) memFile.thumbnail_url = thumbnailUrlRes;
               }
             }
+            invalidateDatasetCaches(insertedDbFile?.id || fileRecord.id);
             console.log(`✅ Background Google Drive upload completed for ${zenemooFileName}`);
           }
         } catch (bgErr) {
@@ -837,6 +930,7 @@ export const deleteFile = async (req, res) => {
           } catch (gErr) {}
         }
         await supabase.from('dataset_files').delete().eq('id', fileId);
+        invalidateDatasetCaches(fileId);
         return res.json({ success: true, message: 'File deleted successfully' });
       } catch (err) {}
     }
@@ -856,6 +950,7 @@ export const deleteFile = async (req, res) => {
       }
     }
 
+    invalidateDatasetCaches(fileId);
     res.json({ success: true, message: 'File deleted successfully' });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -892,6 +987,7 @@ export const deleteDataset = async (req, res) => {
         }
 
         await supabase.from('datasets').delete().eq('id', id);
+        invalidateDatasetCaches();
         return res.json({ success: true, message: 'Dataset and associated Google Drive files deleted' });
       } catch (err) {}
     }
@@ -906,8 +1002,85 @@ export const deleteDataset = async (req, res) => {
       }
     }
 
+    invalidateDatasetCaches();
     res.json({ success: true, message: 'Dataset deleted' });
   } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+export const updateDataset = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ success: false, message: 'Dataset ID is required' });
+    }
+
+    const { name, description, language, status } = req.body || {};
+
+    if (name !== undefined && !String(name).trim()) {
+      return res.status(400).json({ success: false, message: 'Dataset name cannot be empty' });
+    }
+
+    const allowedStatuses = ['active', 'draft', 'archived'];
+    const updates = {
+      updated_at: new Date().toISOString(),
+    };
+
+    if (name !== undefined) updates.name = String(name).trim();
+    if (description !== undefined) updates.description = String(description || '').trim();
+    if (language !== undefined) updates.language = String(language || '').trim() || 'Multilingual';
+    if (status !== undefined) {
+      const normalizedStatus = String(status).trim().toLowerCase();
+      if (!allowedStatuses.includes(normalizedStatus)) {
+        return res.status(400).json({ success: false, message: 'Invalid dataset status' });
+      }
+      updates.status = normalizedStatus;
+    }
+
+    if (supabase) {
+      try {
+        const { data: updatedDs, error: upErr } = await supabase
+          .from('datasets')
+          .update(updates)
+          .eq('id', id)
+          .select(DATASET_COLUMNS)
+          .maybeSingle();
+
+        if (upErr) {
+          return res.status(500).json({ success: false, message: upErr.message });
+        }
+
+        if (updatedDs) {
+          invalidateDatasetCaches();
+          return res.json({
+            success: true,
+            dataset: updatedDs,
+            message: 'Dataset updated successfully!',
+          });
+        }
+      } catch (dbErr) {
+        console.warn('Supabase updateDataset exception:', dbErr?.message);
+      }
+    }
+
+    const idx = fallbackDatasets.findIndex((d) => d.id === id);
+    if (idx !== -1) {
+      fallbackDatasets[idx] = {
+        ...fallbackDatasets[idx],
+        ...updates,
+      };
+      invalidateDatasetCaches();
+      return res.json({
+        success: true,
+        dataset: fallbackDatasets[idx],
+        message: 'Dataset updated successfully!',
+      });
+    }
+
+    return res.status(404).json({ success: false, message: 'Dataset not found' });
+  } catch (err) {
+    console.error('updateDataset error:', err);
     res.status(500).json({ success: false, error: err.message });
   }
 };

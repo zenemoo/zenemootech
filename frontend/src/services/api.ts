@@ -1014,6 +1014,8 @@ export const datasetApi = {
     api.get(`/datasets/${identifier}`),
   createDataset: (data: { name: string; description?: string; language?: string }) =>
     api.post('/datasets', data),
+  updateDataset: (datasetId: string, data: { name?: string; description?: string; language?: string; status?: 'active' | 'draft' | 'archived' | string }) =>
+    api.put(`/datasets/${datasetId}`, data),
   createFolder: (datasetId: string, data: { folderName: string }) =>
     api.post(`/datasets/${datasetId}/folders`, data),
   uploadFile: (datasetId: string, data: { fileName: string; fileType?: string; mimeType?: string; fileSize?: number; base64Data?: string; driveUrl?: string; driveFolderId?: string }) =>

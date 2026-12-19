@@ -11,6 +11,7 @@ import {
   fetchLinkMetadata,
   deleteFile,
   deleteDataset,
+  updateDataset,
 } from '../controllers/datasetController.js';
 import { verifyToken, requireRole } from '../middleware/rbacMiddleware.js';
 
@@ -24,6 +25,7 @@ router.get('/:identifier', getDatasetBySlugOrId);
 
 // Admin Authorized Management Routes
 router.post('/', verifyToken, requireRole(['admin']), createDataset);
+router.put('/:id', verifyToken, requireRole(['admin']), updateDataset);
 router.post('/fetch-link-metadata', verifyToken, requireRole(['admin']), fetchLinkMetadata);
 router.post('/:id/folders', verifyToken, requireRole(['admin']), createFolder);
 router.post('/:id/upload', verifyToken, requireRole(['admin']), uploadFile);

@@ -19,6 +19,7 @@ import {
   Folder,
   FileUp,
   Link as LinkIcon,
+  Pencil,
 } from 'lucide-react';
 import { datasetApi } from '../services/api';
 import { detectFileType, formatFileSize, DatasetCategoryType } from '../utils/fileTypeDetector';
@@ -97,6 +98,14 @@ export const AdminDataPortfolioTab: React.FC<AdminDataPortfolioTabProps> = ({ ad
   const [newFolderName, setNewFolderName] = useState('');
   const [isCreatingDataset, setIsCreatingDataset] = useState(false);
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
+
+  // Edit Dataset Modal state
+  const [editingDataset, setEditingDataset] = useState<DatasetItem | null>(null);
+  const [editDatasetName, setEditDatasetName] = useState('');
+  const [editDatasetLang, setEditDatasetLang] = useState('Multilingual');
+  const [editDatasetDesc, setEditDatasetDesc] = useState('');
+  const [editDatasetStatus, setEditDatasetStatus] = useState<'active' | 'draft'>('active');
+  const [isUpdatingDataset, setIsUpdatingDataset] = useState(false);
 
   // Link Upload Modal State
   const [isUrlModalOpen, setIsUrlModalOpen] = useState(false);
@@ -199,6 +208,49 @@ export const AdminDataPortfolioTab: React.FC<AdminDataPortfolioTabProps> = ({ ad
       addToast('Error', err.response?.data?.message || 'Failed to create dataset.', 'error');
     } finally {
       setIsCreatingDataset(false);
+    }
+  };
+
+  // Open Edit Dataset Modal
+  const openEditDatasetModal = (ds: DatasetItem) => {
+    setEditingDataset(ds);
+    setEditDatasetName(ds.name || '');
+    setEditDatasetLang(ds.language || 'Multilingual');
+    setEditDatasetDesc(ds.description || '');
+    setEditDatasetStatus(ds.status === 'draft' ? 'draft' : 'active');
+  };
+
+  // Save Dataset Changes
+  const handleUpdateDataset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingDataset) return;
+    if (!editDatasetName.trim()) {
+      addToast('Validation Error', 'Dataset name cannot be empty.', 'warning');
+      return;
+    }
+
+    setIsUpdatingDataset(true);
+    try {
+      const res = await datasetApi.updateDataset(editingDataset.id, {
+        name: editDatasetName.trim(),
+        language: editDatasetLang.trim() || 'Multilingual',
+        description: editDatasetDesc.trim(),
+        status: editDatasetStatus,
+      });
+
+      if (res.data && res.data.success && res.data.dataset) {
+        const updatedDs: DatasetItem = res.data.dataset;
+        setDatasets((prev) => prev.map((d) => (d.id === updatedDs.id ? { ...d, ...updatedDs } : d)));
+        setSelectedDataset((prev) => (prev && prev.id === updatedDs.id ? { ...prev, ...updatedDs } : prev));
+        addToast('Dataset Updated', `Saved changes to "${updatedDs.name}".`, 'success');
+        setEditingDataset(null);
+      } else {
+        throw new Error(res.data?.message || 'Failed to update dataset.');
+      }
+    } catch (err: any) {
+      addToast('Update Failed', err?.response?.data?.message || err?.message || 'Failed to update dataset.', 'error');
+    } finally {
+      setIsUpdatingDataset(false);
     }
   };
 
@@ -627,17 +679,35 @@ export const AdminDataPortfolioTab: React.FC<AdminDataPortfolioTabProps> = ({ ad
                   key={ds.id}
                   className="bg-[#090a0f] border border-white/10 hover:border-cyan-500/40 rounded-3xl p-5 space-y-4 transition-all group relative shadow-lg"
                 >
-                  <div className="flex items-start justify-between">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 font-bold uppercase">
-                      {ds.language || 'Multilingual'}
-                    </span>
-                    <button
-                      onClick={() => handleDeleteDataset(ds.id, ds.name)}
-                      className="text-slate-500 hover:text-rose-400 p-1.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
-                      title="Delete dataset"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 font-bold uppercase">
+                        {ds.language || 'Multilingual'}
+                      </span>
+                      {ds.status === 'draft' && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/30 font-bold uppercase">
+                          Draft
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditDatasetModal(ds)}
+                        className="text-slate-400 hover:text-cyan-300 p-1.5 rounded-lg hover:bg-cyan-500/10 border border-transparent hover:border-cyan-500/30 transition-colors cursor-pointer"
+                        title="Edit dataset details"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDataset(ds.id, ds.name)}
+                        className="text-slate-500 hover:text-rose-400 p-1.5 rounded-lg hover:bg-rose-500/10 border border-transparent hover:border-rose-500/30 transition-colors cursor-pointer"
+                        title="Delete dataset"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
 
                   <div>
@@ -674,10 +744,27 @@ export const AdminDataPortfolioTab: React.FC<AdminDataPortfolioTabProps> = ({ ad
           {/* DATASET HEADER SUMMARY */}
           <div className="bg-[#090a0f] border border-white/10 rounded-3xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-mono text-cyan-400">{selectedDataset.language || 'Multilingual'}</span>
                 <span className="text-slate-600">•</span>
                 <span className="text-xs font-mono text-slate-400">ID: {selectedDataset.slug}</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
+                    selectedDataset.status === 'draft'
+                      ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                      : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                  }`}
+                >
+                  {selectedDataset.status || 'active'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openEditDatasetModal(selectedDataset)}
+                  className="ml-1 px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-[11px] font-mono font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>Edit Details</span>
+                </button>
               </div>
               <h2 className="text-xl sm:text-2xl font-bold text-white mt-1 font-display">{selectedDataset.name}</h2>
               <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">{selectedDataset.description || 'Enterprise AI Dataset'}</p>
@@ -1009,6 +1096,102 @@ export const AdminDataPortfolioTab: React.FC<AdminDataPortfolioTabProps> = ({ ad
                   className="px-4 py-2 rounded-xl bg-cyan-500 text-white font-bold text-xs cursor-pointer disabled:opacity-50"
                 >
                   {isCreatingDataset ? 'Creating...' : 'Create Dataset'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT DATASET MODAL */}
+      {editingDataset && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !isUpdatingDataset && setEditingDataset(null)}
+        >
+          <div
+            className="bg-[#090a0f] border border-cyan-500/30 rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <Pencil className="w-4 h-4 text-cyan-400" />
+                <h3 className="text-base font-bold text-white font-display">Edit AI Dataset</h3>
+              </div>
+              <button
+                type="button"
+                disabled={isUpdatingDataset}
+                onClick={() => setEditingDataset(null)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateDataset} className="space-y-4">
+              <div>
+                <label className="block text-xs font-mono text-slate-300 mb-1">Dataset Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Odia Speech Recognition Corpus"
+                  value={editDatasetName}
+                  onChange={(e) => setEditDatasetName(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-mono text-slate-300 mb-1">Language</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Odia, Hindi, Multilingual"
+                    value={editDatasetLang}
+                    onChange={(e) => setEditDatasetLang(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-slate-300 mb-1">Status</label>
+                  <select
+                    value={editDatasetStatus}
+                    onChange={(e) => setEditDatasetStatus(e.target.value === 'draft' ? 'draft' : 'active')}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500 cursor-pointer"
+                  >
+                    <option value="active">Active (Live)</option>
+                    <option value="draft">Draft (Hidden)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono text-slate-300 mb-1">Description</label>
+                <textarea
+                  rows={3}
+                  placeholder="Describe dataset domain, audio hours, or sample rate..."
+                  value={editDatasetDesc}
+                  onChange={(e) => setEditDatasetDesc(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2 border-t border-white/10">
+                <button
+                  type="button"
+                  disabled={isUpdatingDataset}
+                  onClick={() => setEditingDataset(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-900 border border-white/10 text-slate-300 text-xs font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUpdatingDataset}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-500 text-white font-bold text-xs cursor-pointer disabled:opacity-50"
+                >
+                  {isUpdatingDataset ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>
