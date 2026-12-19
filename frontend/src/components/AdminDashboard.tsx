@@ -51,6 +51,8 @@ import { AdminBirthdayWishesTab } from './AdminBirthdayWishesTab';
 import { AdminEmailSettingsModal } from './AdminEmailSettingsModal';
 import { SenderEmailChecklistPicker } from './SenderEmailChecklistPicker';
 import { SendLoginCredentialsModal, CredentialShareTarget } from './SendLoginCredentialsModal';
+import { AdminToastContainer } from './AdminToastContainer';
+import { emitAdminToast, emitAdminStatusToast, emitAdminConfirm } from '../lib/adminToastBus';
 import {
   CompanySenderRecord,
   FALLBACK_COMPANY_SENDERS,
@@ -276,9 +278,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [sidebarSearchQuery, setSidebarSearchQuery] = useState('');
 
-  // Enterprise Toast System & Confirmation Dialog State
-  const [toasts, setToasts] = useState<Array<{ id: string; title: string; message?: string; type: 'success' | 'error' | 'warning' | 'info'; timestamp: number }>>([]);
-  const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; title: string; message: string; confirmText?: string; cancelText?: string; intent?: 'danger' | 'warning' | 'info'; onConfirm: () => void } | null>(null);
+  // Enterprise Toast System & Confirmation Dialog (Unified Design 1 via adminToastBus + AdminToastContainer)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.body.classList.add('z-admin-ui-active');
+    return () => {
+      document.body.classList.remove('z-admin-ui-active');
+    };
+  }, []);
   
   // Global Loading & Cloudinary Upload Progress State
   const [isGlobalLoading, setIsGlobalLoading] = useState(false);
@@ -390,29 +397,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
     return [];
   });
 
-  // Toast Helper Function
+  // Toast Helper Function (Single Unified Design 1 Obsidian Glass & Neon Bar)
   const addToast = useCallback((title: string, message?: string, type: 'success' | 'error' | 'warning' | 'info' = 'success') => {
-    const id = `toast_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    setToasts((prev) => [...prev.slice(-4), { id, title, message, type, timestamp: Date.now() }]);
+    emitAdminToast(title, message, type);
   }, []);
 
-  const removeToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  // Confirmation Helper Function
+  // Confirmation Helper Function (Single Unified Design 1 Confirm Dialog)
   const showConfirm = useCallback((title: string, message: string, onConfirm: () => void, opts?: { confirmText?: string; cancelText?: string; intent?: 'danger' | 'warning' | 'info' }) => {
-    setConfirmDialog({
-      isOpen: true,
+    emitAdminConfirm({
       title,
       message,
       confirmText: opts?.confirmText || 'Confirm Action',
       cancelText: opts?.cancelText || 'Cancel',
       intent: opts?.intent || 'danger',
-      onConfirm: () => {
-        setConfirmDialog(null);
-        onConfirm();
-      },
+    }).then((confirmed) => {
+      if (confirmed) onConfirm();
     });
   }, []);
 
@@ -907,7 +906,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const handleGrantPortalAccess = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedRosterMember) {
-      alert('Please select an employee from the Team Roster search results.');
+      addToast('Selection Required', 'Please select an employee from the Team Roster search results.', 'warning');
       return;
     }
     setIsGrantingAccess(true);
@@ -973,7 +972,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         await loadRbacUsers();
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || err.message || 'Password reset failed.');
+      addToast('Password Reset Failed', err.response?.data?.message || err.message || 'Password reset failed.', 'error');
     }
   };
 
@@ -986,7 +985,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         await loadRbacUsers();
       }
     } catch (err: any) {
-      alert('Status update failed.');
+      addToast('Status Update Failed', err.response?.data?.message || 'Status update failed.', 'error');
     }
   };
 
@@ -1000,7 +999,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         await loadRbacUsers();
       }
     } catch (err: any) {
-      alert('Role update failed.');
+      addToast('Role Update Failed', err.response?.data?.message || 'Role update failed.', 'error');
     }
   };
 
@@ -1013,7 +1012,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         await loadRbacUsers();
       }
     } catch (err: any) {
-      alert('Email access permission update failed.');
+      addToast('Permission Update Failed', err.response?.data?.message || 'Email access permission update failed.', 'error');
     }
   };
 
@@ -1037,7 +1036,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         await loadRbacUsers();
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || err.message || 'Failed to approve update.');
+      addToast('Approval Failed', err.response?.data?.message || err.message || 'Failed to approve update.', 'error');
     }
   };
 
@@ -1049,7 +1048,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         await loadPendingApprovals();
       }
     } catch (err: any) {
-      alert('Failed to reject update.');
+      addToast('Rejection Failed', err.response?.data?.message || 'Failed to reject update.', 'error');
     }
   };
 
@@ -1088,11 +1087,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const handleDispatchNotification = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!notifTitle || !notifMessage) {
-      alert('Notification title and message body are required.');
+      addToast('Required Fields Missing', 'Notification title and message body are required.', 'warning');
       return;
     }
     if (notifUrl && !isValidZenemooUrlInput(notifUrl)) {
-      alert('Please enter a valid Zenemoo URL.');
+      addToast('Invalid URL', 'Please enter a valid Zenemoo URL.', 'warning');
       return;
     }
     setIsDispatchingNotif(true);
@@ -1115,10 +1114,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         setNotifUrl('');
         await loadAdminNotifications();
       } else {
-        alert(res.data?.message || 'Notification dispatch failed.');
+        addToast('Dispatch Failed', res.data?.message || 'Notification dispatch failed.', 'error');
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || err.message || 'Notification dispatch failed.');
+      addToast('Dispatch Failed', err.response?.data?.message || err.message || 'Notification dispatch failed.', 'error');
     } finally {
       setIsDispatchingNotif(false);
     }
@@ -1134,7 +1133,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
           showStatus('Notification entry deleted from database.');
           await loadAdminNotifications();
         } catch (err: any) {
-          alert('Failed to delete notification.');
+          addToast('Delete Failed', err.response?.data?.message || 'Failed to delete notification.', 'error');
         }
       },
       { confirmText: 'Yes, Delete Record', intent: 'danger' }
@@ -1257,12 +1256,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   // Config State
   const [config, setConfig] = useState<SiteConfig>(getSiteConfig());
   const [telemetry, setTelemetry] = useState<TelemetryConfig>(getTelemetryConfig());
-  const [statusMessage, setStatusMessage] = useState('');
-
-  const showStatus = (msg: string) => {
-    setStatusMessage(msg);
-    setTimeout(() => setStatusMessage(''), 3500);
-  };
+  const showStatus = useCallback((msg: string) => {
+    emitAdminStatusToast(msg);
+  }, []);
 
   const loadEmailHistory = async () => {
     setIsLoadingEmails(true);
@@ -2105,7 +2101,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   // Question Builder Handlers
   const handleAddQuestion = () => {
     if (!newQLabel.trim()) {
-      alert('Please enter a question prompt/label');
+      addToast('Label Required', 'Please enter a question prompt/label.', 'warning');
       return;
     }
     const newQ: CustomQuestion = {
@@ -2294,7 +2290,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       setEditingOpportunity(null);
       showStatus(`Saved program opportunity "${payload.title}" with custom form questions!`);
     } catch (err: any) {
-      alert('Error saving opportunity: ' + (err.message || 'Server error'));
+      addToast('Save Failed', 'Error saving opportunity: ' + (err.message || 'Server error'), 'error');
     }
   };
 
@@ -2327,7 +2323,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       await loadOpportunitiesPage(oppCurrentPage, oppPageSize, appliedOppSearch);
       showStatus(`Reordered "${op.title}" to position #${newPos}`);
     } catch (err: any) {
-      alert('Error reordering opportunity: ' + (err.message || 'Server error'));
+      addToast('Reorder Failed', 'Error reordering opportunity: ' + (err.message || 'Server error'), 'error');
     }
   };
 
@@ -2343,7 +2339,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       });
       showStatus('Poster banner uploaded successfully via Cloudinary!');
     } catch (err: any) {
-      alert('Poster upload failed: ' + (err.message || 'Error'));
+      addToast('Upload Failed', 'Poster upload failed: ' + (err.message || 'Error'), 'error');
     } finally {
       setIsOpportunityUploading(false);
     }
@@ -2361,7 +2357,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       });
       showStatus('Company logo uploaded successfully via Cloudinary!');
     } catch (err: any) {
-      alert('Logo upload failed: ' + (err.message || 'Error'));
+      addToast('Upload Failed', 'Logo upload failed: ' + (err.message || 'Error'), 'error');
     } finally {
       setIsLogoUploading(false);
     }
@@ -2391,7 +2387,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       setEditingPartner(null);
       showStatus(`Saved partner company "${editingPartner.name}"!`);
     } catch (err: any) {
-      alert('Error saving partner company: ' + (err.message || 'Server error'));
+      addToast('Save Failed', 'Error saving partner company: ' + (err.message || 'Server error'), 'error');
     }
   };
 
@@ -2404,7 +2400,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       setEditingPartner({ ...editingPartner, image_url: url });
       showStatus('Partner logo uploaded to Cloudinary CDN (zenemoo/partners)!');
     } catch (err: any) {
-      alert('Upload failed: ' + (err.message || 'Error uploading file'));
+      addToast('Upload Failed', 'Upload failed: ' + (err.message || 'Error uploading file'), 'error');
     } finally {
       setIsPartnerUploading(false);
     }
@@ -2564,7 +2560,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       setCategoryFilter('all');
       showStatus('Team member saved live to Supabase PostgreSQL database!');
     } catch (err: any) {
-      alert('Error saving team member: ' + (err.message || 'Server error'));
+      addToast('Save Failed', 'Error saving team member: ' + (err.message || 'Server error'), 'error');
     }
   };
 
@@ -2578,7 +2574,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       setEditingMember({ ...editingMember, image_url: branded, image: branded });
       showStatus('Image uploaded & converted to Branded CDN (zenemoo/team)!');
     } catch (err: any) {
-      alert('Upload failed: ' + (err.message || 'Error uploading file'));
+      addToast('Upload Failed', 'Upload failed: ' + (err.message || 'Error uploading file'), 'error');
     } finally {
       setIsUploading(false);
     }
@@ -3575,7 +3571,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
   );
 
   return (
-    <div className="h-screen bg-[#030304] text-slate-200 flex relative z-50 font-sans overflow-hidden w-full">
+    <div className="z-admin-ui h-screen bg-[#030304] text-slate-200 flex relative z-50 font-sans overflow-hidden w-full">
       {/* 1. DESKTOP 3-SECTION FIXED SIDEBAR PANEL */}
       <aside className={`hidden md:flex flex-col shrink-0 border-r border-white/10 glass-sidebar transition-all duration-300 relative h-screen ${isSidebarCollapsed ? 'w-20' : 'w-64'}`}>
         {/* SECTION 1: FIXED BRAND LOGO HEADER */}
@@ -3934,29 +3930,6 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
         )}
       </AnimatePresence>
 
-      {/* Global Top Floating Status Toast Notification */}
-      <AnimatePresence>
-        {statusMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -40, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -30, scale: 0.95 }}
-            className="fixed top-5 left-1/2 -translate-x-1/2 z-[99999] max-w-md w-auto px-5 py-3 rounded-2xl bg-[#090d16]/95 border border-cyan-500/40 text-cyan-300 font-mono text-xs font-bold shadow-2xl shadow-cyan-500/20 backdrop-blur-2xl flex items-center gap-3 pointer-events-auto"
-          >
-            <div className="p-1.5 rounded-lg bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 shrink-0">
-              <Sparkles className="w-4 h-4 animate-spin" />
-            </div>
-            <span className="leading-snug">{statusMessage}</span>
-            <button
-              onClick={() => setStatusMessage('')}
-              className="ml-2 p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* 3. RIGHT VIEWPORT MAIN VIEW */}
       <div ref={mainScrollRef} className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto overflow-x-hidden bg-[#030304]">
         {/* Sticky Header Bar */}
@@ -4054,11 +4027,6 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            {statusMessage && (
-              <div className="hidden xl:flex px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-mono items-center gap-1.5 animate-pulse">
-                <CheckCircle className="w-3 h-3" /> {statusMessage}
-              </div>
-            )}
 
             {/* Notification Bell Dropdown wrapper */}
             <div className="relative">
@@ -5238,7 +5206,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                             setEditingUser(null);
                           }
                         } catch (err: any) {
-                          alert(err?.response?.data?.message || err?.message || 'Failed to update user permissions.');
+                          addToast('Permission Update Failed', err?.response?.data?.message || err?.message || 'Failed to update user permissions.', 'error');
                         }
                       }}
                       className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold cursor-pointer flex items-center gap-1.5 shadow-lg"
@@ -9372,7 +9340,13 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
           onUploadImage={async (file, folder) => {
             return await uploadImageToCloudinary(file, folder);
           }}
-          showToast={(msg, type) => showStatus(msg)}
+          showToast={(msg, type) =>
+            addToast(
+              type === 'error' ? 'Error' : type === 'warning' ? 'Attention' : type === 'info' ? 'Status Update' : 'Program Updated',
+              msg,
+              type || 'success'
+            )
+          }
         />
 
         {/* CANDIDATE APPLICATIONS REDESIGNED DASHBOARD MODAL */}
@@ -9382,7 +9356,13 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
           selectedOpp={selectedOppForApps}
           allCandidateApps={allCandidateApps}
           onUpdateApps={(updatedList) => setAllCandidateApps(updatedList)}
-          showToast={(msg) => showStatus(msg)}
+          showToast={(msg, type) =>
+            addToast(
+              type === 'error' ? 'Error' : type === 'warning' ? 'Attention' : type === 'info' ? 'Status Update' : 'Candidate Updated',
+              msg,
+              type || 'info'
+            )
+          }
         />
 
         {/* ASSIGN TEAM / HR PROJECT MANAGEMENT MODAL */}
@@ -10115,115 +10095,8 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
         addToast={addToast}
       />
 
-      {/* 10. ENTERPRISE TOAST NOTIFICATION CONTAINER */}
-      <div className="fixed top-5 right-5 z-[200] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
-        <AnimatePresence>
-          {toasts.map((toast) => (
-            <motion.div
-              key={toast.id}
-              initial={{ opacity: 0, y: -20, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 100, scale: 0.8 }}
-              className={`p-4 rounded-2xl border shadow-2xl backdrop-blur-xl pointer-events-auto flex items-start gap-3 relative overflow-hidden font-sans ${
-                toast.type === 'success'
-                  ? 'bg-[#0a1b14]/90 border-emerald-500/30 text-emerald-300'
-                  : toast.type === 'error'
-                  ? 'bg-[#1b0a0a]/90 border-red-500/30 text-red-300'
-                  : toast.type === 'warning'
-                  ? 'bg-[#1b150a]/90 border-amber-500/30 text-amber-300'
-                  : 'bg-[#0a151b]/90 border-cyan-500/30 text-cyan-300'
-              }`}
-            >
-              <div className="text-lg shrink-0 mt-0.5">
-                {toast.type === 'success' && <CheckCircle2 className="w-5 h-5 text-emerald-400" />}
-                {toast.type === 'error' && <XCircle className="w-5 h-5 text-red-400" />}
-                {toast.type === 'warning' && <AlertCircle className="w-5 h-5 text-amber-400" />}
-                {toast.type === 'info' && <Info className="w-5 h-5 text-cyan-400" />}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <h4 className="text-xs font-bold text-white font-display leading-snug">{toast.title}</h4>
-                {toast.message && <p className="text-[11px] text-slate-300 font-mono mt-0.5 leading-relaxed">{toast.message}</p>}
-              </div>
-
-              <button
-                onClick={() => removeToast(toast.id)}
-                className="text-slate-400 hover:text-white p-0.5 rounded-md cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-
-              <motion.div
-                initial={{ width: '100%' }}
-                animate={{ width: '0%' }}
-                transition={{ duration: 5, ease: 'linear' }}
-                onAnimationComplete={() => removeToast(toast.id)}
-                className={`absolute bottom-0 left-0 h-0.5 ${
-                  toast.type === 'success' ? 'bg-emerald-500' : toast.type === 'error' ? 'bg-red-500' : toast.type === 'warning' ? 'bg-amber-500' : 'bg-cyan-500'
-                }`}
-              />
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-
-      {/* 11. ENTERPRISE CONFIRMATION DIALOG MODAL */}
-      <AnimatePresence>
-        {confirmDialog?.isOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setConfirmDialog(null)}
-              className="fixed inset-0 z-[180] bg-black/80 backdrop-blur-md"
-            />
-            <div className="fixed inset-0 z-[181] flex items-center justify-center p-4">
-              <motion.div
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.9, opacity: 0 }}
-                className="glass-panel p-6 sm:p-8 rounded-3xl border border-white/10 max-w-md w-full space-y-5 font-sans relative overflow-hidden"
-              >
-                <div className="flex items-center gap-3">
-                  <div className={`p-3 rounded-2xl border ${
-                    confirmDialog.intent === 'danger' ? 'bg-red-500/10 border-red-500/30 text-red-400' : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                  }`}>
-                    <ShieldAlert className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-white font-display">{confirmDialog.title}</h3>
-                    <p className="text-xs font-mono text-slate-400">Irreversible Action Warning</p>
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-300 leading-relaxed font-mono bg-white/[0.02] p-4 rounded-2xl border border-white/5">
-                  {confirmDialog.message}
-                </p>
-
-                <div className="flex items-center justify-end gap-3 font-mono text-xs pt-2">
-                  <button
-                    onClick={() => setConfirmDialog(null)}
-                    className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-bold transition-colors cursor-pointer"
-                  >
-                    {confirmDialog.cancelText || 'Cancel'}
-                  </button>
-                  <button
-                    onClick={confirmDialog.onConfirm}
-                    className={`px-5 py-2.5 rounded-xl text-white font-bold shadow-lg transition-all cursor-pointer ${
-                      confirmDialog.intent === 'danger'
-                        ? 'bg-red-500 hover:bg-red-600 shadow-red-500/20'
-                        : 'bg-amber-500 hover:bg-amber-600 shadow-amber-500/20'
-                    }`}
-                  >
-                    {confirmDialog.confirmText || 'Confirm'}
-                  </button>
-                </div>
-              </motion.div>
-            </div>
-          </>
-        )}
-      </AnimatePresence>
+      {/* 10 & 11. UNIFIED DESIGN 1 TOAST SYSTEM & CONFIRM DIALOG */}
+      <AdminToastContainer />
 
       {/* 12. GLOBAL LOADING OVERLAY */}
       <AnimatePresence>

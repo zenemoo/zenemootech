@@ -38,6 +38,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { emitAdminConfirm } from '../lib/adminToastBus';
 import {
   paymentWorkerApi,
   PaymentRecord,
@@ -476,9 +477,14 @@ export const AdminPaymentManagementPage: React.FC<AdminPaymentManagementPageProp
         { confirmText: 'Delete Payment', intent: 'danger' }
       );
     } else {
-      if (window.confirm(`Delete payment of ₹${payment.amount} for ${payment.email}?`)) {
-        confirmDelete();
-      }
+      emitAdminConfirm({
+        title: 'Delete Payment Record',
+        message: `Delete payment of ₹${payment.amount} for ${payment.email}?`,
+        confirmText: 'Delete Payment',
+        intent: 'danger',
+      }).then((ok) => {
+        if (ok) confirmDelete();
+      });
     }
   };
 

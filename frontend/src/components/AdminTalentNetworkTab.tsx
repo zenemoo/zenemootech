@@ -42,6 +42,7 @@ import {
   Edit3,
 } from 'lucide-react';
 import { talentRegistrationApi } from '../services/api';
+import { emitAdminToast } from '../lib/adminToastBus';
 import { AdminNetworkAnalytics } from './AdminNetworkAnalytics';
 import { formatBirthdayDisplay, calculateAgeFromDob } from './ui/BirthdayWheelPicker';
 import { AdminLanguageManagement } from './AdminLanguageManagement';
@@ -285,7 +286,6 @@ export const AdminTalentNetworkTab: React.FC = () => {
   const [selectedCandidate, setSelectedCandidate] = useState<any | null>(null);
   const [newAdminNote, setNewAdminNote] = useState<string>('');
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false);
-  const [actionSuccessMsg, setActionSuccessMsg] = useState<string>('');
 
   // Modals & Drawers
   const [isMobileFilterDrawerOpen, setIsMobileFilterDrawerOpen] = useState<boolean>(false);
@@ -502,12 +502,11 @@ export const AdminTalentNetworkTab: React.FC = () => {
     try {
       const res = await talentRegistrationApi.updateAdminStatus(id, { status: newStatus });
       if (res?.data?.success) {
-        setActionSuccessMsg(`Status updated to ${newStatus.toUpperCase()}`);
+        emitAdminToast('Candidate Status Updated', `Status updated to ${newStatus.toUpperCase()}`, 'success');
         if (selectedCandidate && selectedCandidate.id === id) {
           setSelectedCandidate({ ...selectedCandidate, status: newStatus });
         }
         fetchRegistrations();
-        setTimeout(() => setActionSuccessMsg(''), 3500);
       }
     } catch (err) {
       console.error('Update Status Error:', err);
@@ -522,12 +521,11 @@ export const AdminTalentNetworkTab: React.FC = () => {
       const res = await talentRegistrationApi.addAdminNote(selectedCandidate.id, newAdminNote.trim());
       if (res?.data?.success) {
         setNewAdminNote('');
-        setActionSuccessMsg('Admin note recorded.');
+        emitAdminToast('Note Saved', 'Admin note recorded.', 'success');
         const updatedDetail = await talentRegistrationApi.getAdminRegistrationDetail(selectedCandidate.id);
         if (updatedDetail?.data?.success) {
           setSelectedCandidate(updatedDetail.data.data);
         }
-        setTimeout(() => setActionSuccessMsg(''), 3000);
       }
     } catch (err) {
       console.error('Add Note Error:', err);
@@ -561,14 +559,13 @@ export const AdminTalentNetworkTab: React.FC = () => {
         if (selectedCandidate?.id === id) {
           setSelectedCandidate(null);
         }
-        setActionSuccessMsg(`Candidate "${name}" permanently purged.`);
-        setTimeout(() => setActionSuccessMsg(''), 4000);
+        emitAdminToast('Candidate Deleted', `Candidate "${name}" permanently purged.`, 'success');
         fetchRegistrations();
       } else {
-        alert(res?.data?.message || 'Failed to delete candidate record.');
+        emitAdminToast('Delete Failed', res?.data?.message || 'Failed to delete candidate record.', 'error');
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error deleting candidate record.');
+      emitAdminToast('Delete Failed', err.response?.data?.message || 'Error deleting candidate record.', 'error');
     }
   };
 
@@ -598,13 +595,6 @@ export const AdminTalentNetworkTab: React.FC = () => {
 
   return (
     <div className="space-y-6 font-sans max-w-7xl mx-auto pb-12">
-      {/* Toast Notification Alert */}
-      {actionSuccessMsg && (
-        <div className="fixed top-5 right-5 z-[120] p-4 rounded-2xl bg-emerald-500/90 backdrop-blur-md text-black font-mono font-bold text-xs shadow-2xl flex items-center gap-3 animate-in slide-in-from-top duration-300">
-          <CheckCircle className="w-5 h-5 text-black shrink-0" />
-          <span>{actionSuccessMsg}</span>
-        </div>
-      )}
 
       {/* ── 1. PAGE HERO / INTRODUCTION HEADER ── */}
       <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-cyan-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-2xl relative overflow-hidden">
@@ -1929,7 +1919,7 @@ export const AdminTalentNetworkTab: React.FC = () => {
           candidate={editingCandidate}
           onClose={() => setEditingCandidate(null)}
           onSuccess={(msg, updatedRecord) => {
-            setActionSuccessMsg(msg);
+            emitAdminToast('Candidate Updated', msg, 'success');
             if (updatedRecord) {
               setSelectedCandidate(updatedRecord);
               setRegistrations((prev) =>
@@ -1937,7 +1927,6 @@ export const AdminTalentNetworkTab: React.FC = () => {
               );
             }
             fetchRegistrations();
-            setTimeout(() => setActionSuccessMsg(''), 4000);
           }}
         />
       )}
@@ -1952,8 +1941,7 @@ export const AdminTalentNetworkTab: React.FC = () => {
         filteredDataset={filteredAndSortedCandidates}
         filterSummary={activeFilterSummary}
         showToast={(msg) => {
-          setActionSuccessMsg(msg);
-          setTimeout(() => setActionSuccessMsg(''), 4000);
+          emitAdminToast('Export Complete', msg, 'success');
         }}
       />
     </div>

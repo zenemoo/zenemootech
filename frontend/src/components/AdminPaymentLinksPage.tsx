@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { paymentLinksApi } from '../services/api';
+import { emitAdminToast, emitAdminConfirm } from '../lib/adminToastBus';
 import {
   downloadPaymentReceiptPdf,
   generateDeterministicReceiptNo,
@@ -140,24 +141,6 @@ export const AdminPaymentLinksPage: React.FC<AdminPaymentLinksPageProps> = ({
   const [isSendingEmail, setIsSendingEmail] = useState<boolean>(false);
   const [emailSendError, setEmailSendError] = useState<string | null>(null);
 
-  // Custom Toast Notification State
-  interface CustomToastInfo {
-    type: 'success' | 'error';
-    title: string;
-    recipient?: string;
-    detail?: string;
-  }
-  const [customToast, setCustomToast] = useState<CustomToastInfo | null>(null);
-
-  useEffect(() => {
-    if (customToast) {
-      const timer = setTimeout(() => {
-        setCustomToast(null);
-      }, 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [customToast]);
-
   const openEmailModal = (link: PaymentLinkRecord) => {
     setEmailModalLink(link);
     setEmailRecipient(link.customer_email || '');
@@ -212,13 +195,12 @@ export const AdminPaymentLinksPage: React.FC<AdminPaymentLinksPageProps> = ({
         // Close modal
         setEmailModalLink(null);
 
-        // Show Green Success Toast
-        setCustomToast({
-          type: 'success',
-          title: 'Payment link sent successfully',
-          recipient: targetEmail,
-          detail: 'Sent securely from Zenemoo via Brevo.',
-        });
+        // Unified Design 1 Toast
+        emitAdminToast(
+          'Payment Link Sent',
+          `Email sent to ${targetEmail} • Sent securely via Brevo.`,
+          'success'
+        );
       } else {
         throw new Error(data?.message || 'Failed to dispatch email.');
       }
@@ -226,13 +208,7 @@ export const AdminPaymentLinksPage: React.FC<AdminPaymentLinksPageProps> = ({
       console.error('Send payment link email error:', err);
       const msg = err?.response?.data?.message || err?.message || 'Email could not be sent.';
       setEmailSendError(msg);
-      // Show Red Error Toast
-      setCustomToast({
-        type: 'error',
-        title: 'Email could not be sent',
-        recipient: targetEmail,
-        detail: msg,
-      });
+      emitAdminToast('Email Send Failed', `${targetEmail}: ${msg}`, 'error');
     } finally {
       setIsSendingEmail(false);
     }
@@ -424,12 +400,12 @@ export const AdminPaymentLinksPage: React.FC<AdminPaymentLinksPageProps> = ({
         }
 
         if (data?.email_sent) {
-          setCustomToast({
-            type: 'success',
-            title: 'Payment link sent successfully',
-            recipient: data.email_recipient || created.customer_email || formEmail.trim(),
-            detail: 'Sent securely from Zenemoo via Brevo.',
-          });
+          const recipient = data.email_recipient || created.customer_email || formEmail.trim();
+          emitAdminToast(
+            'Payment Link Sent',
+            `Email sent to ${recipient} • Sent securely via Brevo.`,
+            'success'
+          );
         } else if (showToastRef.current) {
           showToastRef.current('Cashfree payment link generated successfully.', 'success');
         }
@@ -445,7 +421,13 @@ export const AdminPaymentLinksPage: React.FC<AdminPaymentLinksPageProps> = ({
   };
 
   const handleCancelLink = async (linkId: string) => {
-    if (!confirm(`Are you sure you want to cancel / disable payment link ${linkId}?`)) return;
+    const confirmed = await emitAdminConfirm({
+      title: 'Cancel Payment Link',
+      message: `Are you sure you want to cancel / disable payment link ${linkId}?`,
+      confirmText: 'Yes, Cancel Link',
+      intent: 'danger',
+    });
+    if (!confirmed) return;
 
     try {
       const res = await paymentLinksApi.cancelLink(linkId);
@@ -1795,64 +1777,6 @@ export const AdminPaymentLinksPage: React.FC<AdminPaymentLinksPageProps> = ({
       </AnimatePresence>
 
       {/* 8. CUSTOM FLOATING TOAST (Green for Success, Red for Error) */}
-      <AnimatePresence>
-        {customToast && (
-          <motion.div
-            initial={{ opacity: 0, y: -20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-6 right-6 z-50 max-w-sm w-full font-mono text-xs"
-          >
-            <div
-              className={`p-4 rounded-2xl backdrop-blur-xl border shadow-2xl flex items-start gap-3 ${
-                customToast.type === 'success'
-                  ? 'bg-[#041a14]/95 border-emerald-500/40 text-emerald-100 shadow-[0_0_30px_rgba(16,185,129,0.25)]'
-                  : 'bg-[#1a0408]/95 border-rose-500/40 text-rose-100 shadow-[0_0_30px_rgba(244,63,94,0.25)]'
-              }`}
-            >
-              <div
-                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                  customToast.type === 'success'
-                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                    : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
-                }`}
-              >
-                {customToast.type === 'success' ? (
-                  <CheckCircle2 className="w-4 h-4" />
-                ) : (
-                  <XCircle className="w-4 h-4" />
-                )}
-              </div>
-
-              <div className="space-y-1 flex-1">
-                <div className="font-bold text-white text-xs">{customToast.title}</div>
-                {customToast.recipient && (
-                  <div className="text-[11px] text-slate-300">
-                    Email sent to: <span className="text-cyan-300 font-semibold">{customToast.recipient}</span>
-                  </div>
-                )}
-                {customToast.detail && (
-                  <div
-                    className={`text-[10px] ${
-                      customToast.type === 'success' ? 'text-emerald-300/80' : 'text-rose-300/80'
-                    }`}
-                  >
-                    {customToast.detail}
-                  </div>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setCustomToast(null)}
-                className="text-slate-400 hover:text-white p-1"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 };

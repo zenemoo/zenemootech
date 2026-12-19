@@ -19,6 +19,7 @@ import {
   Award,
 } from 'lucide-react';
 import { talentRegistrationApi } from '../services/api';
+import { emitAdminToast } from '../lib/adminToastBus';
 import { normalizeLanguageKey, formatLanguageDisplayName, isSameLanguage } from '../utils/languageUtils';
 
 interface AdminLanguageManagementProps {
@@ -45,7 +46,6 @@ export const AdminLanguageManagement: React.FC<AdminLanguageManagementProps> = (
   const [inputStatus, setInputStatus] = useState<string>('active');
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [formError, setFormError] = useState<string>('');
-  const [successMsg, setSuccessMsg] = useState<string>('');
 
   const fetchLanguages = useCallback(async () => {
     setLoading(true);
@@ -271,10 +271,9 @@ export const AdminLanguageManagement: React.FC<AdminLanguageManagementProps> = (
           status: inputStatus,
         });
         if (res?.data?.success) {
-          setSuccessMsg(`Language "${formattedName}" updated successfully.`);
+          emitAdminToast('Language Updated', `Language "${formattedName}" updated successfully.`, 'success');
           setIsModalOpen(false);
           fetchLanguages();
-          setTimeout(() => setSuccessMsg(''), 3500);
         }
       } else {
         // Add Official Language
@@ -284,10 +283,9 @@ export const AdminLanguageManagement: React.FC<AdminLanguageManagementProps> = (
           status: inputStatus,
         });
         if (res?.data?.success) {
-          setSuccessMsg(`Language "${formattedName}" added to official supported list.`);
+          emitAdminToast('Language Added', `Language "${formattedName}" added to official supported list.`, 'success');
           setIsModalOpen(false);
           fetchLanguages();
-          setTimeout(() => setSuccessMsg(''), 3500);
         }
       }
     } catch (err: any) {
@@ -305,9 +303,8 @@ export const AdminLanguageManagement: React.FC<AdminLanguageManagementProps> = (
           status: nextStatus,
         });
         if (res?.data?.success) {
-          setSuccessMsg(`Language "${lang.language}" status changed to ${nextStatus.toUpperCase()}`);
+          emitAdminToast('Language Status Updated', `Language "${lang.language}" status changed to ${nextStatus.toUpperCase()}`, 'success');
           fetchLanguages();
-          setTimeout(() => setSuccessMsg(''), 3000);
         }
       } else {
         // Promote custom language to official with toggled status
@@ -317,9 +314,8 @@ export const AdminLanguageManagement: React.FC<AdminLanguageManagementProps> = (
           status: nextStatus,
         });
         if (res?.data?.success) {
-          setSuccessMsg(`Language "${lang.language}" status changed to ${nextStatus.toUpperCase()}`);
+          emitAdminToast('Language Status Updated', `Language "${lang.language}" status changed to ${nextStatus.toUpperCase()}`, 'success');
           fetchLanguages();
-          setTimeout(() => setSuccessMsg(''), 3000);
         }
       }
     } catch (err) {
@@ -329,13 +325,6 @@ export const AdminLanguageManagement: React.FC<AdminLanguageManagementProps> = (
 
   return (
     <div className="space-y-6 font-sans max-w-7xl mx-auto pb-16 animate-in fade-in duration-300">
-      {/* Toast Alert */}
-      {successMsg && (
-        <div className="fixed top-5 right-5 z-[120] p-4 rounded-2xl bg-emerald-500/90 backdrop-blur-md text-black font-mono font-bold text-xs shadow-2xl flex items-center gap-3 animate-in slide-in-from-top duration-300">
-          <CheckCircle className="w-5 h-5 text-black shrink-0" />
-          <span>{successMsg}</span>
-        </div>
-      )}
 
       {/* Hero Header */}
       <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-purple-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-2xl relative overflow-hidden">

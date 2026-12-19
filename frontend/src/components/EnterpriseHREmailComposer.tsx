@@ -48,6 +48,7 @@ import {
   Palette,
 } from 'lucide-react';
 import { emailApi, scheduledEmailApi, userManagementApi } from '../services/api';
+import { emitAdminConfirm } from '../lib/adminToastBus';
 import {
   CompanySenderRecord,
   FALLBACK_COMPANY_SENDERS,
@@ -645,7 +646,13 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
   };
 
   const handleCancelScheduledItem = async (id: string) => {
-    if (!window.confirm('Cancel scheduled email?\n\nThis email will not be sent.')) return;
+    const confirmed = await emitAdminConfirm({
+      title: 'Cancel Scheduled Email',
+      message: 'Are you sure you want to cancel this scheduled email? It will not be sent.',
+      confirmText: 'Yes, Cancel Email',
+      intent: 'warning',
+    });
+    if (!confirmed) return;
 
     try {
       const res = await scheduledEmailApi.cancelScheduled(id);

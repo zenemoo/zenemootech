@@ -3,6 +3,7 @@ import { X, Plus, Edit, Trash2, Upload, Database, Cloud, CheckCircle, Sparkles, 
 import { TeamMember } from '../lib/teamStore';
 import { uploadImageToCloudinary } from '../lib/adminStore';
 import { AdminSeoImageUploader } from './AdminSeoImageUploader';
+import { emitAdminToast } from '../lib/adminToastBus';
 
 interface TeamAdminModalProps {
   isOpen: boolean;
@@ -76,7 +77,7 @@ export const TeamAdminModal: React.FC<TeamAdminModalProps> = ({
       const url = await uploadImageToCloudinary(file, 'zenemoo/team');
       setEditingMember({ ...editingMember, image_url: url, image: url });
     } catch (err: any) {
-      alert(err.message || 'Failed to upload image to Cloudinary.');
+      emitAdminToast('Upload Failed', err.message || 'Failed to upload image to Cloudinary.', 'error');
     } finally {
       setIsUploading(false);
     }

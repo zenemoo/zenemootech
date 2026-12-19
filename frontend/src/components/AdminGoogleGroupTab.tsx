@@ -33,6 +33,7 @@ import {
   Filter,
 } from 'lucide-react';
 import { googleGroupApi } from '../services/api';
+import { emitAdminConfirm } from '../lib/adminToastBus';
 
 interface PendingCandidate {
   email: string;
@@ -660,9 +661,15 @@ export const AdminGoogleGroupTab: React.FC<AdminGoogleGroupTabProps> = ({ showTo
         }
       );
     } else {
-      if (window.confirm(`${confirmTitle}\n\n${confirmMessage}`)) {
-        confirmAction();
-      }
+      emitAdminConfirm({
+        title: confirmTitle,
+        message: confirmMessage,
+        confirmText: 'Remove & Exclude',
+        cancelText: 'Cancel',
+        intent: 'danger',
+      }).then((ok) => {
+        if (ok) confirmAction();
+      });
     }
   };
 
@@ -710,9 +717,15 @@ export const AdminGoogleGroupTab: React.FC<AdminGoogleGroupTabProps> = ({ showTo
         }
       );
     } else {
-      if (window.confirm(`${confirmTitle}\n\n${confirmMessage}`)) {
-        performRestore();
-      }
+      emitAdminConfirm({
+        title: confirmTitle,
+        message: confirmMessage,
+        confirmText: 'Restore Sync',
+        cancelText: 'Cancel',
+        intent: 'info',
+      }).then((ok) => {
+        if (ok) performRestore();
+      });
     }
   };
 

@@ -320,3 +320,155 @@
   margin: 0.75rem 0 0.35rem !important;
   color: #f8fafc !important;
 }
+
+/* ==========================================================================
+   DESIGN 1: OBSIDIAN GLASS & NEON BAR — UNIFIED ADMIN BUTTON & TOAST SYSTEM
+   Scoped with :where() so custom active/toolbar/icon layouts remain intact
+   while every Admin action button shares identical tactile & neon polish.
+   ========================================================================== */
+@keyframes z-toast-progress {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+.z-toast-progress-bar {
+  animation-name: z-toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+:where(.z-admin-ui button, body.z-admin-ui-active button) {
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    filter 180ms ease,
+    opacity 150ms ease;
+}
+
+:where(.z-admin-ui button:not(:disabled):active, body.z-admin-ui-active button:not(:disabled):active) {
+  transform: scale(0.975);
+}
+
+:where(.z-admin-ui button:focus-visible, body.z-admin-ui-active button:focus-visible) {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.55);
+}
+
+:where(.z-admin-ui button:disabled, body.z-admin-ui-active button:disabled) {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+/* Design 1 Primary Gradient CTAs */
+:where(
+  .z-admin-ui button[class*="bg-gradient-to-"],
+  body.z-admin-ui-active button[class*="bg-gradient-to-"]
+) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 8px 22px -4px rgba(6, 182, 212, 0.28);
+}
+
+:where(
+  .z-admin-ui button[class*="bg-gradient-to-"]:not(:disabled):hover,
+  body.z-admin-ui-active button[class*="bg-gradient-to-"]:not(:disabled):hover
+) {
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 10px 26px -4px rgba(6, 182, 212, 0.42);
+}
+
+/* Design 1 Semantic Obsidian Action Pills (Cyan / Purple / Emerald / Amber / Red / Neutral Glass) */
+:where(
+  .z-admin-ui button[class*="border"][class*="text-cyan-"],
+  body.z-admin-ui-active button[class*="border"][class*="text-cyan-"]
+) {
+  box-shadow: inset 0 1px 0 rgba(103, 232, 249, 0.16);
+}
+:where(
+  .z-admin-ui button[class*="border"][class*="text-cyan-"]:not(:disabled):hover,
+  body.z-admin-ui-active button[class*="border"][class*="text-cyan-"]:not(:disabled):hover
+) {
+  box-shadow:
+    inset 0 1px 0 rgba(103, 232, 249, 0.24),
+    0 6px 18px -4px rgba(6, 182, 212, 0.26);
+}
+
+:where(
+  .z-admin-ui button[class*="border"][class*="text-purple-"],
+  body.z-admin-ui-active button[class*="border"][class*="text-purple-"]
+) {
+  box-shadow: inset 0 1px 0 rgba(216, 180, 254, 0.16);
+}
+:where(
+  .z-admin-ui button[class*="border"][class*="text-purple-"]:not(:disabled):hover,
+  body.z-admin-ui-active button[class*="border"][class*="text-purple-"]:not(:disabled):hover
+) {
+  box-shadow:
+    inset 0 1px 0 rgba(216, 180, 254, 0.24),
+    0 6px 18px -4px rgba(168, 85, 247, 0.28);
+}
+
+:where(
+  .z-admin-ui button[class*="border"][class*="text-emerald-"],
+  body.z-admin-ui-active button[class*="border"][class*="text-emerald-"]
+) {
+  box-shadow: inset 0 1px 0 rgba(110, 231, 183, 0.16);
+}
+:where(
+  .z-admin-ui button[class*="border"][class*="text-emerald-"]:not(:disabled):hover,
+  body.z-admin-ui-active button[class*="border"][class*="text-emerald-"]:not(:disabled):hover
+) {
+  box-shadow:
+    inset 0 1px 0 rgba(110, 231, 183, 0.24),
+    0 6px 18px -4px rgba(16, 185, 129, 0.26);
+}
+
+:where(
+  .z-admin-ui button[class*="border"][class*="text-amber-"],
+  body.z-admin-ui-active button[class*="border"][class*="text-amber-"]
+) {
+  box-shadow: inset 0 1px 0 rgba(253, 230, 138, 0.14);
+}
+:where(
+  .z-admin-ui button[class*="border"][class*="text-amber-"]:not(:disabled):hover,
+  body.z-admin-ui-active button[class*="border"][class*="text-amber-"]:not(:disabled):hover
+) {
+  box-shadow:
+    inset 0 1px 0 rgba(253, 230, 138, 0.22),
+    0 6px 18px -4px rgba(245, 158, 11, 0.24);
+}
+
+:where(
+  .z-admin-ui button[class*="border"][class*="text-red-"],
+  .z-admin-ui button[class*="border"][class*="text-rose-"],
+  body.z-admin-ui-active button[class*="border"][class*="text-red-"],
+  body.z-admin-ui-active button[class*="border"][class*="text-rose-"]
+) {
+  box-shadow: inset 0 1px 0 rgba(252, 165, 165, 0.14);
+}
+:where(
+  .z-admin-ui button[class*="border"][class*="text-red-"]:not(:disabled):hover,
+  .z-admin-ui button[class*="border"][class*="text-rose-"]:not(:disabled):hover,
+  body.z-admin-ui-active button[class*="border"][class*="text-red-"]:not(:disabled):hover,
+  body.z-admin-ui-active button[class*="border"][class*="text-rose-"]:not(:disabled):hover
+) {
+  box-shadow:
+    inset 0 1px 0 rgba(252, 165, 165, 0.22),
+    0 6px 18px -4px rgba(239, 68, 68, 0.28);
+}
+
+:where(
+  .z-admin-ui button[class*="bg-white/"],
+  body.z-admin-ui-active button[class*="bg-white/"]
+) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+

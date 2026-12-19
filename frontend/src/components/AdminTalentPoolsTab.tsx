@@ -28,6 +28,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { poolApi, PoolItem, PoolOptionItem, PoolResponseItem } from '../services/poolApi';
+import { emitAdminToast } from '../lib/adminToastBus';
 import { PoolShareModal } from './pool/PoolShareModal';
 import { ExportButton } from './ExportButton';
 import { ExportModal } from './ExportModal';
@@ -49,7 +50,6 @@ export const AdminTalentPoolsTab: React.FC = () => {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [busyPoolId, setBusyPoolId] = useState<string | null>(null);
-  const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Share Modal State
   const [sharingPool, setSharingPool] = useState<PoolItem | null>(null);
@@ -92,8 +92,7 @@ export const AdminTalentPoolsTab: React.FC = () => {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   const showToast = (type: 'success' | 'error', text: string) => {
-    setToastMsg({ type, text });
-    setTimeout(() => setToastMsg(null), 3000);
+    emitAdminToast(type === 'error' ? 'Pool Action Failed' : 'Talent Pool Updated', text, type);
   };
 
   // Debounce top search input (300ms) so typing never flashes/reloads per keystroke
@@ -507,25 +506,6 @@ export const AdminTalentPoolsTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Toast Notification */}
-      <AnimatePresence>
-        {toastMsg && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className={`fixed top-5 right-5 z-50 px-4 py-3 rounded-xl border shadow-xl flex items-center gap-2 text-xs font-semibold ${
-              toastMsg.type === 'success'
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-            }`}
-          >
-            {toastMsg.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-            <span>{toastMsg.text}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Top Header & Metrics Bar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b border-white/10">
         <div>
