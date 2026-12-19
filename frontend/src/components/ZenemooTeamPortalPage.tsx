@@ -24,6 +24,7 @@ import { Capacitor } from '@capacitor/core';
 import { HRDashboard } from './HRDashboard';
 import { TeamDashboard } from './TeamDashboard';
 import { portalAuthApi, notificationApi } from '../services/api';
+import { getPortalSessionToken, savePortalSession, clearPortalSession } from '../lib/portalSession';
 import {
   initFCMIfGranted,
   setupAppLifecycleNotificationListener,
@@ -75,15 +76,12 @@ export const ZenemooTeamPortalPage: React.FC<ZenemooTeamPortalPageProps> = ({
 
   // ── App Startup Session Check ──
   useEffect(() => {
-    const token = localStorage.getItem('zenemoo_jwt_token');
-    const expiry = localStorage.getItem('zenemoo_jwt_expiry');
+    const token = getPortalSessionToken();
     const bioEnabled = localStorage.getItem('zenemoo_team_biometric_enabled') === 'true';
 
     setIsBiometricEnabled(bioEnabled);
 
-    const isNotExpired = !expiry || parseInt(expiry, 10) > Date.now();
-
-    if (token && isNotExpired && portalUser) {
+    if (token && portalUser) {
       if (bioEnabled) {
         setView('biometric_welcome');
       } else {
@@ -188,11 +186,8 @@ export const ZenemooTeamPortalPage: React.FC<ZenemooTeamPortalPageProps> = ({
           );
         }
 
-        // Store session tokens
-        localStorage.setItem('zenemoo_jwt_token', userToken);
-        localStorage.setItem('zenemoo_portal_user', JSON.stringify(userData));
-        const expiry = Date.now() + 30 * 60 * 1000;
-        localStorage.setItem('zenemoo_jwt_expiry', expiry.toString());
+        // Store portal session token separately from Admin JWT
+        savePortalSession(userToken, userData);
 
         setPortalUser(userData);
 
@@ -233,9 +228,7 @@ export const ZenemooTeamPortalPage: React.FC<ZenemooTeamPortalPageProps> = ({
 
   // ── Logout Flow ──
   const handleLogout = () => {
-    localStorage.removeItem('zenemoo_jwt_token');
-    localStorage.removeItem('zenemoo_jwt_expiry');
-    localStorage.removeItem('zenemoo_portal_user');
+    clearPortalSession();
     setPortalUser(null);
     setUserId('');
     setPassword('');

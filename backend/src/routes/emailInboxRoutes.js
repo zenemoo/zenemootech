@@ -25,15 +25,15 @@ router.post('/webhook/cloudflare', ingestCloudflareEmail);
 // Global Contacts Directory (Once-a-day background device cache)
 router.get('/directory', verifyToken, requireRole(['admin']), getGlobalContactsDirectory);
 
-// Admin Authorized Email Inbox Routes
-router.get('/storage-usage', verifyToken, requireRole(['admin']), getEmailStorageUsage);
-router.get('/inbox', verifyToken, requireRole(['admin']), getIncomingEmails);
-router.get('/sent', verifyToken, requireRole(['admin']), getSentEmails);
-router.post('/send', verifyToken, requireRole(['admin']), emailSendRateLimiter, sendInboxEmail);
-router.post('/reply', verifyToken, requireRole(['admin']), emailSendRateLimiter, sendInboxEmail);
-router.post('/forward', verifyToken, requireRole(['admin']), emailSendRateLimiter, sendInboxEmail);
-router.get('/inbox/:id', verifyToken, requireRole(['admin']), getIncomingEmailById);
-router.patch('/inbox/:id', verifyToken, requireRole(['admin']), updateIncomingEmailState);
+// Admin & Authorized Email Inbox Routes (Strictly scoped by assigned_senders in controller)
+router.get('/storage-usage', verifyToken, requireEmailAccess, getEmailStorageUsage);
+router.get('/inbox', verifyToken, requireEmailAccess, getIncomingEmails);
+router.get('/sent', verifyToken, requireEmailAccess, getSentEmails);
+router.post('/send', verifyToken, requireEmailAccess, emailSendRateLimiter, sendInboxEmail);
+router.post('/reply', verifyToken, requireEmailAccess, emailSendRateLimiter, sendInboxEmail);
+router.post('/forward', verifyToken, requireEmailAccess, emailSendRateLimiter, sendInboxEmail);
+router.get('/inbox/:id', verifyToken, requireEmailAccess, getIncomingEmailById);
+router.patch('/inbox/:id', verifyToken, requireEmailAccess, updateIncomingEmailState);
 router.delete('/inbox/:id', verifyToken, requireRole(['admin']), deleteIncomingEmail);
 
 // Admin Zenemoo Email Address Management Routes
@@ -42,11 +42,11 @@ router.post('/addresses', verifyToken, requireRole(['admin']), addEmailAddress);
 router.delete('/addresses/:id', verifyToken, requireRole(['admin']), deleteEmailAddress);
 
 // Attachment Route Handlers (Inbox, Sent, History)
-router.get('/inbox/:id/attachments/:attachmentId/preview', verifyToken, requireRole(['admin']), (req, res, next) => {
+router.get('/inbox/:id/attachments/:attachmentId/preview', verifyToken, requireEmailAccess, (req, res, next) => {
   req.query.preview = '1';
   return getAttachmentDownload(req, res, next);
 });
-router.get('/inbox/:id/attachments/:attachmentId/url', verifyToken, requireRole(['admin']), (req, res) => {
+router.get('/inbox/:id/attachments/:attachmentId/url', verifyToken, requireEmailAccess, (req, res) => {
   res.json({
     success: true,
     url: `/api/emails/inbox/${encodeURIComponent(req.params.id)}/attachments/${encodeURIComponent(req.params.attachmentId)}`,
@@ -54,13 +54,13 @@ router.get('/inbox/:id/attachments/:attachmentId/url', verifyToken, requireRole(
     filename: req.params.attachmentId,
   });
 });
-router.get('/inbox/:id/attachments/:attachmentId', verifyToken, requireRole(['admin']), getAttachmentDownload);
+router.get('/inbox/:id/attachments/:attachmentId', verifyToken, requireEmailAccess, getAttachmentDownload);
 
-router.get('/sent/:id/attachments/:attachmentId/preview', verifyToken, requireRole(['admin']), (req, res, next) => {
+router.get('/sent/:id/attachments/:attachmentId/preview', verifyToken, requireEmailAccess, (req, res, next) => {
   req.query.preview = '1';
   return getAttachmentDownload(req, res, next);
 });
-router.get('/sent/:id/attachments/:attachmentId/url', verifyToken, requireRole(['admin']), (req, res) => {
+router.get('/sent/:id/attachments/:attachmentId/url', verifyToken, requireEmailAccess, (req, res) => {
   res.json({
     success: true,
     url: `/api/emails/sent/${encodeURIComponent(req.params.id)}/attachments/${encodeURIComponent(req.params.attachmentId)}`,
@@ -68,12 +68,12 @@ router.get('/sent/:id/attachments/:attachmentId/url', verifyToken, requireRole([
     filename: req.params.attachmentId,
   });
 });
-router.get('/sent/:id/attachments/:attachmentId', verifyToken, requireRole(['admin']), getAttachmentDownload);
+router.get('/sent/:id/attachments/:attachmentId', verifyToken, requireEmailAccess, getAttachmentDownload);
 
-router.get('/history/:id/attachments/:attachmentId/preview', verifyToken, requireRole(['admin']), (req, res, next) => {
+router.get('/history/:id/attachments/:attachmentId/preview', verifyToken, requireEmailAccess, (req, res, next) => {
   req.query.preview = '1';
   return getAttachmentDownload(req, res, next);
 });
-router.get('/history/:id/attachments/:attachmentId', verifyToken, requireRole(['admin']), getAttachmentDownload);
+router.get('/history/:id/attachments/:attachmentId', verifyToken, requireEmailAccess, getAttachmentDownload);
 
 export default router;

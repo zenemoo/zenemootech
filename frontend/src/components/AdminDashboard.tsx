@@ -5176,7 +5176,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                             setEditingUser(null);
                           }
                         } catch (err: any) {
-                          alert('Failed to update user permissions.');
+                          alert(err?.response?.data?.message || err?.message || 'Failed to update user permissions.');
                         }
                       }}
                       className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold cursor-pointer flex items-center gap-1.5 shadow-lg"

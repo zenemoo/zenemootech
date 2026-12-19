@@ -177,7 +177,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
   onUnreadCountChange,
   userProfile,
 }) => {
-  const { isManager, isFullAdmin } = resolveUserEmailRoleFlags(userProfile);
+  const { isFullAdmin } = resolveUserEmailRoleFlags(userProfile);
   const [companySenders, setCompanySenders] = useState<CompanySenderRecord[]>(FALLBACK_COMPANY_SENDERS);
 
   useEffect(() => {
@@ -192,16 +192,12 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
     };
   }, []);
 
+  const scopedAssignedList = useMemo(() => {
+    if (!userProfile || isFullAdmin) return null;
+    return parseAllowedSenders(userProfile?.allowed_senders || userProfile?.allowedSenders);
+  }, [userProfile, isFullAdmin]);
+
   const dynamicMailboxList = useMemo(() => {
-    const managerAssigned = isManager
-      ? new Set(parseAllowedSenders(userProfile?.allowed_senders || userProfile?.allowedSenders))
-      : null;
-    const filteredSenders = companySenders.filter((s) => {
-      const clean = String(s.email || '').trim().toLowerCase();
-      if (!clean || String(s.status || 'verified').toLowerCase() === 'disabled') return false;
-      if (managerAssigned) return managerAssigned.has(clean);
-      return true;
-    });
     const colors = [
       'text-purple-400',
       'text-emerald-400',
@@ -210,6 +206,22 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
       'text-indigo-400',
       'text-pink-400',
     ];
+
+    if (scopedAssignedList !== null) {
+      return [
+        { email: 'all', label: 'All Inboxes', color: 'text-cyan-400' },
+        ...scopedAssignedList.map((em, idx) => ({
+          email: em,
+          label: em,
+          color: colors[idx % colors.length],
+        })),
+      ];
+    }
+
+    const filteredSenders = companySenders.filter((s) => {
+      const clean = String(s.email || '').trim().toLowerCase();
+      return Boolean(clean && String(s.status || 'verified').toLowerCase() !== 'disabled');
+    });
     return [
       { email: 'all', label: 'All Inboxes', color: 'text-cyan-400' },
       ...filteredSenders.map((s, idx) => ({
@@ -218,7 +230,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
         color: colors[idx % colors.length],
       })),
     ];
-  }, [companySenders, isManager, userProfile]);
+  }, [companySenders, scopedAssignedList]);
   // Navigation & View State
   const [mailTab, setMailTab] = useState<'incoming' | 'sent'>('incoming');
   const [activeSidebarView, setActiveSidebarView] = useState<InboxView>({ type: 'mailbox', value: 'all' });
@@ -437,10 +449,12 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
     }
   }, [addToast]);
 
-  // Clean up object URLs on component unmount and sync contacts directory
+  // Clean up object URLs on component unmount and sync contacts directory (Admin only)
   useEffect(() => {
-    // Silently sync global contacts directory once per day per device (0 egress after)
-    syncGlobalContactsDirectoryOncePerDay();
+    if (isFullAdmin) {
+      // Silently sync global contacts directory once per day per device (0 egress after)
+      syncGlobalContactsDirectoryOncePerDay();
+    }
 
     return () => {
       blobCacheRef.current.forEach((item) => {
@@ -450,10 +464,11 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
       });
       blobCacheRef.current.clear();
     };
-  }, []);
+  }, [isFullAdmin]);
 
   // Fetch Storage Usage
   const fetchStorageUsage = useCallback(async () => {
+    if (!isFullAdmin) return;
     try {
       const res = await emailInboxApi.getStorageUsage();
       if (res.data?.success) {
@@ -464,7 +479,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
         });
       }
     } catch (_) {}
-  }, []);
+  }, [isFullAdmin]);
 
   // Fetch Emails via Server-Side API
   const fetchEmails = useCallback(
@@ -475,6 +490,18 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
         setIsLoading(true);
       }
       setLoadError(null);
+
+      if (scopedAssignedList !== null && scopedAssignedList.length === 0) {
+        setEmailsList([]);
+        setTotalCount(0);
+        setUnreadTotalCount(0);
+        setTotalPages(1);
+        setSelectedEmailId(null);
+        setIsLoading(false);
+        setIsRefreshing(false);
+        onUnreadCountChange?.(0);
+        return;
+      }
 
       fetchStorageUsage();
 
@@ -598,13 +625,14 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
       selectedEmailId,
       onUnreadCountChange,
       fetchStorageUsage,
+      scopedAssignedList,
     ]
   );
 
-  // Trigger fetch when tab, filters, page, or sort changes
+  // Trigger fetch when tab, filters, page, sort, or assigned mailboxes change
   useEffect(() => {
     fetchEmails(currentPage);
-  }, [mailTab, activeSidebarView, viewFilter, appliedSearchQuery, sortBy, pageSize, currentPage]);
+  }, [mailTab, activeSidebarView, viewFilter, appliedSearchQuery, sortBy, pageSize, currentPage, scopedAssignedList]);
 
   // Lazy Load Selected Email Full Detail
   useEffect(() => {
@@ -939,12 +967,21 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-slate-300 flex items-center gap-2 min-h-[38px]">
-            <Activity className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <span className="truncate">
-              Storage: <strong className="text-white">{storageStats.used_formatted}</strong> / {storageStats.max_formatted}
-            </span>
-          </div>
+          {isFullAdmin ? (
+            <div className="px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-slate-300 flex items-center gap-2 min-h-[38px]">
+              <Activity className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span className="truncate">
+                Storage: <strong className="text-white">{storageStats.used_formatted}</strong> / {storageStats.max_formatted}
+              </span>
+            </div>
+          ) : (
+            <div className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2 min-h-[38px]">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="truncate">
+                Scoped Access: <strong>{scopedAssignedList?.length || 0} Mailbox{scopedAssignedList?.length === 1 ? '' : 'es'}</strong>
+              </span>
+            </div>
+          )}
 
           <button
             type="button"
@@ -1059,7 +1096,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
               { id: 'unread', label: 'Unread', icon: CheckCircle2, badge: unreadTotalCount },
               { id: 'starred', label: 'Starred', icon: Star },
               { id: 'archived', label: 'Archived', icon: Archive },
-              { id: 'trash', label: 'Trash', icon: Trash2 },
+              ...(isFullAdmin ? [{ id: 'trash', label: 'Trash', icon: Trash2 }] : []),
             ].map((v) => {
               const Icon = v.icon;
               const isActive = viewFilter === v.id;
@@ -1300,11 +1337,17 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                 </button>
               </div>
             ) : emailsList.length === 0 ? (
-              <div className="p-12 text-center text-slate-400 space-y-2 font-mono text-xs">
+              <div className="p-10 text-center text-slate-400 space-y-2 font-mono text-xs">
                 <Mail className="w-8 h-8 text-slate-500 mx-auto" />
-                <p className="font-bold text-white">No Emails Found</p>
+                <p className="font-bold text-white">
+                  {scopedAssignedList !== null && scopedAssignedList.length === 0
+                    ? 'No Sender Emails Assigned'
+                    : 'No Emails Found'}
+                </p>
                 <p className="text-[11px] text-slate-500">
-                  {appliedSearchQuery || viewFilter !== 'all'
+                  {scopedAssignedList !== null && scopedAssignedList.length === 0
+                    ? 'Ask your Administrator to assign company email access for your account under User Access & RBAC or Authorized Administrators.'
+                    : appliedSearchQuery || viewFilter !== 'all'
                     ? 'No messages match your search or filter.'
                     : 'This mailbox folder is currently clear.'}
                 </p>
@@ -1540,14 +1583,16 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                     <Archive className="w-3.5 h-3.5" />
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(selectedEmailDetail)}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-rose-400 border border-white/10 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
-                    title="Delete"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {isFullAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(selectedEmailDetail)}
+                      className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-rose-400 border border-white/10 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
 
                   <button
                     type="button"

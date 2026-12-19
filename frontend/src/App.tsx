@@ -68,6 +68,7 @@ import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { extractAndStoreReferralCode } from './lib/opportunityApplicationStore';
 import { getAuthReturnDestination, clearAuthReturnDestination } from './lib/authReturnRouting';
+import { getPortalSessionToken, clearPortalSession } from './lib/portalSession';
 import { useActiveLogo } from './lib/useActiveLogo';
 
 function AppInner() {
@@ -415,11 +416,9 @@ function AppInner() {
       ) {
         matchedRoute = 'team-dashboard';
       } else if (path === '/team-login' || hash === '#team-login' || hash === '#/team-login') {
-        const token = typeof window !== 'undefined' && localStorage.getItem('zenemoo_jwt_token');
-        const expiry = typeof window !== 'undefined' && localStorage.getItem('zenemoo_jwt_expiry');
-        const isNotExpired = !expiry || parseInt(expiry, 10) > Date.now();
+        const token = getPortalSessionToken();
         const role = (portalUser?.role || '').toLowerCase();
-        if (token && isNotExpired && portalUser && role !== 'hr') {
+        if (token && portalUser && role !== 'hr') {
           matchedRoute = 'team-dashboard';
         } else {
           matchedRoute = 'team-login';
@@ -433,10 +432,8 @@ function AppInner() {
       ) {
         matchedRoute = 'hr-dashboard';
       } else if (path === '/hr-login' || hash === '#hr-login' || hash === '#/hr-login') {
-        const token = typeof window !== 'undefined' && localStorage.getItem('zenemoo_jwt_token');
-        const expiry = typeof window !== 'undefined' && localStorage.getItem('zenemoo_jwt_expiry');
-        const isNotExpired = !expiry || parseInt(expiry, 10) > Date.now();
-        if (token && isNotExpired && portalUser && (portalUser.role === 'hr' || portalUser.role === 'admin')) {
+        const token = getPortalSessionToken();
+        if (token && portalUser && (portalUser.role === 'hr' || portalUser.role === 'admin')) {
           matchedRoute = 'hr-dashboard';
         } else {
           matchedRoute = 'hr-login';
@@ -1198,9 +1195,7 @@ function AppInner() {
         <TeamDashboard
           initialUserData={portalUser}
           onLogout={() => {
-            localStorage.removeItem('zenemoo_jwt_token');
-            localStorage.removeItem('zenemoo_jwt_expiry');
-            localStorage.removeItem('zenemoo_portal_user');
+            clearPortalSession();
             setPortalUser(null);
             setCurrentRoute('team-login');
             window.history.pushState(null, '', '/team-login');
@@ -1221,9 +1216,7 @@ function AppInner() {
         <HRDashboard
           initialUserData={portalUser}
           onLogout={() => {
-            localStorage.removeItem('zenemoo_jwt_token');
-            localStorage.removeItem('zenemoo_jwt_expiry');
-            localStorage.removeItem('zenemoo_portal_user');
+            clearPortalSession();
             setPortalUser(null);
             setCurrentRoute('hr-login');
             window.history.pushState(null, '', '/hr-login');

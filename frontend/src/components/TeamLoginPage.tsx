@@ -3,6 +3,7 @@ import { Lock, IdCard, ArrowLeft, RefreshCw, Eye, EyeOff, ShieldCheck, UserCheck
 import { CursorSpotlight } from './CursorSpotlight';
 import { ThreeNeuralBackground } from './ThreeNeuralBackground';
 import { portalAuthApi } from '../services/api';
+import { savePortalSession } from '../lib/portalSession';
 import { useActiveLogo } from '../lib/useActiveLogo';
 
 interface TeamLoginPageProps {
@@ -30,10 +31,7 @@ export const TeamLoginPage: React.FC<TeamLoginPageProps> = ({ onSuccessLogin, on
 
       const res = await portalAuthApi.portalLogin(cleanId, cleanPass, 'team_member');
       if (res.data && res.data.success && res.data.token) {
-        localStorage.setItem('zenemoo_jwt_token', res.data.token);
-        localStorage.setItem('zenemoo_portal_user', JSON.stringify(res.data.user));
-        const expiry = Date.now() + 30 * 60 * 1000;
-        localStorage.setItem('zenemoo_jwt_expiry', expiry.toString());
+        savePortalSession(res.data.token, res.data.user);
         onSuccessLogin(res.data.user, res.data.token);
       } else {
         setErrorMsg(res.data?.message || 'Login failed. Please check your Employee ID and password.');

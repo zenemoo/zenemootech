@@ -1,4 +1,11 @@
 import axios from 'axios';
+import {
+  ADMIN_TOKEN_KEY,
+  PORTAL_TOKEN_KEY,
+  getContextAwareAuthToken,
+  isPortalTabRoute,
+  clearPortalSession,
+} from '../lib/portalSession';
 
 let rawApiUrl = (import.meta as any).env?.VITE_API_URL || 'https://zenemootech-api.onrender.com/api';
 
@@ -45,15 +52,15 @@ export const clearInFlightGetCache = () => {
 
 // Initialize default authorization header from storage if session exists on startup
 if (typeof window !== 'undefined') {
-  const initialToken = localStorage.getItem('zenemoo_jwt_token');
+  const initialToken = getContextAwareAuthToken();
   if (initialToken) {
     api.defaults.headers.common['Authorization'] = `Bearer ${initialToken}`;
   }
 }
 
-// Request interceptor for JWT authentication header (Zenemoo Admin JWT only)
+// Request interceptor for context-aware JWT authentication header (Admin vs Team/HR isolated)
 api.interceptors.request.use((config) => {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('zenemoo_jwt_token') : null;
+  const token = typeof window !== 'undefined' ? getContextAwareAuthToken() : null;
   if (token) {
     const bearer = `Bearer ${token}`;
     if (config.headers && typeof config.headers.set === 'function') {
@@ -80,7 +87,8 @@ api.interceptors.response.use(
   (response) => {
     const newToken = response.headers['x-new-token'] || response.headers['X-New-Token'];
     if (newToken && typeof window !== 'undefined') {
-      localStorage.setItem('zenemoo_jwt_token', newToken);
+      const targetKey = isPortalTabRoute() ? PORTAL_TOKEN_KEY : ADMIN_TOKEN_KEY;
+      localStorage.setItem(targetKey, newToken);
       api.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
     }
     return response;
@@ -88,34 +96,37 @@ api.interceptors.response.use(
   (error) => {
     if (error.response && error.response.status === 401 && typeof window !== 'undefined') {
       const reqUrl = error.config?.url || '';
-      const currentToken = localStorage.getItem('zenemoo_jwt_token');
+      const onPortalRoute = isPortalTabRoute();
+      const currentToken = getContextAwareAuthToken();
       const authHeader = error.config?.headers?.get
         ? error.config.headers.get('Authorization')
         : (error.config?.headers?.Authorization || error.config?.headers?.authorization);
 
-      // Only invalidate Admin session if this was an authenticated Admin request carrying the current Admin JWT
-      // and target was a core session verification endpoint (/auth/profile or /auth/me)
-      const isAuthAdminRequest =
+      const isAuthSessionRequest =
         currentToken &&
         authHeader &&
         String(authHeader).includes(currentToken) &&
         (reqUrl.includes('/auth/profile') || reqUrl.includes('/auth/me'));
 
-      if (isAuthAdminRequest) {
-        console.warn('🔑 401 Unauthorized Admin response received. Session invalidated.');
-        localStorage.removeItem('zenemoo_jwt_token');
-        localStorage.removeItem('zenemoo_jwt_expiry');
-        localStorage.removeItem('zenemoo_session_start');
-        delete api.defaults.headers.common['Authorization'];
+      if (isAuthSessionRequest) {
+        if (onPortalRoute || reqUrl.includes('/auth/me')) {
+          clearPortalSession();
+        } else {
+          console.warn('🔑 401 Unauthorized Admin response received. Session invalidated.');
+          localStorage.removeItem('zenemoo_jwt_token');
+          localStorage.removeItem('zenemoo_jwt_expiry');
+          localStorage.removeItem('zenemoo_session_start');
+          delete api.defaults.headers.common['Authorization'];
 
-        // Broadcast session expiration across all open tabs
-        try {
-          if ('BroadcastChannel' in window) {
-            const channel = new BroadcastChannel('zenemoo_admin_session');
-            channel.postMessage({ type: 'ADMIN_SESSION_EXPIRED', reason: 'unauthorized_401' });
-            channel.close();
-          }
-        } catch (_) { }
+          // Broadcast session expiration across all open Admin tabs
+          try {
+            if ('BroadcastChannel' in window) {
+              const channel = new BroadcastChannel('zenemoo_admin_session');
+              channel.postMessage({ type: 'ADMIN_SESSION_EXPIRED', reason: 'unauthorized_401' });
+              channel.close();
+            }
+          } catch (_) { }
+        }
       }
     }
     return Promise.reject(error);
@@ -409,7 +420,7 @@ const getPortfolioApiBaseUrl = (): string => {
 };
 
 const getPortfolioAuthHeaders = () => {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('zenemoo_jwt_token') : null;
+  const token = typeof window !== 'undefined' ? getContextAwareAuthToken() : null;
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 

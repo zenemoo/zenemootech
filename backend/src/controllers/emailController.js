@@ -319,10 +319,29 @@ const sanitizeAttachmentMeta = (attachmentsMeta) => {
 // GET /api/email/history - Server-side paginated & egress-optimized email history
 export const getEmailHistory = async (req, res, next) => {
   try {
-    const { userEmail, isSuperAdmin, hasEmailAccess } = getEmailRoleFlags(req);
+    const permissions = await resolveCallerSenderPermissions(req);
+    const { userEmail, hasEmailAccess } = getEmailRoleFlags(req);
+    const isSuperAdmin = permissions.isFullAdmin;
     const userId = req.user?.id || req.user?.team_member_id;
 
-    if (!hasEmailAccess) {
+    if (!hasEmailAccess && !permissions.isManager) {
+      return res.json({
+        success: true,
+        count: 0,
+        total: 0,
+        page: 1,
+        pageSize: 20,
+        totalPages: 1,
+        hasNext: false,
+        hasPrevious: false,
+        totalCount: 0,
+        sentCount: 0,
+        failedCount: 0,
+        data: [],
+      });
+    }
+
+    if (!isSuperAdmin && permissions.assignedSenders.length === 0) {
       return res.json({
         success: true,
         count: 0,
@@ -367,13 +386,7 @@ export const getEmailHistory = async (req, res, next) => {
 
         // Role isolation at database level
         if (!isSuperAdmin) {
-          if (userId && userEmail) {
-            query = query.or(`user_email.ilike.${userEmail},user_id.eq.${userId}`);
-          } else if (userEmail) {
-            query = query.ilike('user_email', userEmail);
-          } else if (userId) {
-            query = query.eq('user_id', userId);
-          }
+          query = query.in('sender', permissions.assignedSenders);
         }
 
         // Status filter at database level
@@ -464,13 +477,7 @@ export const getEmailHistory = async (req, res, next) => {
       try {
         let query = supabase.from('email_history').select(LIST_COLUMNS);
         if (!isSuperAdmin) {
-          if (userId && userEmail) {
-            query = query.or(`user_email.ilike.${userEmail},user_id.eq.${userId}`);
-          } else if (userEmail) {
-            query = query.ilike('user_email', userEmail);
-          } else if (userId) {
-            query = query.eq('user_id', userId);
-          }
+          query = query.in('sender', permissions.assignedSenders);
         }
         if (status && status !== 'all') {
           query = query.eq('status', status.toLowerCase());
@@ -499,17 +506,8 @@ export const getEmailHistory = async (req, res, next) => {
 
     const accessibleLogs = uniqueLogs.filter((log) => {
       if (isSuperAdmin) return true;
-      const embeddedMeta = Array.isArray(log.attachments_meta)
-        ? log.attachments_meta.find((m) => m && typeof m === 'object' && m._sender_account_email)
-        : null;
-      const logUserEmail = (log.user_email || embeddedMeta?._sender_account_email || '').toLowerCase();
-      const logUserId = String(log.user_id || embeddedMeta?._sender_account_id || '');
-      const currentUserId = String(userId || '');
-      const currentUserEmail = userEmail.toLowerCase();
-      return (
-        (currentUserEmail && logUserEmail === currentUserEmail) ||
-        (currentUserId && currentUserId !== 'null' && logUserId === currentUserId)
-      );
+      const logSender = String(log.sender || '').trim().toLowerCase();
+      return Boolean(logSender && permissions.assignedSenders.includes(logSender));
     });
 
     // Decrypt lightweight fields for the bounded list
@@ -580,10 +578,12 @@ export const getEmailHistory = async (req, res, next) => {
 export const getEmailHistoryById = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { userEmail, isSuperAdmin, hasEmailAccess } = getEmailRoleFlags(req);
+    const permissions = await resolveCallerSenderPermissions(req);
+    const { userEmail, hasEmailAccess } = getEmailRoleFlags(req);
+    const isSuperAdmin = permissions.isFullAdmin;
     const userId = req.user?.id || req.user?.team_member_id;
 
-    if (!hasEmailAccess) {
+    if (!hasEmailAccess && !permissions.isManager) {
       return res.status(403).json({
         success: false,
         message: 'Access denied: You do not have permission to view email logs.',
@@ -640,14 +640,16 @@ export const getEmailHistoryById = async (req, res, next) => {
 
       const logUserEmail = (record.user_email || embeddedMeta?._sender_account_email || '').toLowerCase();
       const logUserId = String(record.user_id || embeddedMeta?._sender_account_id || '');
+      const logSender = String(record.sender || '').trim().toLowerCase();
       const currentUserId = String(userId || '');
       const currentUserEmail = userEmail.toLowerCase();
 
+      const hasAssignedSenderAccess = Boolean(logSender && permissions.assignedSenders.includes(logSender));
       const isOwner =
-        (currentUserEmail && logUserEmail === currentUserEmail) ||
-        (currentUserId && currentUserId !== 'null' && logUserId === currentUserId);
+        (currentUserEmail && logUserEmail === currentUserEmail && permissions.assignedSenders.length === 0) ||
+        (currentUserId && currentUserId !== 'null' && logUserId === currentUserId && permissions.assignedSenders.length === 0);
 
-      if (!isOwner) {
+      if (!hasAssignedSenderAccess && !isOwner) {
         return res.status(403).json({
           success: false,
           message: 'Access denied: You are not authorized to view this email log.',

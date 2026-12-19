@@ -217,10 +217,43 @@ export const getIncomingEmails = async (req, res, next) => {
     const to = from + limitNum - 1;
     const isAscending = order === 'asc' || sortBy === 'oldest';
 
+    const permissions = await resolveCallerSenderPermissions(req);
+    if (!permissions.isFullAdmin) {
+      if (permissions.assignedSenders.length === 0) {
+        return res.json({
+          success: true,
+          emails: [],
+          total: 0,
+          unreadCount: 0,
+          page: pageNum,
+          pageSize: limitNum,
+          limit: limitNum,
+          totalPages: 1,
+          pagination: {
+            page: pageNum,
+            pageSize: limitNum,
+            total: 0,
+            unreadCount: 0,
+            totalPages: 1,
+          },
+        });
+      }
+      if (mailbox && mailbox !== 'all' && !permissions.assignedSenders.includes(mailbox.trim().toLowerCase())) {
+        return res.status(403).json({
+          success: false,
+          message: `Access Denied: Mailbox ${mailbox} is not assigned to your account.`,
+        });
+      }
+    }
+
     if (supabase) {
       // Egress-safe explicit columns (DO NOT load full body_html, body_text, or raw_headers in list query)
       const listColumns = 'id, message_id, mailbox_email, sender_name, sender_email, recipient_email, reply_to, subject, snippet, category, is_read, is_starred, is_archived, is_trashed, has_attachments, attachments, auth_results, storage_provider, storage_migration_status, received_at, created_at, updated_at';
       let query = supabase.from('incoming_email_messages').select(listColumns, { count: 'exact' });
+
+      if (!permissions.isFullAdmin) {
+        query = query.in('mailbox_email', permissions.assignedSenders);
+      }
 
       // View filters
       if (view === 'unread' || starredFilter === 'unread') {
@@ -292,15 +325,20 @@ export const getIncomingEmails = async (req, res, next) => {
 
       query = query.order('received_at', { ascending: isAscending }).range(from, to);
 
+      let unreadQuery = supabase
+        .from('incoming_email_messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_read', false)
+        .eq('is_trashed', false)
+        .eq('is_archived', false);
+      if (!permissions.isFullAdmin) {
+        unreadQuery = unreadQuery.in('mailbox_email', permissions.assignedSenders);
+      }
+
       // Execute paginated list query + parallel lightweight head count for unread
       const [listResult, unreadResult] = await Promise.all([
         query,
-        supabase
-          .from('incoming_email_messages')
-          .select('*', { count: 'exact', head: true })
-          .eq('is_read', false)
-          .eq('is_trashed', false)
-          .eq('is_archived', false),
+        unreadQuery,
       ]);
 
       const { data: dbEmails, count, error } = listResult;
@@ -351,6 +389,9 @@ export const getIncomingEmails = async (req, res, next) => {
 
     // In-Memory Fallback
     let result = [...inMemoryEmails];
+    if (!permissions.isFullAdmin) {
+      result = result.filter((e) => permissions.assignedSenders.includes(String(e.mailbox_email || '').trim().toLowerCase()));
+    }
     if (view === 'unread' || starredFilter === 'unread') result = result.filter((e) => !e.is_read && !e.is_trashed);
     else if (view === 'starred' || starredFilter === 'starred') result = result.filter((e) => e.is_starred && !e.is_trashed);
     else if (view === 'archived') result = result.filter((e) => e.is_archived && !e.is_trashed);
@@ -414,6 +455,7 @@ export const getIncomingEmails = async (req, res, next) => {
 export const getIncomingEmailById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const permissions = await resolveCallerSenderPermissions(req);
 
     if (supabase) {
       let query = supabase.from('incoming_email_messages').select('*');
@@ -430,6 +472,15 @@ export const getIncomingEmailById = async (req, res, next) => {
       const { data: email, error } = await query.maybeSingle();
 
       if (!error && email) {
+        if (
+          !permissions.isFullAdmin &&
+          !permissions.assignedSenders.includes(String(email.mailbox_email || '').trim().toLowerCase())
+        ) {
+          return res.status(403).json({
+            success: false,
+            message: 'Access Denied: This email does not belong to your assigned mailbox.',
+          });
+        }
         if (!email.is_read) {
           await supabase
             .from('incoming_email_messages')
@@ -476,6 +527,15 @@ export const getIncomingEmailById = async (req, res, next) => {
     if (!email) {
       return res.status(404).json({ success: false, message: 'Email record not found.' });
     }
+    if (
+      !permissions.isFullAdmin &&
+      !permissions.assignedSenders.includes(String(email.mailbox_email || '').trim().toLowerCase())
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: This email does not belong to your assigned mailbox.',
+      });
+    }
 
     email.is_read = true;
     return res.json({ success: true, email });
@@ -492,15 +552,33 @@ export const updateIncomingEmailState = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { is_read, is_starred, is_archived, is_trashed, category } = req.body;
+    const permissions = await resolveCallerSenderPermissions(req);
 
     const updatePayload = { updated_at: new Date().toISOString() };
     if (typeof is_read === 'boolean') updatePayload.is_read = is_read;
     if (typeof is_starred === 'boolean') updatePayload.is_starred = is_starred;
     if (typeof is_archived === 'boolean') updatePayload.is_archived = is_archived;
-    if (typeof is_trashed === 'boolean') updatePayload.is_trashed = is_trashed;
+    if (typeof is_trashed === 'boolean' && permissions.isFullAdmin) updatePayload.is_trashed = is_trashed;
     if (category) updatePayload.category = category;
 
     if (supabase) {
+      if (!permissions.isFullAdmin) {
+        const { data: existingRow } = await supabase
+          .from('incoming_email_messages')
+          .select('id, mailbox_email')
+          .eq('id', id)
+          .maybeSingle();
+        if (
+          existingRow &&
+          !permissions.assignedSenders.includes(String(existingRow.mailbox_email || '').trim().toLowerCase())
+        ) {
+          return res.status(403).json({
+            success: false,
+            message: 'Access Denied: You cannot modify emails outside your assigned mailbox.',
+          });
+        }
+      }
+
       const { data: updatedEmail, error } = await supabase
         .from('incoming_email_messages')
         .update(updatePayload)
@@ -515,6 +593,15 @@ export const updateIncomingEmailState = async (req, res, next) => {
 
     const itemIndex = inMemoryEmails.findIndex((e) => e.id === id);
     if (itemIndex >= 0) {
+      if (
+        !permissions.isFullAdmin &&
+        !permissions.assignedSenders.includes(String(inMemoryEmails[itemIndex].mailbox_email || '').trim().toLowerCase())
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access Denied: You cannot modify emails outside your assigned mailbox.',
+        });
+      }
       inMemoryEmails[itemIndex] = { ...inMemoryEmails[itemIndex], ...updatePayload };
       return res.json({ success: true, email: inMemoryEmails[itemIndex] });
     }
@@ -527,10 +614,18 @@ export const updateIncomingEmailState = async (req, res, next) => {
 
 /**
  * DELETE /api/emails/inbox/:id
- * Permanent deletion from R2 storage and Supabase database (R2-first safety architecture)
+ * Permanent deletion from R2 storage and Supabase database (Super Admin / Administrator only)
  */
 export const deleteIncomingEmail = async (req, res, next) => {
   try {
+    const permissions = await resolveCallerSenderPermissions(req);
+    if (!permissions.isFullAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access Denied: Only Super Admin or Administrator can permanently delete emails.',
+      });
+    }
+
     const { id } = req.params;
 
     // 1. Locate email record to ensure it exists and extract attachment keys
@@ -1229,6 +1324,28 @@ export const getSentEmails = async (req, res, next) => {
     const from = (pageNum - 1) * limitNum;
     const to = from + limitNum - 1;
 
+    const permissions = await resolveCallerSenderPermissions(req);
+    if (!permissions.isFullAdmin) {
+      if (permissions.assignedSenders.length === 0) {
+        return res.json({
+          success: true,
+          count: 0,
+          total: 0,
+          page: pageNum,
+          pageSize: limitNum,
+          totalPages: 1,
+          emails: [],
+          pagination: { page: pageNum, pageSize: limitNum, total: 0, totalPages: 1 },
+        });
+      }
+      if (mailbox && mailbox !== 'all' && !permissions.assignedSenders.includes(mailbox.trim().toLowerCase())) {
+        return res.status(403).json({
+          success: false,
+          message: `Access Denied: Mailbox ${mailbox} is not assigned to your account.`,
+        });
+      }
+    }
+
     // Lightweight columns for list rows - EXCLUDES heavy 'html' body to optimize Supabase egress
     const LIST_COLUMNS = 'id, message_id, sender, recipients, subject, attachments_meta, status, created_at, storage_provider, storage_migration_status';
 
@@ -1238,6 +1355,14 @@ export const getSentEmails = async (req, res, next) => {
     if (supabase) {
       try {
         let query = supabase.from('email_history').select(LIST_COLUMNS, { count: 'exact' });
+
+        if (!permissions.isFullAdmin) {
+          query = query.in('sender', permissions.assignedSenders);
+        }
+
+        if (mailbox && mailbox !== 'all') {
+          query = query.ilike('sender', mailbox.trim());
+        }
 
         if (status && status !== 'all') {
           query = query.eq('status', status.toLowerCase());
@@ -1257,8 +1382,14 @@ export const getSentEmails = async (req, res, next) => {
 
     if (dbLogs.length === 0 && (!supabase || totalCount === 0)) {
       try {
-        const memLogs = await supabaseService.selectAll('email_history', 'created_at', false);
+        let memLogs = await supabaseService.selectAll('email_history', 'created_at', false);
         if (Array.isArray(memLogs)) {
+          if (!permissions.isFullAdmin) {
+            memLogs = memLogs.filter((l) => permissions.assignedSenders.includes(String(l.sender || '').trim().toLowerCase()));
+          }
+          if (mailbox && mailbox !== 'all') {
+            memLogs = memLogs.filter((l) => String(l.sender || '').trim().toLowerCase() === mailbox.trim().toLowerCase());
+          }
           totalCount = memLogs.length;
           dbLogs = memLogs.slice(from, to + 1);
         }
@@ -1388,17 +1519,11 @@ export const getAttachmentDownload = async (req, res, next) => {
     const { preview, inline, disposition: queryDisposition } = req.query;
     const isInline = inline === '1' || inline === 'true' || preview === '1' || preview === 'true' || queryDisposition === 'inline';
 
-    const userRole = (req.user?.role || '').toLowerCase();
-    const userEmail = (req.user?.email || '').toLowerCase();
+    const permissions = await resolveCallerSenderPermissions(req);
+    const userEmail = permissions.userEmail || (req.user?.email || '').toLowerCase();
     const userId = req.user?.id || req.user?.team_member_id;
-    const isSuperAdmin =
-      userRole === 'admin' ||
-      userRole === 'super_admin' ||
-      userRole === 'administrator' ||
-      userEmail === 'mr.prem2006@gmail.com' ||
-      userEmail === 'zenemootech@gmail.com' ||
-      userEmail === 'contact@zenemoo.in';
-    const hasEmailAccess = Boolean(req.user?.email_access || isSuperAdmin || userRole === 'hr');
+    const isSuperAdmin = permissions.isFullAdmin;
+    const hasEmailAccess = Boolean(req.user?.email_access !== false || isSuperAdmin || permissions.isManager || permissions.effectiveRole === 'hr');
 
     if (!hasEmailAccess) {
       return res.status(403).json({ success: false, message: 'Access denied: Unauthorized to view attachments.' });
@@ -1446,15 +1571,24 @@ export const getAttachmentDownload = async (req, res, next) => {
       } catch (_) {}
     }
 
-    // Authorization check on specific sent email record
+    // Authorization check on incoming or sent email record
+    if (email && emailStream === 'incoming' && !isSuperAdmin) {
+      const mailboxEmail = String(email.mailbox_email || '').trim().toLowerCase();
+      if (!permissions.assignedSenders.includes(mailboxEmail)) {
+        return res.status(403).json({ success: false, message: 'Access denied: You are not authorized to view attachments for this mailbox.' });
+      }
+    }
+
     if (email && emailStream === 'sent' && !isSuperAdmin) {
       const logUserEmail = (email.user_email || '').toLowerCase();
       const logUserId = String(email.user_id || '');
+      const logSenderEmail = String(email.sender || '').trim().toLowerCase();
       const currentUserId = String(userId || '');
       const currentUserEmail = userEmail.toLowerCase();
       const isOwner =
         (currentUserEmail && logUserEmail === currentUserEmail) ||
-        (currentUserId && currentUserId !== 'null' && logUserId === currentUserId);
+        (currentUserId && currentUserId !== 'null' && logUserId === currentUserId) ||
+        (logSenderEmail && permissions.assignedSenders.includes(logSenderEmail));
       if (!isOwner) {
         return res.status(403).json({ success: false, message: 'Access denied: You are not authorized to view attachments for this email.' });
       }

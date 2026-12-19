@@ -35,10 +35,12 @@ import {
   ShieldAlert,
   Server,
   Users,
+  Inbox,
 } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 import { SecurePrivateProfileEditor } from './SecurePrivateProfileEditor';
 import { EnterpriseHREmailComposer } from './EnterpriseHREmailComposer';
+import { AdminEmailInboxTab } from './AdminEmailInboxTab';
 import { EnterpriseTeamDirectory } from './EnterpriseTeamDirectory';
 import { OpportunityCenterView } from './OpportunityCenterView';
 import { ZenemooDocumentationModal, ZenemooSupportPortalModal } from './ZenemooFooterModals';
@@ -54,7 +56,8 @@ interface HRDashboardProps {
 
 export const HRDashboard: React.FC<HRDashboardProps> = ({ initialUserData, onLogout }) => {
   const { logoUrl } = useActiveLogo();
-  const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'email' | 'notifications' | 'password' | 'directory' | 'opportunities'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'email-inbox' | 'email' | 'notifications' | 'password' | 'directory' | 'opportunities'>('overview');
+  const [hrInboxUnreadCount, setHrInboxUnreadCount] = useState<number>(0);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isProfilePopoverOpen, setIsProfilePopoverOpen] = useState(false);
@@ -468,6 +471,40 @@ export const HRDashboard: React.FC<HRDashboardProps> = ({ initialUserData, onLog
               )}
             </div>
 
+            {/* ITEM 3.8: Scoped Company Email Inbox */}
+            {(profile.email_access || profile.role === 'admin') && (
+              <div className="relative group">
+                <button
+                  onClick={() => {
+                    setActiveTab('email-inbox');
+                    setIsMobileSidebarOpen(false);
+                  }}
+                  className={`w-full min-h-[42px] px-3 py-2 rounded-xl flex items-center transition-all cursor-pointer ${
+                    isSidebarCollapsed ? 'justify-center' : 'justify-between'
+                  } ${
+                    activeTab === 'email-inbox'
+                      ? 'bg-cyan-500/10 text-cyan-300 font-bold border-l-2 border-cyan-400 shadow-lg'
+                      : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 truncate">
+                    <Inbox className="w-4 h-4 text-cyan-400 shrink-0" />
+                    {!isSidebarCollapsed && <span className="truncate font-mono">Email Inbox</span>}
+                  </div>
+                  {!isSidebarCollapsed && hrInboxUnreadCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">
+                      {hrInboxUnreadCount}
+                    </span>
+                  )}
+                </button>
+                {isSidebarCollapsed && (
+                  <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-[#09090b] border border-white/10 text-white font-mono text-xs shadow-2xl opacity-0 group-hover:opacity-100 pointer-events-none transition-all z-50 whitespace-nowrap">
+                    Email Inbox ({hrInboxUnreadCount})
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* ITEM 4: Company Email */}
             {(profile.email_access || profile.role === 'admin') && (
               <div className="relative group">
@@ -731,6 +768,7 @@ export const HRDashboard: React.FC<HRDashboardProps> = ({ initialUserData, onLog
             <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 shrink-0">
               {activeTab === 'overview' && <User className="w-4.5 h-4.5 sm:w-5 sm:h-5" />}
               {activeTab === 'profile' && <Sparkles className="w-4.5 h-4.5 sm:w-5 sm:h-5" />}
+              {activeTab === 'email-inbox' && <Inbox className="w-4.5 h-4.5 sm:w-5 sm:h-5" />}
               {activeTab === 'email' && <Mail className="w-4.5 h-4.5 sm:w-5 sm:h-5" />}
               {activeTab === 'notifications' && <Bell className="w-4.5 h-4.5 sm:w-5 sm:h-5" />}
               {activeTab === 'password' && <Key className="w-4.5 h-4.5 sm:w-5 sm:h-5" />}
@@ -740,6 +778,7 @@ export const HRDashboard: React.FC<HRDashboardProps> = ({ initialUserData, onLog
               <h1 className="text-xs sm:text-sm font-bold font-display text-white tracking-tight truncate">
                 {activeTab === 'overview' && 'HR Official Record & Overview'}
                 {activeTab === 'profile' && 'HR Secure Private Profile Editor'}
+                {activeTab === 'email-inbox' && 'Assigned HR Email Inbox & Sent Mail'}
                 {activeTab === 'email' && 'Brevo SMTP Company Email Dispatcher'}
                 {activeTab === 'notifications' && 'System Notification Center & Inbox'}
                 {activeTab === 'password' && 'HR Account Security & Password'}
@@ -941,6 +980,20 @@ export const HRDashboard: React.FC<HRDashboardProps> = ({ initialUserData, onLog
           {/* TAB 2: HR PRIVATE PROFILE */}
           {activeTab === 'profile' && (
             <SecurePrivateProfileEditor showToast={showToast} role="hr" />
+          )}
+
+          {/* TAB 2.5: SCOPED HR EMAIL INBOX */}
+          {activeTab === 'email-inbox' && (profile.email_access || profile.role === 'admin') && (
+            <AdminEmailInboxTab
+              addToast={(title, msg, type) =>
+                showToast(msg ? `${title}: ${msg}` : title, type === 'error' || type === 'warning' ? 'error' : 'success')
+              }
+              showConfirm={(title, message, onConfirm) => {
+                if (window.confirm(`${title}\n\n${message}`)) onConfirm();
+              }}
+              onUnreadCountChange={(count) => setHrInboxUnreadCount(count)}
+              userProfile={profile}
+            />
           )}
 
           {/* TAB 3: ENTERPRISE BREVO EMAIL SYSTEM */}

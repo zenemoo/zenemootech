@@ -37,11 +37,13 @@ import {
   Server,
   Users,
   Mail,
+  Inbox,
 } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 import { SecurePrivateProfileEditor } from './SecurePrivateProfileEditor';
 import { EnterpriseTeamDirectory } from './EnterpriseTeamDirectory';
 import { EnterpriseHREmailComposer } from './EnterpriseHREmailComposer';
+import { AdminEmailInboxTab } from './AdminEmailInboxTab';
 import { OpportunityCenterView } from './OpportunityCenterView';
 import { ZenemooDocumentationModal, ZenemooSupportPortalModal } from './ZenemooFooterModals';
 import { portalAuthApi, uploadApi, selfProfileApi, notificationApi, privateProfileApi } from '../services/api';
@@ -56,7 +58,8 @@ interface TeamDashboardProps {
 
 export const TeamDashboard: React.FC<TeamDashboardProps> = ({ initialUserData, onLogout }) => {
   const { logoUrl } = useActiveLogo();
-  const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'password' | 'notifications' | 'directory' | 'email' | 'opportunities'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'password' | 'notifications' | 'directory' | 'email-inbox' | 'email' | 'opportunities'>('overview');
+  const [teamInboxUnreadCount, setTeamInboxUnreadCount] = useState<number>(0);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isProfilePopoverOpen, setIsProfilePopoverOpen] = useState(false);
@@ -619,6 +622,48 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({ initialUserData, o
               )}
             </div>
 
+            {/* ITEM 3.8: Scoped Company Email Inbox */}
+            <div className="relative group">
+              <button
+                onClick={() => {
+                  setActiveTab('email-inbox');
+                  setIsMobileSidebarOpen(false);
+                }}
+                className={`w-full min-h-[42px] px-3 py-2 rounded-xl flex items-center transition-all cursor-pointer ${
+                  isSidebarCollapsed ? 'justify-center' : 'justify-between'
+                } ${
+                  activeTab === 'email-inbox'
+                    ? 'bg-cyan-500/10 text-cyan-300 font-bold border-l-2 border-cyan-400 shadow-lg'
+                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <div className="flex items-center gap-3 truncate">
+                  <Inbox className="w-4 h-4 text-cyan-400 shrink-0" />
+                  {!isSidebarCollapsed && <span className="truncate">Email Inbox</span>}
+                </div>
+                {!isSidebarCollapsed && (
+                  teamInboxUnreadCount > 0 ? (
+                    <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-[9px] font-bold">
+                      {teamInboxUnreadCount}
+                    </span>
+                  ) : (
+                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                      profile?.email_access
+                        ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
+                        : 'bg-white/5 text-slate-500 border border-white/10'
+                    }`}>
+                      {profile?.email_access ? 'Active' : 'Locked'}
+                    </span>
+                  )
+                )}
+              </button>
+              {isSidebarCollapsed && (
+                <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-[#09090b] border border-white/10 text-white font-mono text-xs shadow-2xl opacity-0 group-hover:opacity-100 pointer-events-none transition-all z-50 whitespace-nowrap">
+                  Email Inbox ({teamInboxUnreadCount})
+                </div>
+              )}
+            </div>
+
             {/* ITEM 4: Email Dispatcher */}
             <div className="relative group">
               <button
@@ -850,6 +895,8 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({ initialUserData, o
             <div className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 shrink-0">
               {activeTab === 'overview' && <User className="w-4.5 h-4.5 sm:w-5 sm:h-5" />}
               {activeTab === 'profile' && <Sparkles className="w-4.5 h-4.5 sm:w-5 sm:h-5" />}
+              {activeTab === 'email-inbox' && <Inbox className="w-4.5 h-4.5 sm:w-5 sm:h-5" />}
+              {activeTab === 'email' && <Mail className="w-4.5 h-4.5 sm:w-5 sm:h-5" />}
               {activeTab === 'notifications' && <Bell className="w-4.5 h-4.5 sm:w-5 sm:h-5" />}
               {activeTab === 'password' && <Key className="w-4.5 h-4.5 sm:w-5 sm:h-5" />}
             </div>
@@ -858,6 +905,8 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({ initialUserData, o
               <h1 className="text-xs sm:text-sm font-bold font-display text-white tracking-tight truncate">
                 {activeTab === 'overview' && 'Team Member Profile & Roster Record'}
                 {activeTab === 'profile' && 'Self-Service Secure Private Profile Editor'}
+                {activeTab === 'email-inbox' && 'Assigned Email Inbox & Sent Mail'}
+                {activeTab === 'email' && 'Company Email Dispatcher'}
                 {activeTab === 'notifications' && 'System Notification Center & Inbox'}
                 {activeTab === 'password' && 'Account Password & Security'}
               </h1>
@@ -1324,6 +1373,34 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({ initialUserData, o
           {/* TAB 5: ENTERPRISE TEAM DIRECTORY */}
           {activeTab === 'directory' && (
             <EnterpriseTeamDirectory userRole="team" showToast={showToast} />
+          )}
+
+          {/* TAB 5.5: SCOPED EMAIL INBOX */}
+          {activeTab === 'email-inbox' && (
+            profile?.email_access ? (
+              <AdminEmailInboxTab
+                addToast={(title, msg, type) =>
+                  showToast(msg ? `${title}: ${msg}` : title, type === 'error' || type === 'warning' ? 'error' : 'success')
+                }
+                showConfirm={(title, message, onConfirm) => {
+                  if (window.confirm(`${title}\n\n${message}`)) onConfirm();
+                }}
+                onUnreadCountChange={(count) => setTeamInboxUnreadCount(count)}
+                userProfile={profile}
+              />
+            ) : (
+              <div className="glass-panel p-8 rounded-3xl border border-white/10 space-y-6 text-center font-mono">
+                <div className="w-16 h-16 rounded-full bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mx-auto text-cyan-400">
+                  <Lock className="w-8 h-8" />
+                </div>
+                <div className="max-w-md mx-auto space-y-2">
+                  <h3 className="text-base font-bold text-white font-display">Assigned Email Inbox Locked</h3>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Your account does not currently have active <span className="text-cyan-300 font-bold">Company Email Access</span>. Ask your Administrator to enable email access and assign your mailbox(es).
+                  </p>
+                </div>
+              </div>
+            )
           )}
 
           {/* TAB 6: COMPANY EMAIL DISPATCHER */}
