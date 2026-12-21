@@ -549,7 +549,7 @@ export const ZENEMOO_SIGNATURE_CONFIG = {
   defaultPhone: '+91 98277 75230',
   defaultLocation: 'Odisha, India',
   confidentialityNotice:
-    'Confidentiality Notice: This email and any attachments are confidential and intended solely for the designated recipient. Unauthorized review, sharing, or reproduction is strictly prohibited.',
+    'This email and any attachments are confidential and intended solely for the designated recipient. Unauthorized review, sharing, or reproduction is strictly prohibited.',
 };
 
 /**
@@ -745,8 +745,8 @@ export function buildZenemooDesign1SignatureHtml(params: ZenemooDesign1Signature
     : ZENEMOO_SIGNATURE_CONFIG.companyLogoUrl;
   const avatarAlt = isFounderEmail ? displayName : `${displayCompany} Logo`;
   const avatarStyle = isFounderEmail
-    ? 'width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid #0891b2;display:block;'
-    : 'width:84px;height:84px;border-radius:50%;object-fit:contain;background-color:#ffffff;padding:6px;border:2px solid #0891b2;display:block;box-sizing:border-box;';
+    ? 'width:84px;height:84px;border-radius:50%;object-fit:cover;display:block;'
+    : 'width:84px;height:84px;border-radius:50%;object-fit:contain;background-color:#ffffff;padding:8px;border:1px solid #e2e8f0;display:block;box-sizing:border-box;';
 
   const closingHtml = includeClosing
     ? `<p style="margin:0 0 12px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13.5px;color:#334155;">Best Regards,</p>`
@@ -754,50 +754,21 @@ export function buildZenemooDesign1SignatureHtml(params: ZenemooDesign1Signature
 
   const disclaimerRow = includeDisclaimer
     ? `<tr>
-        <td colspan="3" style="padding-top:10px;border-top:1px solid #e2e8f0;">
-          <p style="margin:6px 0 0 0;font-size:10px;line-height:1.45;color:#94a3b8;">
-            <strong style="color:#64748b;">Confidentiality Notice:</strong> ${escapeSigHtml(ZENEMOO_SIGNATURE_CONFIG.confidentialityNotice)}
-          </p>
+        <td colspan="2" style="padding-top:12px;">
+          <div style="border-top:1px solid #e2e8f0;padding-top:8px;font-size:10.5px;line-height:1.45;color:#64748b;">
+            <strong style="color:#475569;">Confidentiality Notice:</strong> ${escapeSigHtml(ZENEMOO_SIGNATURE_CONFIG.confidentialityNotice)}
+          </div>
         </td>
       </tr>`
     : '';
 
-  return `<div class="zenemoo-email-signature" style="margin-top:20px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;max-width:640px;">
+  return `<div class="zenemoo-email-signature" style="margin-top:16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;max-width:600px;">
   ${closingHtml}
-  <table cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:608px;border-collapse:collapse;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
     <tr>
-      <td width="98" valign="top" style="width:98px;padding-right:14px;vertical-align:top;">
+      <td width="102" valign="top" style="width:102px;padding-right:16px;vertical-align:top;">
         <img src="${avatarSrc}" alt="${escapeSigHtml(avatarAlt)}" width="84" height="84" style="${avatarStyle}" />
-      </td>
-      <td width="2" style="width:2px;background-color:#0891b2;padding:0;font-size:1px;line-height:1px;">&nbsp;</td>
-      <td valign="top" style="padding-left:16px;vertical-align:top;">
-        <div style="font-size:15.5px;font-weight:700;color:#0f172a;line-height:1.25;">${escapeSigHtml(displayName)}</div>
-        <div style="font-size:12.5px;color:#475569;margin-top:2px;margin-bottom:8px;">
-          ${escapeSigHtml(displayRole)} &nbsp;|&nbsp; <strong style="color:#0891b2;">${escapeSigHtml(displayCompany)}</strong>
-        </div>
-        <table cellpadding="0" cellspacing="0" border="0" style="font-size:12px;color:#334155;line-height:1.55;border-collapse:collapse;">
-          <tr>
-            <td style="padding-right:7px;color:#0891b2;font-weight:700;">&#9742;</td>
-            <td><a href="tel:${escapeSigHtml(displayPhone.replace(/\s+/g, ''))}" style="color:#334155;text-decoration:none;">${escapeSigHtml(displayPhone)}</a></td>
-          </tr>
-          <tr>
-            <td style="padding-right:7px;color:#0891b2;font-weight:700;">&#9993;</td>
-            <td><a href="mailto:${escapeSigHtml(cleanEmail)}" style="color:#0284c7;text-decoration:none;">${escapeSigHtml(cleanEmail)}</a></td>
-          </tr>
-          <tr>
-            <td style="padding-right:7px;color:#0891b2;font-weight:700;">&#127760;</td>
-            <td><a href="${ZENEMOO_SIGNATURE_CONFIG.websiteUrl}" target="_blank" rel="noopener noreferrer" style="color:#0284c7;text-decoration:none;">${ZENEMOO_SIGNATURE_CONFIG.websiteDisplay}</a></td>
-          </tr>
-          <tr>
-            <td style="padding-right:7px;color:#e11d48;font-weight:700;">&#128205;</td>
-            <td style="color:#334155;">${escapeSigHtml(displayLocation)}</td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-    <tr>
-      <td colspan="3" style="padding-top:10px;padding-bottom:10px;">
-        <table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+        <table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:8px;">
           <tr>
             <td style="padding-right:6px;">
               <a href="${ZENEMOO_SIGNATURE_CONFIG.linkedinUrl}" target="_blank" rel="noopener noreferrer" title="LinkedIn" style="display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background-color:#0891b2;color:#ffffff;font-weight:700;font-size:11px;font-family:Arial,sans-serif;text-decoration:none;">in</a>
@@ -808,6 +779,30 @@ export function buildZenemooDesign1SignatureHtml(params: ZenemooDesign1Signature
             <td>
               <a href="${ZENEMOO_SIGNATURE_CONFIG.websiteUrl}" target="_blank" rel="noopener noreferrer" title="Website" style="display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background-color:#0284c7;color:#ffffff;font-weight:700;font-size:11px;font-family:Arial,sans-serif;text-decoration:none;">&#127760;</a>
             </td>
+          </tr>
+        </table>
+      </td>
+      <td valign="top" style="vertical-align:top;">
+        <div style="font-size:15px;font-weight:700;color:#0891b2;line-height:1.25;">${escapeSigHtml(displayName)}</div>
+        <div style="font-size:12.5px;color:#334155;margin-top:2px;margin-bottom:8px;">
+          ${escapeSigHtml(displayRole)} &nbsp;|&nbsp; <strong style="color:#0f172a;">${escapeSigHtml(displayCompany)}</strong>
+        </div>
+        <table cellpadding="0" cellspacing="0" border="0" style="font-size:12px;color:#334155;line-height:1.6;border-collapse:collapse;">
+          <tr>
+            <td width="18" style="width:18px;padding-right:6px;color:#475569;font-size:12px;">&#9742;</td>
+            <td><a href="tel:${escapeSigHtml(displayPhone.replace(/\s+/g, ''))}" style="color:#334155;text-decoration:none;">${escapeSigHtml(displayPhone)}</a></td>
+          </tr>
+          <tr>
+            <td width="18" style="width:18px;padding-right:6px;color:#0284c7;font-size:12px;">&#9993;</td>
+            <td><a href="mailto:${escapeSigHtml(cleanEmail)}" style="color:#0284c7;text-decoration:underline;">${escapeSigHtml(cleanEmail)}</a></td>
+          </tr>
+          <tr>
+            <td width="18" style="width:18px;padding-right:6px;color:#0284c7;font-size:12px;">&#127760;</td>
+            <td><a href="${ZENEMOO_SIGNATURE_CONFIG.websiteUrl}" target="_blank" rel="noopener noreferrer" style="color:#0284c7;text-decoration:underline;">${ZENEMOO_SIGNATURE_CONFIG.websiteDisplay}</a></td>
+          </tr>
+          <tr>
+            <td width="18" style="width:18px;padding-right:6px;color:#e11d48;font-size:12px;">&#128205;</td>
+            <td style="color:#334155;">${escapeSigHtml(displayLocation)}</td>
           </tr>
         </table>
       </td>

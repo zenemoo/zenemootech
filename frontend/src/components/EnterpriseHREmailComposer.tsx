@@ -1211,11 +1211,20 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
     });
   };
 
+  const stripLegacySignatures = (html: string): string => {
+    if (!html) return '';
+    return html
+      .replace(/(?:<br\s*\/?>\s*)*<div[^>]*class=["'][^"']*zenemoo-email-signature[^"']*["'][^>]*>[\s\S]*$/i, '')
+      .replace(/(?:<br\s*\/?>\s*)*<div[^>]*style=["'][^"']*border-top:\s*1px\s+solid\s+#e2e8f0[^"']*["'][^>]*>[\s\S]*?Zenemoo AI Solutions\s*\|\s*<a[^>]*zenemoo\.in[\s\S]*?<\/div>/gi, '')
+      .trim();
+  };
+
   const appendDesign1SignatureIfMissing = (html: string, senderEmail: string): string => {
     if (!autoAttachSignature) return html;
     if (!html || html.includes('zenemoo-email-signature')) return html;
-    const needClosing = !bodyEndsWithSalutation(html);
-    return `${html}${buildSenderDesign1SignatureHtml(senderEmail, needClosing)}`;
+    const cleaned = stripLegacySignatures(html);
+    const needClosing = !bodyEndsWithSalutation(cleaned);
+    return `${cleaned}${buildSenderDesign1SignatureHtml(senderEmail, needClosing)}`;
   };
 
   const handleApplyTemplate = (template: HRTemplate) => {
@@ -1254,7 +1263,7 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
     const sig = getSignatureForSender(selectedSender);
     if (!sig) return;
     const baseHtml = editorRef.current ? editorRef.current.innerHTML : htmlContent;
-    const cleanedBase = baseHtml.replace(/<div[^>]*class=["'][^"']*zenemoo-email-signature[^"']*["'][^>]*>[\s\S]*$/i, '').trim();
+    const cleanedBase = stripLegacySignatures(baseHtml);
     const sigHtml = buildSenderDesign1SignatureHtml(selectedSender, !bodyEndsWithSalutation(cleanedBase));
     const nextHtml = `${cleanedBase}${sigHtml}`;
     setHtmlContent(nextHtml);
@@ -2298,7 +2307,7 @@ ${customPara}
               saveSelection();
             }}
             style={{ minHeight: '220px', lineHeight: '1.6' }}
-            className="w-full min-h-[180px] sm:min-h-[220px] max-h-[380px] overflow-y-auto p-3.5 sm:p-4 rounded-b-2xl bg-white/[0.03] border border-white/10 text-white font-sans text-xs sm:text-sm focus:outline-none focus:border-cyan-400 leading-relaxed overflow-x-hidden [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-2 [&_li]:my-1 [&_li]:leading-relaxed [&_a]:text-sky-400 [&_a]:underline [&_a]:hover:text-sky-300 [&_a]:cursor-pointer [&_a]:font-medium [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-white [&_h2]:my-2 [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-white [&_h3]:my-2 [&_p]:my-1.5 [&_blockquote]:border-l-4 [&_blockquote]:border-cyan-500 [&_blockquote]:pl-3 [&_blockquote]:text-slate-300 [&_blockquote]:my-2 [&_blockquote]:italic"
+            className="w-full min-h-[180px] sm:min-h-[220px] max-h-[380px] overflow-y-auto p-3.5 sm:p-4 rounded-b-2xl bg-white/[0.03] border border-white/10 text-white font-sans text-xs sm:text-sm focus:outline-none focus:border-cyan-400 leading-relaxed overflow-x-hidden [&_.zenemoo-email-signature]:bg-white [&_.zenemoo-email-signature]:rounded-xl [&_.zenemoo-email-signature]:p-4 [&_.zenemoo-email-signature]:mt-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-2 [&_li]:my-1 [&_li]:leading-relaxed [&_a]:text-sky-400 [&_a]:underline [&_a]:hover:text-sky-300 [&_a]:cursor-pointer [&_a]:font-medium [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-white [&_h2]:my-2 [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-white [&_h3]:my-2 [&_p]:my-1.5 [&_blockquote]:border-l-4 [&_blockquote]:border-cyan-500 [&_blockquote]:pl-3 [&_blockquote]:text-slate-300 [&_blockquote]:my-2 [&_blockquote]:italic"
           />
         </div>
 

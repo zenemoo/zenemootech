@@ -1741,7 +1741,7 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
               if (!sigPreviewHtml) return null;
               return (
                 <div
-                  className="overflow-x-auto rounded-xl"
+                  className="overflow-x-auto rounded-xl bg-white p-3.5 sm:p-4 border border-slate-200/80 shadow-sm [&_.zenemoo-email-signature]:!mt-0"
                   dangerouslySetInnerHTML={{ __html: sigPreviewHtml }}
                 />
               );
