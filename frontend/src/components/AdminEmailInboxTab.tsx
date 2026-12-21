@@ -142,6 +142,8 @@ const EMAIL_RENDERER_STYLES = `
   }
   .zenemoo-email-renderer img {
     max-width: 100% !important;
+  }
+  .zenemoo-email-renderer img:not(.zenemoo-email-signature img) {
     height: auto !important;
     object-fit: contain !important;
   }

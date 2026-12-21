@@ -722,8 +722,8 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
         initSubject = effectiveMode === 'forward' ? formatForwardSubject(rawSub) : formatReplySubject(rawSub);
       }
 
-      const defaultSig = getSignatureForSender(initFrom);
-      const initSigText = defaultSig ? defaultSig.signatureText : '';
+      const defaultSig = getSignatureForSender(initFrom, 'auto', userProfile);
+      const initSigText = defaultSig ? (defaultSig.htmlSignatureText || defaultSig.signatureText) : '';
 
       // Prepare original attachments in forward mode
       let initAttachments: AttachmentFileItem[] = [];
@@ -861,18 +861,18 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
   };
 
   const handleSignatureChange = (newSigId: string) => {
-    const targetSig = getSignatureForSender(fromSender, newSigId);
-    const newSigText = targetSig ? targetSig.signatureText : '';
+    const targetSig = getSignatureForSender(fromSender, newSigId, userProfile);
+    const newSigVal = targetSig ? (targetSig.htmlSignatureText || targetSig.signatureText) : '';
     setSelectedSignatureId(newSigId);
-    setAppliedSignatureText(newSigText);
+    setAppliedSignatureText(newSigVal);
   };
 
   const handleFromSenderChange = (newSender: string) => {
     setFromSender(newSender);
     if (selectedSignatureId === 'auto') {
-      const targetSig = getSignatureForSender(newSender);
-      const newSigText = targetSig ? targetSig.signatureText : '';
-      setAppliedSignatureText(newSigText);
+      const targetSig = getSignatureForSender(newSender, 'auto', userProfile);
+      const newSigVal = targetSig ? (targetSig.htmlSignatureText || targetSig.signatureText) : '';
+      setAppliedSignatureText(newSigVal);
     }
   };
 
@@ -1034,10 +1034,19 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
         })
       : '';
 
-    // Signature formatting
-    const signatureHtml = appliedSignatureText
-      ? `<div style="margin-top: 24px; padding-top: 12px; border-top: 1px solid #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 13px; color: #475569; white-space: pre-line;">${escapeHtml(appliedSignatureText)}</div>`
-      : '';
+    // Signature formatting (Design 1 HTML table signature; falls back cleanly to escaped text if plain string)
+    const activeSignatureObj =
+      selectedSignatureId === 'none'
+        ? null
+        : getSignatureForSender(fromSender, selectedSignatureId, userProfile);
+    const signatureHtml =
+      selectedSignatureId === 'none'
+        ? ''
+        : activeSignatureObj?.htmlSignatureText
+        ? activeSignatureObj.htmlSignatureText
+        : appliedSignatureText
+        ? `<div style="margin-top: 24px; padding-top: 12px; border-top: 1px solid #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 13px; color: #475569; white-space: pre-line;">${escapeHtml(appliedSignatureText)}</div>`
+        : '';
 
     let fullHtml = '';
     if ((effectiveMode === 'reply' || effectiveMode === 'replyAll') && originalEmail) {
@@ -1706,18 +1715,18 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
             />
           </div>
 
-          {/* SENDER SIGNATURE SELECTOR & PREVIEW */}
-          <div className="p-3 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2">
-            <div className="flex items-center justify-between">
+          {/* SENDER SIGNATURE SELECTOR & LIVE DESIGN 1 PREVIEW */}
+          <div className="p-3 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-slate-400 text-xs flex items-center gap-1.5">
-                <Check className="w-3.5 h-3.5 text-cyan-400" /> Signature:
+                <Check className="w-3.5 h-3.5 text-cyan-400" /> Signature (Design 1):
               </span>
               <select
                 value={selectedSignatureId}
                 onChange={(e) => handleSignatureChange(e.target.value)}
-                className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-cyan-300 text-xs focus:outline-none cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-cyan-300 text-xs focus:outline-none cursor-pointer max-w-full"
               >
-                <option value="auto" className="bg-[#0b0f19] text-white">● Auto (Sender Default)</option>
+                <option value="auto" className="bg-[#0b0f19] text-white">● Auto ({fromSender || 'Sender Default'})</option>
                 {SIGNATURE_PRESETS.map((s) => (
                   <option key={s.id} value={s.id} className="bg-[#0b0f19] text-white">
                     {s.name}
@@ -1726,11 +1735,17 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
                 <option value="none" className="bg-[#0b0f19] text-slate-400">No Signature</option>
               </select>
             </div>
-            {appliedSignatureText && selectedSignatureId !== 'none' && (
-              <div className="text-[11px] text-slate-400 font-mono whitespace-pre-line pl-2 border-l-2 border-cyan-500/30">
-                {appliedSignatureText}
-              </div>
-            )}
+            {selectedSignatureId !== 'none' && (() => {
+              const sigPreviewObj = getSignatureForSender(fromSender, selectedSignatureId, userProfile);
+              const sigPreviewHtml = sigPreviewObj?.htmlSignatureText || '';
+              if (!sigPreviewHtml) return null;
+              return (
+                <div
+                  className="overflow-x-auto rounded-xl"
+                  dangerouslySetInnerHTML={{ __html: sigPreviewHtml }}
+                />
+              );
+            })()}
           </div>
 
           {/* GMAIL / OUTLOOK STYLE FORWARDED EMAIL PREVIEW CARD */}

@@ -336,14 +336,19 @@ export function normalizeEmailBody(bodyText?: string, bodyHtml?: string): Normal
           }
         });
 
-        // Make all images responsive with lazy loading & safe styling
+        // Make content images responsive cleanly while preserving circular signature avatar geometry
         const images = doc.querySelectorAll('img');
         images.forEach((img) => {
+          const isSignatureImg =
+            Boolean(img.closest('.zenemoo-email-signature')) ||
+            img.style.borderRadius === '50%';
           img.style.maxWidth = '100%';
-          img.style.height = 'auto';
-          img.style.objectFit = 'contain';
+          if (!isSignatureImg) {
+            img.style.height = 'auto';
+            img.style.objectFit = 'contain';
+            img.classList.add('rounded-lg', 'my-2', 'max-w-full');
+          }
           img.setAttribute('loading', 'lazy');
-          img.classList.add('rounded-lg', 'my-2', 'max-w-full');
           // Graceful fallback for broken images
           img.setAttribute('onerror', "this.onerror=null;this.style.opacity='0.4';this.style.maxHeight='80px';");
         });
@@ -421,12 +426,10 @@ export function normalizeEmailBody(bodyText?: string, bodyHtml?: string): Normal
           }
         });
 
-        // Wrap tables in responsive horizontal scroll wrappers
+        // Keep tables responsive without breaking horizontal multi-column table cells
         const tables = doc.querySelectorAll('table');
         tables.forEach((table) => {
           table.style.maxWidth = '100%';
-          table.style.display = 'block';
-          table.style.overflowX = 'auto';
         });
 
         return {
@@ -532,12 +535,35 @@ export function formatForwardSubject(rawSubject?: string): string {
 }
 
 /**
+ * Official Zenemoo Brand, Logo & Footer Social Constants for Email Signatures
+ */
+export const ZENEMOO_SIGNATURE_CONFIG = {
+  founderEmail: 'prem@zenemoo.in',
+  founderPhotoUrl: 'https://www.zenemoo.in/assets/founder-prem.jpg',
+  companyLogoUrl: 'https://www.zenemoo.in/assets/logo-email.png',
+  companyName: 'Zenemoo AI Solutions',
+  websiteUrl: 'https://www.zenemoo.in',
+  websiteDisplay: 'www.zenemoo.in',
+  linkedinUrl: 'https://www.linkedin.com/company/zenemoo/',
+  xUrl: 'https://x.com/zenemooofficial',
+  defaultPhone: '+91 98277 75230',
+  defaultLocation: 'Odisha, India',
+  confidentialityNotice:
+    'Confidentiality Notice: This email and any attachments are confidential and intended solely for the designated recipient. Unauthorized review, sharing, or reproduction is strictly prohibited.',
+};
+
+/**
  * Verified Sender Signatures Configured in Zenemoo Application
  */
 export interface EmailSignatureOption {
   id: string;
   name: string;
   senderEmail: string;
+  displayName?: string;
+  designation?: string;
+  company?: string;
+  phone?: string;
+  location?: string;
   signatureText: string;
   htmlSignatureText?: string;
 }
@@ -547,6 +573,11 @@ export const SIGNATURE_PRESETS: EmailSignatureOption[] = [
     id: 'contact',
     name: 'Zenemoo Business Team',
     senderEmail: 'contact@zenemoo.in',
+    displayName: 'Zenemoo Business Operations',
+    designation: 'Enterprise Client & Partnership Desk',
+    company: 'Zenemoo AI Solutions',
+    phone: '+91 98277 75230',
+    location: 'Odisha, India',
     signatureText: `Best regards,
 Zenemoo Business Operations
 Zenemoo Enterprise AI Language & Data Solutions
@@ -557,9 +588,14 @@ www.zenemoo.in`,
     id: 'prem',
     name: 'Prem Prasad Pradhan (Founder & CEO)',
     senderEmail: 'prem@zenemoo.in',
+    displayName: 'Prem Prasad Pradhan',
+    designation: 'Founder & CEO',
+    company: 'Zenemoo AI Solutions',
+    phone: '+91 98277 75230',
+    location: 'Odisha, India',
     signatureText: `Best regards,
 Prem Prasad Pradhan
-Founder & CEO | Zenemoo Data Solutions
+Founder & CEO | Zenemoo AI Solutions
 prem@zenemoo.in
 www.zenemoo.in`,
   },
@@ -567,6 +603,11 @@ www.zenemoo.in`,
     id: 'support',
     name: 'Zenemoo Customer Support',
     senderEmail: 'support@zenemoo.in',
+    displayName: 'Zenemoo Support Team',
+    designation: 'Enterprise Customer Operations',
+    company: 'Zenemoo AI Solutions',
+    phone: '+91 98277 75230',
+    location: 'Odisha, India',
     signatureText: `Best regards,
 Zenemoo Customer Support Team
 Client Partner Operations
@@ -577,6 +618,11 @@ www.zenemoo.in`,
     id: 'sangita',
     name: 'Sangita Sahoo (HR & QA Lead)',
     senderEmail: 'sangita@zenemoo.in',
+    displayName: 'Sangita Sahoo',
+    designation: 'HR & Quality Assurance Lead',
+    company: 'Zenemoo AI Solutions',
+    phone: '+91 98277 75230',
+    location: 'Odisha, India',
     signatureText: `Best regards,
 Sangita Sahoo
 HR & Quality Assurance Lead
@@ -587,54 +633,292 @@ www.zenemoo.in`,
     id: 'hemanta',
     name: 'Hemanta Kumar Sahu (Tech Ops)',
     senderEmail: 'hemanta@zenemoo.in',
+    displayName: 'Hemanta Kumar Sahu',
+    designation: 'Technical Operations Lead',
+    company: 'Zenemoo AI Solutions',
+    phone: '+91 98277 75230',
+    location: 'Odisha, India',
     signatureText: `Best regards,
 Hemanta Kumar Sahu
-Technical Operations
+Technical Operations Lead
 hemanta@zenemoo.in
+www.zenemoo.in`,
+  },
+  {
+    id: 'hr',
+    name: 'Zenemoo HR & Talent Team',
+    senderEmail: 'hr@zenemoo.in',
+    displayName: 'Zenemoo HR Team',
+    designation: 'Human Resources & Talent Operations',
+    company: 'Zenemoo AI Solutions',
+    phone: '+91 98277 75230',
+    location: 'Odisha, India',
+    signatureText: `Best regards,
+Zenemoo HR Team
+Human Resources & Talent Operations
+hr@zenemoo.in
+www.zenemoo.in`,
+  },
+  {
+    id: 'careers',
+    name: 'Zenemoo Careers Desk',
+    senderEmail: 'careers@zenemoo.in',
+    displayName: 'Zenemoo Talent Acquisition',
+    designation: 'Careers & Hiring Operations',
+    company: 'Zenemoo AI Solutions',
+    phone: '+91 98277 75230',
+    location: 'Odisha, India',
+    signatureText: `Best regards,
+Zenemoo Talent Acquisition
+Careers & Hiring Operations
+careers@zenemoo.in
 www.zenemoo.in`,
   },
   {
     id: 'info',
     name: 'Zenemoo Information Desk',
     senderEmail: 'info@zenemoo.in',
+    displayName: 'Zenemoo Information Desk',
+    designation: 'Corporate & AI Data Inquiries',
+    company: 'Zenemoo AI Solutions',
+    phone: '+91 98277 75230',
+    location: 'Odisha, India',
     signatureText: `Best regards,
 Zenemoo Information Desk
 info@zenemoo.in
 www.zenemoo.in`,
   },
+  {
+    id: 'noreply',
+    name: 'Zenemoo Platform Systems',
+    senderEmail: 'noreply@zenemoo.in',
+    displayName: 'Zenemoo Platform Team',
+    designation: 'Automated Systems & Operations',
+    company: 'Zenemoo AI Solutions',
+    phone: '+91 98277 75230',
+    location: 'Odisha, India',
+    signatureText: `Best regards,
+Zenemoo Platform Team
+noreply@zenemoo.in
+www.zenemoo.in`,
+  },
 ];
 
+function escapeSigHtml(str: string): string {
+  return (str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export interface ZenemooDesign1SignatureParams {
+  name?: string;
+  designation?: string;
+  company?: string;
+  email: string;
+  phone?: string;
+  location?: string;
+  includeClosing?: boolean;
+  includeDisclaimer?: boolean;
+}
+
 /**
- * Get signature text for selected sender email
+ * Design 1 — Executive Portrait & Social Pills HTML Email Signature (Table-Based, Outlook/Gmail/Dark-Safe).
+ * Rule: Circular photo of Prem ONLY for `prem@zenemoo.in`; ALL other emails use the Zenemoo logo in the same circular frame.
+ * LinkedIn, X, and Website pills use the exact Footer official URLs across all emails.
  */
-export function getSignatureForSender(senderEmail: string, signatureId?: string): EmailSignatureOption | null {
+export function buildZenemooDesign1SignatureHtml(params: ZenemooDesign1SignatureParams): string {
+  const cleanEmail = (params.email || 'contact@zenemoo.in').trim().toLowerCase();
+  const isFounderEmail = cleanEmail === ZENEMOO_SIGNATURE_CONFIG.founderEmail;
+
+  const displayName = (params.name || '').trim() || (isFounderEmail ? 'Prem Prasad Pradhan' : 'Zenemoo Team');
+  const displayRole = (params.designation || '').trim() || (isFounderEmail ? 'Founder & CEO' : 'Enterprise Operations');
+  const displayCompany = (params.company || '').trim() || ZENEMOO_SIGNATURE_CONFIG.companyName;
+  const displayPhone = (params.phone || '').trim() || ZENEMOO_SIGNATURE_CONFIG.defaultPhone;
+  const displayLocation = (params.location || '').trim() || ZENEMOO_SIGNATURE_CONFIG.defaultLocation;
+  const includeClosing = params.includeClosing !== false;
+  const includeDisclaimer = params.includeDisclaimer !== false;
+
+  const avatarSrc = isFounderEmail
+    ? ZENEMOO_SIGNATURE_CONFIG.founderPhotoUrl
+    : ZENEMOO_SIGNATURE_CONFIG.companyLogoUrl;
+  const avatarAlt = isFounderEmail ? displayName : `${displayCompany} Logo`;
+  const avatarStyle = isFounderEmail
+    ? 'width:84px;height:84px;border-radius:50%;object-fit:cover;border:2px solid #0891b2;display:block;'
+    : 'width:84px;height:84px;border-radius:50%;object-fit:contain;background-color:#ffffff;padding:6px;border:2px solid #0891b2;display:block;box-sizing:border-box;';
+
+  const closingHtml = includeClosing
+    ? `<p style="margin:0 0 12px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13.5px;color:#334155;">Best Regards,</p>`
+    : '';
+
+  const disclaimerRow = includeDisclaimer
+    ? `<tr>
+        <td colspan="3" style="padding-top:10px;border-top:1px solid #e2e8f0;">
+          <p style="margin:6px 0 0 0;font-size:10px;line-height:1.45;color:#94a3b8;">
+            <strong style="color:#64748b;">Confidentiality Notice:</strong> ${escapeSigHtml(ZENEMOO_SIGNATURE_CONFIG.confidentialityNotice)}
+          </p>
+        </td>
+      </tr>`
+    : '';
+
+  return `<div class="zenemoo-email-signature" style="margin-top:20px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;max-width:640px;">
+  ${closingHtml}
+  <table cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:608px;border-collapse:collapse;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <tr>
+      <td width="98" valign="top" style="width:98px;padding-right:14px;vertical-align:top;">
+        <img src="${avatarSrc}" alt="${escapeSigHtml(avatarAlt)}" width="84" height="84" style="${avatarStyle}" />
+      </td>
+      <td width="2" style="width:2px;background-color:#0891b2;padding:0;font-size:1px;line-height:1px;">&nbsp;</td>
+      <td valign="top" style="padding-left:16px;vertical-align:top;">
+        <div style="font-size:15.5px;font-weight:700;color:#0f172a;line-height:1.25;">${escapeSigHtml(displayName)}</div>
+        <div style="font-size:12.5px;color:#475569;margin-top:2px;margin-bottom:8px;">
+          ${escapeSigHtml(displayRole)} &nbsp;|&nbsp; <strong style="color:#0891b2;">${escapeSigHtml(displayCompany)}</strong>
+        </div>
+        <table cellpadding="0" cellspacing="0" border="0" style="font-size:12px;color:#334155;line-height:1.55;border-collapse:collapse;">
+          <tr>
+            <td style="padding-right:7px;color:#0891b2;font-weight:700;">&#9742;</td>
+            <td><a href="tel:${escapeSigHtml(displayPhone.replace(/\s+/g, ''))}" style="color:#334155;text-decoration:none;">${escapeSigHtml(displayPhone)}</a></td>
+          </tr>
+          <tr>
+            <td style="padding-right:7px;color:#0891b2;font-weight:700;">&#9993;</td>
+            <td><a href="mailto:${escapeSigHtml(cleanEmail)}" style="color:#0284c7;text-decoration:none;">${escapeSigHtml(cleanEmail)}</a></td>
+          </tr>
+          <tr>
+            <td style="padding-right:7px;color:#0891b2;font-weight:700;">&#127760;</td>
+            <td><a href="${ZENEMOO_SIGNATURE_CONFIG.websiteUrl}" target="_blank" rel="noopener noreferrer" style="color:#0284c7;text-decoration:none;">${ZENEMOO_SIGNATURE_CONFIG.websiteDisplay}</a></td>
+          </tr>
+          <tr>
+            <td style="padding-right:7px;color:#e11d48;font-weight:700;">&#128205;</td>
+            <td style="color:#334155;">${escapeSigHtml(displayLocation)}</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="padding-top:10px;padding-bottom:10px;">
+        <table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+          <tr>
+            <td style="padding-right:6px;">
+              <a href="${ZENEMOO_SIGNATURE_CONFIG.linkedinUrl}" target="_blank" rel="noopener noreferrer" title="LinkedIn" style="display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background-color:#0891b2;color:#ffffff;font-weight:700;font-size:11px;font-family:Arial,sans-serif;text-decoration:none;">in</a>
+            </td>
+            <td style="padding-right:6px;">
+              <a href="${ZENEMOO_SIGNATURE_CONFIG.xUrl}" target="_blank" rel="noopener noreferrer" title="X (Twitter)" style="display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background-color:#0f172a;color:#ffffff;font-weight:700;font-size:11px;font-family:Arial,sans-serif;text-decoration:none;">&#120143;</a>
+            </td>
+            <td>
+              <a href="${ZENEMOO_SIGNATURE_CONFIG.websiteUrl}" target="_blank" rel="noopener noreferrer" title="Website" style="display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background-color:#0284c7;color:#ffffff;font-weight:700;font-size:11px;font-family:Arial,sans-serif;text-decoration:none;">&#127760;</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    ${disclaimerRow}
+  </table>
+</div>`;
+}
+
+/**
+ * Get structured signature option + Design 1 HTML for selected sender email
+ */
+export function getSignatureForSender(
+  senderEmail: string,
+  signatureId?: string,
+  profileHint?: { name?: string; designation?: string; department?: string; email?: string; phone?: string; location?: string }
+): EmailSignatureOption | null {
   if (signatureId === 'none') return null;
 
-  if (signatureId && signatureId !== 'auto') {
-    const found = SIGNATURE_PRESETS.find((s) => s.id === signatureId);
-    if (found) return found;
+  let chosen: EmailSignatureOption | null = null;
+
+  if (signatureId && signatureId !== 'auto' && signatureId !== 'custom') {
+    chosen = SIGNATURE_PRESETS.find((s) => s.id === signatureId) || null;
   }
 
   // Check saved custom admin signature in localStorage
-  if (typeof window !== 'undefined') {
+  if (!chosen && typeof window !== 'undefined' && signatureId === 'custom') {
     try {
       const saved = localStorage.getItem('zenemoo_admin_ai_signature');
-      if (saved && signatureId === 'custom') {
+      if (saved) {
         const parsed = JSON.parse(saved);
-        return {
+        const effEmail = (parsed.email || senderEmail || 'contact@zenemoo.in').trim().toLowerCase();
+        chosen = {
           id: 'custom',
           name: parsed.name || 'Admin Signature',
-          senderEmail: parsed.email || senderEmail,
-          signatureText: `Best regards,\n${parsed.name || ''}\n${parsed.designation || ''} ${parsed.company || 'Zenemoo'}\n${parsed.email || senderEmail}\n${parsed.website || 'www.zenemoo.in'}`,
+          senderEmail: effEmail,
+          displayName: parsed.name || 'Zenemoo Team',
+          designation: parsed.designation || 'Operations',
+          company: parsed.company || ZENEMOO_SIGNATURE_CONFIG.companyName,
+          phone: parsed.phone || ZENEMOO_SIGNATURE_CONFIG.defaultPhone,
+          location: parsed.location || ZENEMOO_SIGNATURE_CONFIG.defaultLocation,
+          signatureText: `Best regards,\n${parsed.name || ''}\n${parsed.designation || ''} | ${parsed.company || ZENEMOO_SIGNATURE_CONFIG.companyName}\n${effEmail}\n${parsed.website || ZENEMOO_SIGNATURE_CONFIG.websiteDisplay}`,
         };
       }
     } catch (_) {}
   }
 
-  // Match by sender email
   const cleanEmail = (senderEmail || '').toLowerCase().trim();
-  const matched = SIGNATURE_PRESETS.find((s) => s.senderEmail.toLowerCase() === cleanEmail);
-  return matched || SIGNATURE_PRESETS[0];
+
+  // Exact match in verified presets
+  if (!chosen && cleanEmail) {
+    chosen = SIGNATURE_PRESETS.find((s) => s.senderEmail.toLowerCase() === cleanEmail) || null;
+  }
+
+  // Match caller profile if it matches the selected sender
+  if (!chosen && cleanEmail && profileHint?.email && profileHint.email.toLowerCase().trim() === cleanEmail) {
+    chosen = {
+      id: `profile_${cleanEmail}`,
+      name: `${profileHint.name || cleanEmail} (${cleanEmail})`,
+      senderEmail: cleanEmail,
+      displayName: profileHint.name || cleanEmail.split('@')[0],
+      designation: profileHint.designation || profileHint.department || 'Zenemoo Team',
+      company: ZENEMOO_SIGNATURE_CONFIG.companyName,
+      phone: profileHint.phone || ZENEMOO_SIGNATURE_CONFIG.defaultPhone,
+      location: profileHint.location || ZENEMOO_SIGNATURE_CONFIG.defaultLocation,
+      signatureText: `Best regards,\n${profileHint.name || ''}\n${profileHint.designation || 'Zenemoo Team'} | Zenemoo AI Solutions\n${cleanEmail}\nwww.zenemoo.in`,
+    };
+  }
+
+  // Dynamic fallback for any custom @zenemoo.in / team sender address
+  if (!chosen && cleanEmail) {
+    const localPart = cleanEmail.split('@')[0] || 'team';
+    const formattedName = localPart
+      .replace(/[._-]+/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+      .trim();
+    const fallbackName = formattedName ? `${formattedName} — Zenemoo` : 'Zenemoo Team';
+    chosen = {
+      id: `dynamic_${cleanEmail}`,
+      name: fallbackName,
+      senderEmail: cleanEmail,
+      displayName: formattedName || 'Zenemoo Team',
+      designation: 'Enterprise Operations',
+      company: ZENEMOO_SIGNATURE_CONFIG.companyName,
+      phone: ZENEMOO_SIGNATURE_CONFIG.defaultPhone,
+      location: ZENEMOO_SIGNATURE_CONFIG.defaultLocation,
+      signatureText: `Best regards,\n${formattedName || 'Zenemoo Team'}\nZenemoo AI Solutions\n${cleanEmail}\nwww.zenemoo.in`,
+    };
+  }
+
+  if (!chosen) {
+    chosen = SIGNATURE_PRESETS[0];
+  }
+
+  const effectiveEmail =
+    signatureId && signatureId !== 'auto'
+      ? chosen.senderEmail
+      : cleanEmail || chosen.senderEmail;
+
+  return {
+    ...chosen,
+    senderEmail: effectiveEmail,
+    htmlSignatureText: buildZenemooDesign1SignatureHtml({
+      name: chosen.displayName || chosen.name,
+      designation: chosen.designation,
+      company: chosen.company,
+      email: effectiveEmail,
+      phone: chosen.phone,
+      location: chosen.location,
+    }),
+  };
 }
 
 /**

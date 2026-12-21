@@ -64,6 +64,10 @@ import {
 import DOMPurify from 'dompurify';
 import { HtmlEmailBuilderModal } from './HtmlEmailBuilderModal';
 import {
+  buildZenemooDesign1SignatureHtml,
+  getSignatureForSender as resolveSharedSignaturePreset,
+} from '../utils/emailEncodingHelper';
+import {
   searchContacts,
   recordRecentRecipient,
   seedContactsFromList,
@@ -351,6 +355,7 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
 
   // 5. Signature State
   const [selectedSignatureId, setSelectedSignatureId] = useState<string>('support');
+  const [autoAttachSignature, setAutoAttachSignature] = useState<boolean>(true);
   const [templateCompanyName, setTemplateCompanyName] = useState<string>('');
 
   // 6. UI Modals
@@ -521,7 +526,8 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
       return;
     }
 
-    const currentContent = formatEmailHtmlForOutbox(editorRef.current ? editorRef.current.innerHTML : htmlContent);
+    const baseScheduledHtml = formatEmailHtmlForOutbox(editorRef.current ? editorRef.current.innerHTML : htmlContent);
+    const currentContent = appendDesign1SignatureIfMissing(baseScheduledHtml, selectedSender);
     const formattedAttachments = attachments
       .filter((att) => att.status === 'ready' && att.content)
       .map((att) => ({
@@ -1136,13 +1142,13 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
     return formatted;
   };
 
-  // Dynamic Sender-based Signature Generator (derives signature from selected FROM email)
+  // Dynamic Sender-based Signature Generator (derives signature from selected FROM email + team roster)
   const getSignatureForSender = (senderEmail: string) => {
-    const cleanSender = (senderEmail || '').toLowerCase();
+    const cleanSender = (senderEmail || 'contact@zenemoo.in').toLowerCase().trim();
 
     // 1. Check if matching roster member exists
     const rosterMatch = Array.isArray(rosterMembers)
-      ? rosterMembers.find((m) => m.email && m.email.toLowerCase() === cleanSender)
+      ? rosterMembers.find((m) => m.email && m.email.toLowerCase().trim() === cleanSender)
       : null;
 
     if (rosterMatch) {
@@ -1151,57 +1157,24 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
         title: rosterMatch.designation || 'Specialist',
         department: rosterMatch.department || 'Operations',
         email: cleanSender,
+        phone: rosterMatch.phone || undefined,
+        location: rosterMatch.location || undefined,
       };
     }
 
-    // 2. Check if logged-in user profile matches
-    if (userProfile && userProfile.email && userProfile.email.toLowerCase() === cleanSender) {
+    // 2. Fallback through unified preset + userProfile resolver
+    const resolved = resolveSharedSignaturePreset(cleanSender, 'auto', userProfile);
+    if (resolved) {
       return {
-        name: userProfile.name || 'Enterprise User',
-        title: userProfile.designation || 'Specialist',
-        department: userProfile.department || 'Operations',
-        email: cleanSender,
+        name: resolved.displayName || resolved.name,
+        title: resolved.designation || 'Enterprise Operations',
+        department: resolved.company || 'Zenemoo AI Solutions',
+        email: resolved.senderEmail || cleanSender,
+        phone: resolved.phone,
+        location: resolved.location,
       };
     }
 
-    // 3. Preset fallbacks for official corporate emails
-    if (cleanSender.includes('support')) {
-      return {
-        name: 'Zenemoo Support Team',
-        title: 'Enterprise Customer Operations',
-        department: 'Client Partner Support',
-        email: cleanSender,
-      };
-    }
-
-    if (cleanSender.includes('prem')) {
-      return {
-        name: 'Prem Prasad Pradhan',
-        title: 'Founder & CEO',
-        department: 'Leadership & AI Platform',
-        email: cleanSender,
-      };
-    }
-
-    if (cleanSender.includes('info') || cleanSender.includes('contact') || cleanSender.includes('noreply')) {
-      return {
-        name: userProfile?.name || 'Zenemoo Enterprise Team',
-        title: userProfile?.designation || 'Corporate Operations',
-        department: userProfile?.department || 'Executive Office',
-        email: cleanSender,
-      };
-    }
-
-    if (cleanSender.includes('hr') || cleanSender.includes('careers')) {
-      return {
-        name: userProfile?.name || 'Zenemoo HR Team',
-        title: userProfile?.designation || 'Human Resources & Talent Lead',
-        department: userProfile?.department || 'People & Culture',
-        email: cleanSender,
-      };
-    }
-
-    // 4. Dynamic Fallback using userProfile or email prefix
     const nameFromEmail = cleanSender.split('@')[0].replace(/[._-]/g, ' ');
     const formattedName = nameFromEmail.replace(/\b\w/g, (l) => l.toUpperCase());
 
@@ -1213,19 +1186,48 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
     };
   };
 
+  const bodyEndsWithSalutation = (html: string): boolean => {
+    const tailText = (html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return /(best\s+regards|warm\s+regards|thanks\s*&?\s*regards|kind\s+regards|sincerely|regards|welcome\s+aboard|see\s+you\s+there|stay\s+safe)[,!]?\s*$/i.test(
+      tailText
+    );
+  };
+
+  const buildSenderDesign1SignatureHtml = (senderEmail: string, includeClosing = true) => {
+    const sig = getSignatureForSender(senderEmail);
+    const designationLine =
+      sig.department && sig.department !== 'Zenemoo AI Solutions' && !sig.title.includes(sig.department)
+        ? `${sig.title} • ${sig.department}`
+        : sig.title;
+    return buildZenemooDesign1SignatureHtml({
+      name: sig.name,
+      designation: designationLine,
+      company: 'Zenemoo AI Solutions',
+      email: sig.email,
+      phone: sig.phone,
+      location: sig.location,
+      includeClosing,
+      includeDisclaimer: true,
+    });
+  };
+
+  const appendDesign1SignatureIfMissing = (html: string, senderEmail: string): string => {
+    if (!autoAttachSignature) return html;
+    if (!html || html.includes('zenemoo-email-signature')) return html;
+    const needClosing = !bodyEndsWithSalutation(html);
+    return `${html}${buildSenderDesign1SignatureHtml(senderEmail, needClosing)}`;
+  };
+
   const handleApplyTemplate = (template: HRTemplate) => {
     setSubject(template.subject);
-    const sig = getSignatureForSender(selectedSender);
-    let fullHtml = template.body;
-    if (sig) {
-      fullHtml += `<br/><div style="margin-top:20px; padding-top:14px; border-top:1px solid #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;"><p style="color:#0891b2; font-size:14px; font-weight:bold; margin:0 0 3px 0;">${sig.name}</p><p style="color:#334155; font-size:12px; margin:0 0 2px 0;">${sig.title} &bull; ${sig.department}</p><p style="color:#64748b; font-size:11px; margin:0;">Zenemoo AI Solutions | <a href="https://www.zenemoo.in" target="_blank" style="color:#0284c7; text-decoration:underline;">www.zenemoo.in</a> | ${sig.email}</p></div>`;
-    }
+    const sigHtml = buildSenderDesign1SignatureHtml(selectedSender, !bodyEndsWithSalutation(template.body));
+    const fullHtml = `${template.body}${sigHtml}`;
     setHtmlContent(fullHtml);
     if (editorRef.current) {
       editorRef.current.innerHTML = fullHtml;
     }
     setIsTemplateModalOpen(false);
-    showToast(`Template "${template.name}" applied with signature!`, 'success');
+    showToast(`Template "${template.name}" applied with Design 1 signature!`, 'success');
   };
 
   const handleReplaceCompanyName = (customName?: string) => {
@@ -1251,9 +1253,15 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
   const handleAppendSignature = () => {
     const sig = getSignatureForSender(selectedSender);
     if (!sig) return;
-    const sigHtml = `<br/><div style="margin-top:20px; padding-top:14px; border-top:1px solid #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;"><p style="color:#0891b2; font-size:14px; font-weight:bold; margin:0 0 3px 0;">${sig.name}</p><p style="color:#334155; font-size:12px; margin:0 0 2px 0;">${sig.title} &bull; ${sig.department}</p><p style="color:#64748b; font-size:11px; margin:0;">Zenemoo AI Solutions | <a href="https://www.zenemoo.in" target="_blank" style="color:#0284c7; text-decoration:underline;">www.zenemoo.in</a> | ${sig.email}</p></div>`;
-    setHtmlContent((prev) => prev + sigHtml);
-    showToast(`Signature for ${sig.name} (${sig.email}) appended!`, 'success');
+    const baseHtml = editorRef.current ? editorRef.current.innerHTML : htmlContent;
+    const cleanedBase = baseHtml.replace(/<div[^>]*class=["'][^"']*zenemoo-email-signature[^"']*["'][^>]*>[\s\S]*$/i, '').trim();
+    const sigHtml = buildSenderDesign1SignatureHtml(selectedSender, !bodyEndsWithSalutation(cleanedBase));
+    const nextHtml = `${cleanedBase}${sigHtml}`;
+    setHtmlContent(nextHtml);
+    if (editorRef.current) {
+      editorRef.current.innerHTML = nextHtml;
+    }
+    showToast(`Design 1 signature for ${sig.name} (${sig.email}) applied!`, 'success');
   };
 
   // AI Email Generator Simulation
@@ -1443,11 +1451,15 @@ ${customPara}
       return;
     }
 
-    const currentContent = formatEmailHtmlForOutbox(editorRef.current ? editorRef.current.innerHTML : htmlContent);
-    if (!currentContent || currentContent === '<br>') {
+    const rawBody = editorRef.current ? editorRef.current.innerHTML : htmlContent;
+    if (!rawBody || rawBody === '<br>') {
       showToast('Please enter message body content.', 'error');
       return;
     }
+    const currentContent = appendDesign1SignatureIfMissing(
+      formatEmailHtmlForOutbox(rawBody),
+      selectedSender
+    );
 
     // Check if any attachment is still uploading
     const isStillUploading = attachments.some((att) => att.status === 'uploading');
@@ -2037,7 +2049,16 @@ ${customPara}
             <label className="block text-slate-300 font-bold text-[10px] sm:text-[11px] uppercase tracking-wider">
               Email Body Content *
             </label>
-            <div className="flex items-center gap-2 font-mono text-xs">
+            <div className="flex items-center gap-2.5 flex-wrap font-mono text-xs">
+              <label className="inline-flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer select-none px-2.5 py-1.5 rounded-lg bg-white/[0.03] border border-white/10">
+                <input
+                  type="checkbox"
+                  checked={autoAttachSignature}
+                  onChange={(e) => setAutoAttachSignature(e.target.checked)}
+                  className="rounded border-white/20 bg-white/5 text-cyan-400 focus:ring-0 cursor-pointer"
+                />
+                <span>Auto Design 1 Signature</span>
+              </label>
               <button
                 type="button"
                 onClick={handleAppendSignature}
@@ -2637,16 +2658,19 @@ ${customPara}
                 <div
                   dangerouslySetInnerHTML={{
                     __html: DOMPurify.sanitize(
-                      editorRef.current ? editorRef.current.innerHTML : (htmlContent || '<p>No content entered yet.</p>'),
+                      appendDesign1SignatureIfMissing(
+                        editorRef.current ? editorRef.current.innerHTML : (htmlContent || '<p>No content entered yet.</p>'),
+                        selectedSender
+                      ),
                       {
                         USE_PROFILES: { html: true },
-                        ADD_ATTR: ['target'],
+                        ADD_ATTR: ['target', 'rel', 'style', 'bgcolor', 'align', 'valign', 'cellpadding', 'cellspacing', 'border'],
                         FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'base', 'link'],
                         FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover'],
                       }
                     ),
                   }}
-                  className="leading-relaxed text-slate-800 font-sans space-y-3 text-xs sm:text-sm break-words [word-break:break-word] overflow-wrap-break-word max-w-full overflow-x-auto [&_img]:max-w-full [&_img]:h-auto [&_table]:max-w-full [&_table]:block [&_table]:overflow-x-auto [&_pre]:whitespace-pre-wrap [&_pre]:break-words"
+                  className="leading-relaxed text-slate-800 font-sans space-y-3 text-xs sm:text-sm break-words [word-break:break-word] overflow-wrap-break-word max-w-full overflow-x-auto [&_img]:max-w-full [&_table]:max-w-full [&_pre]:whitespace-pre-wrap [&_pre]:break-words"
                 />
 
                 {/* Attachments Preview if any */}
