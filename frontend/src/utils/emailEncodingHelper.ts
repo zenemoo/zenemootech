@@ -324,12 +324,12 @@ export function normalizeEmailBody(bodyText?: string, bodyHtml?: string): Normal
         const parser = new DOMParser();
         const doc = parser.parseFromString(cleanHtml, 'text/html');
 
-        // Force external links to open safely in new tab
+        // Force external links to open safely in new tab with crisp paper-canvas contrast
         const links = doc.querySelectorAll('a');
         links.forEach((a) => {
           a.setAttribute('target', '_blank');
           a.setAttribute('rel', 'noopener noreferrer');
-          a.classList.add('text-cyan-400', 'hover:underline');
+          a.classList.add('text-sky-600', 'hover:underline');
           const href = a.getAttribute('href') || '';
           if (/^(javascript|vbscript|data):/i.test(href)) {
             a.setAttribute('href', '#blocked-link');
@@ -348,45 +348,75 @@ export function normalizeEmailBody(bodyText?: string, bodyHtml?: string): Normal
           img.setAttribute('onerror', "this.onerror=null;this.style.opacity='0.4';this.style.maxHeight='80px';");
         });
 
-        // Normalize dark font colors so they are clearly legible against the dark UI
+        const parseColorLuminance = (rawColor: string): number | null => {
+          const c = rawColor.toLowerCase().trim();
+          if (!c || c === 'transparent' || c === 'inherit' || c === 'initial' || c === 'none') return null;
+          if (c === 'white') return 255;
+          if (c === 'black' || c === 'navy' || c === 'darkblue' || c === 'darkgreen' || c === 'maroon' || c === 'purple' || c === 'indigo') return 20;
+          if (c.startsWith('#')) {
+            const hex = c.slice(1);
+            if (/^[0-9a-f]{3}$/i.test(hex)) {
+              const r = parseInt(hex[0] + hex[0], 16);
+              const g = parseInt(hex[1] + hex[1], 16);
+              const b = parseInt(hex[2] + hex[2], 16);
+              return 0.299 * r + 0.587 * g + 0.114 * b;
+            }
+            if (/^[0-9a-f]{6}$/i.test(hex)) {
+              const r = parseInt(hex.slice(0, 2), 16);
+              const g = parseInt(hex.slice(2, 4), 16);
+              const b = parseInt(hex.slice(4, 6), 16);
+              return 0.299 * r + 0.587 * g + 0.114 * b;
+            }
+          }
+          const rgbMatch = c.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*([\d.]+))?\s*\)$/);
+          if (rgbMatch) {
+            const alpha = rgbMatch[4] !== undefined ? parseFloat(rgbMatch[4]) : 1;
+            if (alpha < 0.25) return null;
+            return 0.299 * parseInt(rgbMatch[1], 10) + 0.587 * parseInt(rgbMatch[2], 10) + 0.114 * parseInt(rgbMatch[3], 10);
+          }
+          return null;
+        };
+
+        const hasDarkBackgroundAncestor = (startEl: Element): boolean => {
+          let curr: Element | null = startEl;
+          while (curr) {
+            const htmlCurr = curr as HTMLElement;
+            const bgCandidates = [
+              htmlCurr.style?.backgroundColor || '',
+              htmlCurr.style?.background || '',
+              curr.getAttribute('bgcolor') || '',
+            ];
+            for (const cand of bgCandidates) {
+              if (!cand) continue;
+              // Extract first hex/rgb/word token if shorthand background is used
+              const lum = parseColorLuminance(cand);
+              if (lum !== null && lum < 135) return true;
+              const hexOrRgb = cand.match(/(#[0-9a-f]{3,6}|rgba?\([^)]+\)|\b(?:black|navy|darkblue|darkslategray)\b)/i);
+              if (hexOrRgb) {
+                const tokenLum = parseColorLuminance(hexOrRgb[1]);
+                if (tokenLum !== null && tokenLum < 135) return true;
+              }
+            }
+            curr = curr.parentElement;
+          }
+          return false;
+        };
+
+        // Keep dark/brand text colors intact on the light reading sheet, while rescuing
+        // accidental white/near-white text that lacks a dark background container.
         const allElements = doc.querySelectorAll('*');
         allElements.forEach((el) => {
           const htmlEl = el as HTMLElement;
-          // Clean dark inline style color
           if (htmlEl.style && htmlEl.style.color) {
-            const c = htmlEl.style.color.toLowerCase().trim();
-            if (
-              c === 'black' ||
-              c === '#000' ||
-              c === '#000000' ||
-              c === '#111' ||
-              c === '#111827' ||
-              c === '#1e293b' ||
-              c === '#222' ||
-              c === '#222222' ||
-              c === '#333' ||
-              c === '#333333' ||
-              c === '#374151' ||
-              c === '#444' ||
-              c === '#475569' ||
-              /^#(0|1|2|3|4)[0-9a-f]{2,5}$/i.test(c) ||
-              /^rgb\(\s*([0-9]{1,2}|1[0-1][0-9]|12[0-7])\s*,\s*([0-9]{1,2}|1[0-1][0-9]|12[0-7])\s*,\s*([0-9]{1,2}|1[0-1][0-9]|12[0-7])\s*\)$/i.test(c)
-            ) {
-              htmlEl.style.color = 'inherit';
+            const lum = parseColorLuminance(htmlEl.style.color);
+            if (lum !== null && lum >= 225 && !hasDarkBackgroundAncestor(el)) {
+              htmlEl.style.color = '#1e293b';
             }
           }
-          // Remove dark color attribute (<font color="...">)
           if (el.hasAttribute('color')) {
-            const attrColor = (el.getAttribute('color') || '').toLowerCase().trim();
-            if (
-              attrColor === 'black' ||
-              attrColor === '#000' ||
-              attrColor === '#000000' ||
-              attrColor === '#222222' ||
-              attrColor === '#333333' ||
-              /^#(0|1|2|3|4)[0-9a-f]{2,5}$/i.test(attrColor)
-            ) {
-              el.removeAttribute('color');
+            const attrLum = parseColorLuminance(el.getAttribute('color') || '');
+            if (attrLum !== null && attrLum >= 225 && !hasDarkBackgroundAncestor(el)) {
+              el.setAttribute('color', '#1e293b');
             }
           }
         });

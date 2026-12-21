@@ -106,6 +106,47 @@ export interface EmailMessageRecord {
   raw_headers?: string | Record<string, any>;
 }
 
+const EMAIL_RENDERER_STYLES = `
+  .zenemoo-email-renderer {
+    color: #1e293b;
+    background-color: #ffffff;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 100%;
+  }
+  .zenemoo-email-renderer a {
+    color: #0284c7;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+  .zenemoo-email-renderer blockquote {
+    border-left: 3px solid #0891b2;
+    padding-left: 12px;
+    margin-left: 0;
+    color: #475569;
+  }
+  .zenemoo-email-renderer ul {
+    list-style-type: disc;
+    padding-left: 20px;
+    margin: 8px 0;
+  }
+  .zenemoo-email-renderer ol {
+    list-style-type: decimal;
+    padding-left: 20px;
+    margin: 8px 0;
+  }
+  .zenemoo-email-renderer table {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+  }
+  .zenemoo-email-renderer img {
+    max-width: 100% !important;
+    height: auto !important;
+    object-fit: contain !important;
+  }
+`;
+
 export type InboxView =
   | { type: 'mailbox'; value: string }
   | { type: 'label'; value: string };
@@ -1904,82 +1945,24 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                   </button>
                 </div>
 
-                <style>{`
-                  .zenemoo-email-renderer {
-                    color: #f1f5f9 !important;
-                    overflow-wrap: anywhere;
-                    word-break: break-word;
-                    max-width: 100%;
-                  }
-                  .zenemoo-email-renderer,
-                  .zenemoo-email-renderer p,
-                  .zenemoo-email-renderer div,
-                  .zenemoo-email-renderer span,
-                  .zenemoo-email-renderer font,
-                  .zenemoo-email-renderer li,
-                  .zenemoo-email-renderer td,
-                  .zenemoo-email-renderer th,
-                  .zenemoo-email-renderer h1,
-                  .zenemoo-email-renderer h2,
-                  .zenemoo-email-renderer h3,
-                  .zenemoo-email-renderer h4,
-                  .zenemoo-email-renderer h5,
-                  .zenemoo-email-renderer h6 {
-                    color: #f1f5f9;
-                    overflow-wrap: anywhere;
-                    word-break: break-word;
-                  }
-                  .zenemoo-email-renderer strong,
-                  .zenemoo-email-renderer b {
-                    color: #ffffff !important;
-                    font-weight: 700;
-                  }
-                  .zenemoo-email-renderer a {
-                    color: #22d3ee !important;
-                    text-decoration: underline;
-                    overflow-wrap: anywhere;
-                    word-break: break-all;
-                  }
-                  .zenemoo-email-renderer blockquote {
-                    border-left: 3px solid #0891b2;
-                    padding-left: 12px;
-                    margin-left: 0;
-                    color: #94a3b8 !important;
-                  }
-                  .zenemoo-email-renderer ul {
-                    list-style-type: disc;
-                    padding-left: 20px;
-                    margin: 8px 0;
-                  }
-                  .zenemoo-email-renderer ol {
-                    list-style-type: decimal;
-                    padding-left: 20px;
-                    margin: 8px 0;
-                  }
-                  .zenemoo-email-renderer table {
-                    max-width: 100% !important;
-                    display: block !important;
-                    overflow-x: auto !important;
-                  }
-                  .zenemoo-email-renderer img {
-                    max-width: 100% !important;
-                    height: auto !important;
-                    object-fit: contain !important;
-                  }
-                `}</style>
+                <style>{EMAIL_RENDERER_STYLES}</style>
                 {isDetailLoading ? (
                   <div className="p-12 text-center text-slate-400 font-mono text-xs space-y-2">
                     <Loader2 className="w-6 h-6 text-cyan-400 animate-spin mx-auto" />
                     <p>Loading complete email content...</p>
                   </div>
-                ) : normalizedEmailData?.isHtml && normalizedEmailData.sanitizedHtml ? (
-                  <div
-                    className="zenemoo-email-renderer max-w-full overflow-x-auto text-slate-100 text-sm leading-relaxed"
-                    dangerouslySetInnerHTML={{ __html: normalizedEmailData.sanitizedHtml }}
-                  />
                 ) : (
-                  <div className="whitespace-pre-wrap font-sans text-slate-100 text-sm leading-relaxed [overflow-wrap:anywhere] [word-break:break-word]">
-                    {normalizedEmailData?.plainText || selectedEmailDetail.snippet}
+                  <div className="rounded-2xl bg-white text-slate-800 border border-slate-200/80 shadow-lg p-4 sm:p-6">
+                    {normalizedEmailData?.isHtml && normalizedEmailData.sanitizedHtml ? (
+                      <div
+                        className="zenemoo-email-renderer max-w-full overflow-x-auto text-sm leading-relaxed"
+                        dangerouslySetInnerHTML={{ __html: normalizedEmailData.sanitizedHtml }}
+                      />
+                    ) : (
+                      <div className="whitespace-pre-wrap font-sans text-slate-800 text-sm leading-relaxed [overflow-wrap:anywhere] [word-break:break-word]">
+                        {normalizedEmailData?.plainText || selectedEmailDetail.snippet}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -2191,17 +2174,20 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
             )}
 
             {/* FULL EMAIL SCROLLABLE BODY */}
-            <div className="flex-1 p-4 sm:p-8 overflow-y-auto bg-[#080c16]/40 font-sans leading-relaxed text-slate-100">
-              {normalizedEmailData?.isHtml && normalizedEmailData.sanitizedHtml ? (
-                <div
-                  className="zenemoo-email-renderer max-w-4xl mx-auto w-full overflow-x-auto text-slate-100 text-sm sm:text-base leading-relaxed"
-                  dangerouslySetInnerHTML={{ __html: normalizedEmailData.sanitizedHtml }}
-                />
-              ) : (
-                <div className="max-w-4xl mx-auto w-full whitespace-pre-wrap font-sans text-slate-100 text-sm sm:text-base leading-relaxed [overflow-wrap:anywhere] [word-break:break-word]">
-                  {normalizedEmailData?.plainText || selectedEmailDetail.snippet}
-                </div>
-              )}
+            <div className="flex-1 p-4 sm:p-8 overflow-y-auto bg-[#080c16]/40 font-sans leading-relaxed">
+              <style>{EMAIL_RENDERER_STYLES}</style>
+              <div className="max-w-4xl mx-auto w-full rounded-2xl bg-white text-slate-800 border border-slate-200/80 shadow-xl p-5 sm:p-8">
+                {normalizedEmailData?.isHtml && normalizedEmailData.sanitizedHtml ? (
+                  <div
+                    className="zenemoo-email-renderer w-full overflow-x-auto text-sm sm:text-base leading-relaxed"
+                    dangerouslySetInnerHTML={{ __html: normalizedEmailData.sanitizedHtml }}
+                  />
+                ) : (
+                  <div className="w-full whitespace-pre-wrap font-sans text-slate-800 text-sm sm:text-base leading-relaxed [overflow-wrap:anywhere] [word-break:break-word]">
+                    {normalizedEmailData?.plainText || selectedEmailDetail.snippet}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
