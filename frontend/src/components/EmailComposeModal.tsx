@@ -619,8 +619,12 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
       if (effectiveMode === 'reply' && originalEmail) {
         if (isSent) {
           // Reply to original external recipient, not the Zenemoo sender mailbox
-          const externalRecipients = parseEmailTokens(originalEmail.recipient_email).filter((e) => !isZenemooMailbox(e));
-          const primary = externalRecipients.length > 0 ? externalRecipients[0] : parseEmailTokens(originalEmail.recipient_email)[0];
+          const origTo = [
+            ...parseEmailTokens(originalEmail.to_emails),
+            ...parseEmailTokens(originalEmail.recipient_email),
+          ];
+          const externalRecipients = origTo.filter((e) => !isZenemooMailbox(e));
+          const primary = externalRecipients.length > 0 ? externalRecipients[0] : origTo[0];
           if (primary) initTo = [primary];
         } else {
           // Incoming email: use valid Reply-To address, falling back to actual sender address
@@ -634,13 +638,20 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
         showCcInit = false;
       } else if (effectiveMode === 'replyAll' && originalEmail) {
         const myMailbox = (originalEmail.mailbox_email || initFrom).toLowerCase();
+        const rawHdr =
+          originalEmail.raw_headers && typeof originalEmail.raw_headers === 'object'
+            ? (originalEmail.raw_headers as Record<string, any>)
+            : null;
         const toSet = new Set<string>();
         const ccSet = new Set<string>();
 
         if (isSent) {
           // Reply All from Sent:
           // To: Original external recipients, excluding current user mailboxes
-          const origTo = parseEmailTokens(originalEmail.recipient_email);
+          const origTo = [
+            ...parseEmailTokens(originalEmail.to_emails),
+            ...parseEmailTokens(originalEmail.recipient_email),
+          ];
           origTo.forEach((addr) => {
             if (!isZenemooMailbox(addr) && addr !== myMailbox) {
               toSet.add(addr);
@@ -650,8 +661,11 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
             toSet.add(origTo[0]);
           }
 
-          // CC: Original CC recipients, excluding current user mailboxes and To recipients
-          const origCc = parseEmailTokens((originalEmail as any).cc || (originalEmail as any).cc_emails || '');
+          // CC: Original CC recipients, excluding current user mailboxes and To recipients (never exposes BCC)
+          const origCc = [
+            ...parseEmailTokens(originalEmail.cc_emails),
+            ...parseEmailTokens(originalEmail.cc),
+          ];
           origCc.forEach((addr) => {
             if (!isZenemooMailbox(addr) && addr !== myMailbox && !toSet.has(addr)) {
               ccSet.add(addr);
@@ -668,15 +682,26 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
           }
 
           // 2. Other original To recipients, excluding current user mailboxes
-          const origTo = parseEmailTokens(originalEmail.recipient_email);
+          const origTo = [
+            ...parseEmailTokens(originalEmail.to_emails),
+            ...parseEmailTokens(rawHdr?.to),
+            ...parseEmailTokens(originalEmail.recipient_email),
+          ];
           origTo.forEach((addr) => {
             if (!isZenemooMailbox(addr) && addr !== myMailbox && !toSet.has(addr)) {
               toSet.add(addr);
             }
           });
+          if (toSet.size === 0 && replyEmail && replyEmail !== myMailbox) {
+            toSet.add(replyEmail);
+          }
 
           // 3. Original CC recipients, excluding current user mailboxes and already included To
-          const origCc = parseEmailTokens((originalEmail as any).cc || (originalEmail as any).cc_emails || '');
+          const origCc = [
+            ...parseEmailTokens(originalEmail.cc_emails),
+            ...parseEmailTokens(originalEmail.cc),
+            ...parseEmailTokens(rawHdr?.cc),
+          ];
           origCc.forEach((addr) => {
             if (!isZenemooMailbox(addr) && addr !== myMailbox && !toSet.has(addr)) {
               ccSet.add(addr);

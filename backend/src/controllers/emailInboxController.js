@@ -508,6 +508,9 @@ export const getIncomingEmailById = async (req, res, next) => {
           }
         }
 
+        // Hydrate To / CC / BCC metadata cleanly from stored columns, raw_headers, or RFC headers
+        hydrateIncomingEmailAddresses(email);
+
         // Sanitize attachments: ensure clean metadata with R2 key without exposing heavy base64
         if (Array.isArray(email.attachments)) {
           email.attachments = email.attachments.map((a, idx) => ({
@@ -537,6 +540,7 @@ export const getIncomingEmailById = async (req, res, next) => {
       });
     }
 
+    hydrateIncomingEmailAddresses(email);
     email.is_read = true;
     return res.json({ success: true, email });
   } catch (err) {
@@ -729,6 +733,17 @@ export const ingestCloudflareEmail = async (req, res, next) => {
       sender_name,
       sender_email,
       recipient_email,
+      to,
+      to_emails,
+      cc,
+      cc_emails,
+      bcc,
+      bcc_emails,
+      headers,
+      raw_headers,
+      raw_email,
+      in_reply_to,
+      references,
       reply_to,
       subject,
       body_text,
@@ -744,7 +759,7 @@ export const ingestCloudflareEmail = async (req, res, next) => {
     }
 
     const msgId = message_id || `<cf-worker-${Date.now()}-${Math.random().toString(36).substring(2, 7)}@zenemoo.in>`;
-    const targetMailbox = (mailbox_email || recipient_email || 'contact@zenemoo.in').toLowerCase();
+    const targetMailbox = (mailbox_email || recipient_email || 'contact@zenemoo.in').trim().toLowerCase();
     const cleanSenderName = sender_name || sender_email.split('@')[0];
 
     // 1. Duplicate Protection via Message-ID check (DB + In-Memory)
@@ -767,14 +782,47 @@ export const ingestCloudflareEmail = async (req, res, next) => {
       return res.json({ success: true, message: 'Duplicate email ignored idempotently.', email_id: memExisting.id });
     }
 
-    // 2. Parse MIME Raw Email Payload to extract clean body_text, body_html, snippet, auth_results & attachments
-    const parsedMime = parseMimeEmailPayload(body_text, body_html, attachments);
+    // 2. Parse MIME Raw Email Payload to extract clean body_text, body_html, snippet, auth_results, attachments & headers
+    const rfcSource = typeof raw_email === 'string' && raw_email.trim() ? raw_email : body_text;
+    const parsedMime = parseMimeEmailPayload(rfcSource, body_html, attachments);
 
     const cleanBodyText = parsedMime.body_text || body_text || '';
     const cleanBodyHtml = parsedMime.body_html || body_html || `<p>${cleanBodyText}</p>`;
     const cleanSnippet = parsedMime.snippet || snippet || cleanBodyText.substring(0, 160) || 'No snippet available.';
     const finalAuthResults = auth_results || parsedMime.auth_results || { spf: 'pass', dkim: 'pass', dmarc: 'pass' };
     const finalAttachments = parsedMime.attachments.length > 0 ? parsedMime.attachments : (Array.isArray(attachments) ? attachments : []);
+
+    const headerObj = parseRawHeadersContainer(raw_headers ?? headers);
+    const parsedToList = collectNormalizedAddresses([
+      to_emails,
+      to,
+      extractHeaderFromObject(headerObj, ['to']),
+      parsedMime.to_emails,
+      recipient_email,
+      targetMailbox,
+    ]);
+    const parsedCcList = collectNormalizedAddresses([
+      cc_emails,
+      cc,
+      extractHeaderFromObject(headerObj, ['cc']),
+      parsedMime.cc_emails,
+    ]);
+    const parsedBccList = collectNormalizedAddresses([
+      bcc_emails,
+      bcc,
+      extractHeaderFromObject(headerObj, ['bcc']),
+      parsedMime.bcc_emails,
+    ]);
+
+    const compactRawHeaders = buildCompactRawHeaders({
+      headerObj,
+      toList: parsedToList,
+      ccList: parsedCcList,
+      bccList: parsedBccList,
+      replyTo: reply_to || extractHeaderFromObject(headerObj, ['reply-to']) || parsedMime.reply_to,
+      inReplyTo: in_reply_to || extractHeaderFromObject(headerObj, ['in-reply-to']) || parsedMime.in_reply_to,
+      references: references || extractHeaderFromObject(headerObj, ['references']) || parsedMime.references,
+    });
 
     const assignedCategory = autoCategorizeEmail(subject, cleanBodyText || cleanSnippet, targetMailbox);
 
@@ -784,7 +832,7 @@ export const ingestCloudflareEmail = async (req, res, next) => {
       mailbox_email: targetMailbox,
       sender_name: cleanSenderName,
       sender_email: sender_email.trim().toLowerCase(),
-      recipient_email: targetMailbox,
+      recipient_email: parsedToList.length > 0 ? parsedToList.join(', ') : targetMailbox,
       reply_to: reply_to || sender_email,
       subject: subject.trim(),
       body_text: cleanBodyText,
@@ -797,6 +845,7 @@ export const ingestCloudflareEmail = async (req, res, next) => {
       is_trashed: false,
       attachments: finalAttachments,
       auth_results: finalAuthResults,
+      raw_headers: compactRawHeaders,
       received_at: received_at || new Date().toISOString(),
       created_at: new Date().toISOString(),
     };
@@ -1108,6 +1157,160 @@ ${450 + streamLength}
 }
 
 /**
+ * Helpers for extracting & hydrating To / CC / BCC headers without bloating list egress
+ */
+function parseRawHeadersContainer(rawHeaders) {
+  if (!rawHeaders) return {};
+  if (typeof rawHeaders === 'object' && !Array.isArray(rawHeaders)) {
+    return rawHeaders;
+  }
+  if (typeof rawHeaders === 'string') {
+    const trimmed = rawHeaders.trim();
+    if (!trimmed) return {};
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      } catch (_) {}
+    }
+    const unfolded = trimmed.replace(/\r?\n[ \t]+/g, ' ');
+    const obj = {};
+    for (const line of unfolded.split(/\r?\n/)) {
+      const colonIdx = line.indexOf(':');
+      if (colonIdx > 0) {
+        const key = line.slice(0, colonIdx).trim().toLowerCase();
+        const val = line.slice(colonIdx + 1).trim();
+        if (key && val) {
+          obj[key] = obj[key] ? `${obj[key]}, ${val}` : val;
+        }
+      }
+    }
+    return obj;
+  }
+  return {};
+}
+
+function extractHeaderFromObject(headerObj, candidateKeys = []) {
+  if (!headerObj || typeof headerObj !== 'object') return null;
+  for (const k of Object.keys(headerObj)) {
+    if (candidateKeys.includes(k.toLowerCase())) {
+      const val = headerObj[k];
+      if (val !== undefined && val !== null && val !== '') return val;
+    }
+  }
+  return null;
+}
+
+function collectNormalizedAddresses(sources = []) {
+  const seen = new Set();
+  const result = [];
+  for (const src of sources) {
+    if (!src) continue;
+    const items = Array.isArray(src) ? src : [src];
+    for (const item of items) {
+      if (!item) continue;
+      for (const addr of parseRecipients(typeof item === 'string' ? item : String(item))) {
+        const lower = addr.trim().toLowerCase();
+        if (lower && !seen.has(lower)) {
+          seen.add(lower);
+          result.push(lower);
+        }
+      }
+    }
+  }
+  return result;
+}
+
+function buildCompactRawHeaders({
+  headerObj = {},
+  toList = [],
+  ccList = [],
+  bccList = [],
+  replyTo,
+  inReplyTo,
+  references,
+}) {
+  const BLOCKED_TRANSPORT_HEADERS = new Set([
+    'dkim-signature',
+    'arc-seal',
+    'arc-message-signature',
+    'arc-authentication-results',
+    'received',
+    'received-spf',
+    'x-google-dkim-signature',
+    'x-gm-message-state',
+  ]);
+  const compact = {};
+  for (const [k, v] of Object.entries(headerObj)) {
+    const lk = k.toLowerCase();
+    if (BLOCKED_TRANSPORT_HEADERS.has(lk)) continue;
+    if (typeof v === 'string' && v.length <= 512) {
+      compact[lk] = v;
+    } else if (Array.isArray(v) && v.length <= 25) {
+      compact[lk] = v;
+    }
+  }
+  if (toList.length > 0) compact.to = toList;
+  if (ccList.length > 0) compact.cc = ccList;
+  if (bccList.length > 0) compact.bcc = bccList;
+  if (replyTo) compact['reply-to'] = String(replyTo).trim();
+  if (inReplyTo) compact['in-reply-to'] = String(inReplyTo).trim();
+  if (references) compact.references = String(references).trim();
+  return compact;
+}
+
+function extractRfcHeaderMap(rawEmail) {
+  if (!rawEmail || typeof rawEmail !== 'string') return {};
+  const trimmedRaw = rawEmail.trim();
+  if (!/^(Received|DKIM-Signature|ARC-Seal|Return-Path|MIME-Version|Content-Type|Authentication-Results|From|To|Cc|Subject):/im.test(trimmedRaw)) {
+    return {};
+  }
+  const headerBodySplit = trimmedRaw.split(/\r?\n\r?\n/);
+  const rawHeaderSection = headerBodySplit[0] || '';
+  return parseRawHeadersContainer(rawHeaderSection);
+}
+
+function hydrateIncomingEmailAddresses(email) {
+  if (!email || typeof email !== 'object') return email;
+  const headerObj = parseRawHeadersContainer(email.raw_headers);
+  const rfcHeaders = extractRfcHeaderMap(email.body_text);
+
+  const toList = collectNormalizedAddresses([
+    email.to_emails,
+    extractHeaderFromObject(headerObj, ['to']),
+    extractHeaderFromObject(rfcHeaders, ['to']),
+    email.recipient_email,
+    email.mailbox_email,
+  ]);
+  const ccList = collectNormalizedAddresses([
+    email.cc_emails,
+    email.cc,
+    extractHeaderFromObject(headerObj, ['cc']),
+    extractHeaderFromObject(rfcHeaders, ['cc']),
+  ]);
+  const bccList = collectNormalizedAddresses([
+    email.bcc_emails,
+    email.bcc,
+    extractHeaderFromObject(headerObj, ['bcc']),
+    extractHeaderFromObject(rfcHeaders, ['bcc']),
+  ]);
+
+  email.to_emails = toList;
+  email.cc_emails = ccList;
+  email.cc = ccList;
+  email.bcc_emails = bccList;
+  email.bcc = bccList;
+  if (toList.length > 0) {
+    email.recipient_email = toList.join(', ');
+  }
+  const replyHeader = extractHeaderFromObject(headerObj, ['in-reply-to']) || extractHeaderFromObject(rfcHeaders, ['in-reply-to']);
+  const refsHeader = extractHeaderFromObject(headerObj, ['references']) || extractHeaderFromObject(rfcHeaders, ['references']);
+  if (replyHeader && !email.in_reply_to) email.in_reply_to = String(replyHeader);
+  if (refsHeader && !email.references) email.references = String(refsHeader);
+  return email;
+}
+
+/**
  * Robust RFC822 / MIME Email Parser
  * Separates transport/security headers, MIME boundaries, text/plain, text/html, and attachments.
  */
@@ -1116,6 +1319,12 @@ export function parseMimeEmailPayload(rawEmail, incomingHtml, incomingAttachment
   let cleanHtml = '';
   const extractedAuth = { spf: 'pass', dkim: 'pass', dmarc: 'pass' };
   const attachments = Array.isArray(incomingAttachments) ? [...incomingAttachments] : [];
+  let rfcToEmails = [];
+  let rfcCcEmails = [];
+  let rfcBccEmails = [];
+  let rfcReplyTo = '';
+  let rfcInReplyTo = '';
+  let rfcReferences = '';
 
   if (!rawEmail || typeof rawEmail !== 'string') {
     cleanText = '';
@@ -1126,11 +1335,17 @@ export function parseMimeEmailPayload(rawEmail, incomingHtml, incomingAttachment
       snippet: '',
       auth_results: extractedAuth,
       attachments,
+      to_emails: rfcToEmails,
+      cc_emails: rfcCcEmails,
+      bcc_emails: rfcBccEmails,
+      reply_to: rfcReplyTo,
+      in_reply_to: rfcInReplyTo,
+      references: rfcReferences,
     };
   }
 
   const trimmedRaw = rawEmail.trim();
-  const isRawRfc = /^(Received|DKIM-Signature|ARC-Seal|Return-Path|MIME-Version|Content-Type|Authentication-Results):/im.test(trimmedRaw);
+  const isRawRfc = /^(Received|DKIM-Signature|ARC-Seal|Return-Path|MIME-Version|Content-Type|Authentication-Results|From|To|Cc|Subject):/im.test(trimmedRaw);
 
   if (!isRawRfc) {
     cleanText = trimmedRaw;
@@ -1142,8 +1357,23 @@ export function parseMimeEmailPayload(rawEmail, incomingHtml, incomingAttachment
       snippet: snippetText,
       auth_results: extractedAuth,
       attachments,
+      to_emails: rfcToEmails,
+      cc_emails: rfcCcEmails,
+      bcc_emails: rfcBccEmails,
+      reply_to: rfcReplyTo,
+      in_reply_to: rfcInReplyTo,
+      references: rfcReferences,
     };
   }
+
+  // Extract unfolded To / CC / BCC / threading headers from RFC header block
+  const rfcMap = extractRfcHeaderMap(trimmedRaw);
+  rfcToEmails = collectNormalizedAddresses([extractHeaderFromObject(rfcMap, ['to'])]);
+  rfcCcEmails = collectNormalizedAddresses([extractHeaderFromObject(rfcMap, ['cc'])]);
+  rfcBccEmails = collectNormalizedAddresses([extractHeaderFromObject(rfcMap, ['bcc'])]);
+  rfcReplyTo = String(extractHeaderFromObject(rfcMap, ['reply-to']) || '');
+  rfcInReplyTo = String(extractHeaderFromObject(rfcMap, ['in-reply-to']) || '');
+  rfcReferences = String(extractHeaderFromObject(rfcMap, ['references']) || '');
 
   // 1. Parse Authentication-Results from RFC headers
   const authHeaderMatch = trimmedRaw.match(/(?:Authentication-Results|ARC-Authentication-Results):([^\r\n]+(?:\r?\n[ \t]+[^\r\n]+)*)/i);
@@ -1299,6 +1529,12 @@ export function parseMimeEmailPayload(rawEmail, incomingHtml, incomingAttachment
     snippet: snippet || 'No text content',
     auth_results: extractedAuth,
     attachments,
+    to_emails: rfcToEmails,
+    cc_emails: rfcCcEmails,
+    bcc_emails: rfcBccEmails,
+    reply_to: rfcReplyTo,
+    in_reply_to: rfcInReplyTo,
+    references: rfcReferences,
   };
 }
 
@@ -1347,7 +1583,7 @@ export const getSentEmails = async (req, res, next) => {
     }
 
     // Lightweight columns for list rows - EXCLUDES heavy 'html' body to optimize Supabase egress
-    const LIST_COLUMNS = 'id, message_id, sender, recipients, subject, attachments_meta, status, created_at, storage_provider, storage_migration_status';
+    const LIST_COLUMNS = 'id, message_id, sender, recipients, cc, bcc, subject, attachments_meta, status, created_at, storage_provider, storage_migration_status';
 
     let dbLogs = [];
     let totalCount = 0;
@@ -1398,7 +1634,12 @@ export const getSentEmails = async (req, res, next) => {
 
     const normalizedLogs = dbLogs.map((log) => {
       const recs = decrypt(log.recipients, true);
-      const recipientStr = Array.isArray(recs) ? recs.join(', ') : String(recs || '');
+      const toList = collectNormalizedAddresses([recs]);
+      const ccDecrypted = log.cc ? decrypt(log.cc, true) : [];
+      const bccDecrypted = log.bcc ? decrypt(log.bcc, true) : [];
+      const ccList = collectNormalizedAddresses([ccDecrypted]);
+      const bccList = collectNormalizedAddresses([bccDecrypted]);
+      const recipientStr = toList.length > 0 ? toList.join(', ') : (Array.isArray(recs) ? recs.join(', ') : String(recs || ''));
       const subject = decrypt(log.subject) || '(No Subject)';
       const snippet = subject.length > 60 ? `${subject.substring(0, 57)}...` : `Sent: ${subject}`;
 
@@ -1415,6 +1656,11 @@ export const getSentEmails = async (req, res, next) => {
         sender_name: 'Zenemoo',
         sender_email: (log.sender || 'contact@zenemoo.in').toLowerCase(),
         recipient_email: recipientStr,
+        to_emails: toList,
+        cc: ccList,
+        cc_emails: ccList,
+        bcc: bccList,
+        bcc_emails: bccList,
         reply_to: (log.sender || 'contact@zenemoo.in').toLowerCase(),
         subject,
         snippet,
@@ -2041,6 +2287,11 @@ export const sendInboxEmail = async (req, res, next) => {
       sender_name: 'Zenemoo',
       sender_email: fromSender,
       recipient_email: parsedTo.join(', '),
+      to_emails: parsedTo,
+      cc: parsedCc,
+      cc_emails: parsedCc,
+      bcc: parsedBcc,
+      bcc_emails: parsedBcc,
       reply_to: fromSender,
       subject,
       body_text: text || safeHtml.replace(/<[^>]+>/g, ' ').trim(),

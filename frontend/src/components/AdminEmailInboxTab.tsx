@@ -73,6 +73,11 @@ export interface EmailMessageRecord {
   sender_name: string;
   sender_email: string;
   recipient_email: string;
+  to_emails?: string[];
+  cc?: string | string[];
+  cc_emails?: string | string[];
+  bcc?: string | string[];
+  bcc_emails?: string | string[];
   reply_to?: string;
   subject: string;
   body_text?: string;
@@ -98,7 +103,7 @@ export interface EmailMessageRecord {
     dkim?: 'pass' | 'fail' | 'neutral';
     dmarc?: 'pass' | 'fail' | 'neutral';
   };
-  raw_headers?: string;
+  raw_headers?: string | Record<string, any>;
 }
 
 export type InboxView =
@@ -291,8 +296,9 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
 
   // Full Email Reader Modal & Recipient Popover State
   const [isFullEmailModalOpen, setIsFullEmailModalOpen] = useState<boolean>(false);
-  const [showRecipientsPopover, setShowRecipientsPopover] = useState<boolean>(false);
-  const [showModalRecipientsPopover, setShowModalRecipientsPopover] = useState<boolean>(false);
+  const [activeRecipientPopover, setActiveRecipientPopover] = useState<
+    'to' | 'cc' | 'bcc' | 'modal_to' | 'modal_cc' | 'modal_bcc' | null
+  >(null);
 
   // Storage Stats State
   const [storageStats, setStorageStats] = useState<{
@@ -668,6 +674,11 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
               sender_name: 'Zenemoo',
               sender_email: historyItem.sender || 'contact@zenemoo.in',
               recipient_email: Array.isArray(historyItem.recipients) ? historyItem.recipients.join(', ') : String(historyItem.recipients || ''),
+              to_emails: parseEmailTokens(historyItem.recipients),
+              cc: parseEmailTokens(historyItem.cc),
+              cc_emails: parseEmailTokens(historyItem.cc),
+              bcc: parseEmailTokens(historyItem.bcc),
+              bcc_emails: parseEmailTokens(historyItem.bcc),
               reply_to: historyItem.sender || 'contact@zenemoo.in',
               subject: historyItem.subject || '(No Subject)',
               body_html: historyItem.html || '',
@@ -739,24 +750,145 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showRecipientsPopover) setShowRecipientsPopover(false);
-        if (showModalRecipientsPopover) setShowModalRecipientsPopover(false);
+        if (activeRecipientPopover) setActiveRecipientPopover(null);
         if (isFullEmailModalOpen) setIsFullEmailModalOpen(false);
         if (previewAttachment) setPreviewAttachment(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showRecipientsPopover, showModalRecipientsPopover, isFullEmailModalOpen, previewAttachment]);
+  }, [activeRecipientPopover, isFullEmailModalOpen, previewAttachment]);
 
-  // Parse structured recipients for clean collapsing
+  useEffect(() => {
+    setActiveRecipientPopover(null);
+  }, [selectedEmailId, isFullEmailModalOpen]);
+
+  // Parse structured To / CC / BCC recipients for clean collapsing & Reply All accuracy
+  const extractHeaderFieldTokens = useCallback((rawHeaders: EmailMessageRecord['raw_headers'], key: 'to' | 'cc' | 'bcc') => {
+    if (!rawHeaders) return [];
+    if (typeof rawHeaders === 'object') {
+      const val = (rawHeaders as Record<string, any>)[key] ?? (rawHeaders as Record<string, any>)[key.toUpperCase()];
+      return parseEmailTokens(Array.isArray(val) ? val : typeof val === 'string' ? val : '');
+    }
+    if (typeof rawHeaders === 'string' && rawHeaders.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(rawHeaders);
+        const val = parsed?.[key];
+        return parseEmailTokens(Array.isArray(val) ? val : typeof val === 'string' ? val : '');
+      } catch (_) {}
+    }
+    return [];
+  }, []);
+
+  const mergeUniqueAddresses = useCallback((...lists: string[][]) => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const list of lists) {
+      for (const addr of list) {
+        const clean = addr.trim().toLowerCase();
+        if (clean && !seen.has(clean)) {
+          seen.add(clean);
+          out.push(clean);
+        }
+      }
+    }
+    return out;
+  }, []);
+
   const recipientList = useMemo(() => {
-    if (!selectedEmailDetail?.recipient_email) return [];
-    return selectedEmailDetail.recipient_email
-      .split(/[,;\s]+/)
-      .map((r) => r.trim().replace(/^<|>$/g, ''))
-      .filter(Boolean);
-  }, [selectedEmailDetail?.recipient_email]);
+    if (!selectedEmailDetail) return [];
+    return mergeUniqueAddresses(
+      parseEmailTokens(selectedEmailDetail.to_emails),
+      extractHeaderFieldTokens(selectedEmailDetail.raw_headers, 'to'),
+      parseEmailTokens(selectedEmailDetail.recipient_email)
+    );
+  }, [selectedEmailDetail, extractHeaderFieldTokens, mergeUniqueAddresses]);
+
+  const ccList = useMemo(() => {
+    if (!selectedEmailDetail) return [];
+    return mergeUniqueAddresses(
+      parseEmailTokens(selectedEmailDetail.cc_emails),
+      parseEmailTokens(selectedEmailDetail.cc),
+      extractHeaderFieldTokens(selectedEmailDetail.raw_headers, 'cc')
+    );
+  }, [selectedEmailDetail, extractHeaderFieldTokens, mergeUniqueAddresses]);
+
+  const bccList = useMemo(() => {
+    if (!selectedEmailDetail) return [];
+    return mergeUniqueAddresses(
+      parseEmailTokens(selectedEmailDetail.bcc_emails),
+      parseEmailTokens(selectedEmailDetail.bcc),
+      extractHeaderFieldTokens(selectedEmailDetail.raw_headers, 'bcc')
+    );
+  }, [selectedEmailDetail, extractHeaderFieldTokens, mergeUniqueAddresses]);
+
+  const renderRecipientRow = ({
+    label,
+    addresses,
+    popoverKey,
+    badgeColor = 'text-cyan-300',
+    pillBg = 'bg-white/10 hover:bg-white/20 text-cyan-300',
+  }: {
+    label: string;
+    addresses: string[];
+    popoverKey: 'to' | 'cc' | 'bcc' | 'modal_to' | 'modal_cc' | 'modal_bcc';
+    badgeColor?: string;
+    pillBg?: string;
+  }) => {
+    const isOpen = activeRecipientPopover === popoverKey;
+    return (
+      <div className="text-[11px] text-slate-400 relative flex items-center gap-1.5 flex-wrap">
+        <span className="text-slate-400 shrink-0">{label}:</span>
+        {addresses.length > 0 ? (
+          <>
+            <span className={`${badgeColor} font-medium truncate max-w-[200px] sm:max-w-xs`}>
+              {addresses[0]}
+            </span>
+            {addresses.length > 1 && (
+              <div className="relative inline-block">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveRecipientPopover((prev) => (prev === popoverKey ? null : popoverKey));
+                  }}
+                  className={`px-1.5 py-0.5 rounded-md ${pillBg} text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors`}
+                >
+                  <span>+{addresses.length - 1} more</span>
+                  <ChevronDown className={`w-2.5 h-2.5 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {isOpen && (
+                  <div className="absolute left-0 top-full mt-1.5 z-40 p-3 rounded-2xl bg-[#090d16] border border-white/20 shadow-2xl min-w-[260px] max-w-sm space-y-2 text-xs font-mono">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-white/10 text-slate-400 font-bold text-[10px]">
+                      <span>{label} Recipients ({addresses.length})</span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveRecipientPopover(null)}
+                        className="text-slate-400 hover:text-white"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                      {addresses.map((rec, i) => (
+                        <div key={i} className="text-slate-200 text-[11px] truncate flex items-center gap-2">
+                          <span className={`${badgeColor} text-xs`}>•</span>
+                          <span className="truncate">{rec}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <span className="text-cyan-300">{selectedEmailDetail?.recipient_email}</span>
+        )}
+      </div>
+    );
+  };
 
   // Handlers
   const handleSelectEmail = (email: EmailMessageRecord) => {
@@ -866,8 +998,10 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
         <body>
           <div class="header">
             <h1>${escapeHtmlSimple(subjectDisplay)}</h1>
-            <div class="meta"><strong>From:</strong> ${escapeHtmlSimple(senderDisplay)} &lt;${escapeHtmlSimple(selectedEmailDetail.sender_email)}&gt;</div>
-            <div class="meta"><strong>To:</strong> ${escapeHtmlSimple(selectedEmailDetail.recipient_email)}</div>
+            <div className="meta"><strong>From:</strong> ${escapeHtmlSimple(senderDisplay)} &lt;${escapeHtmlSimple(selectedEmailDetail.sender_email)}&gt;</div>
+            <div class="meta"><strong>To:</strong> ${escapeHtmlSimple(recipientList.length > 0 ? recipientList.join(', ') : selectedEmailDetail.recipient_email)}</div>
+            ${ccList.length > 0 ? `<div class="meta"><strong>CC:</strong> ${escapeHtmlSimple(ccList.join(', '))}</div>` : ''}
+            ${bccList.length > 0 ? `<div class="meta"><strong>BCC:</strong> ${escapeHtmlSimple(bccList.join(', '))}</div>` : ''}
             <div class="meta"><strong>Date:</strong> ${dateStr}</div>
           </div>
           <div class="body">
@@ -1634,56 +1768,31 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                         <span className="text-slate-400 text-xs truncate">&lt;{selectedEmailDetail.sender_email}&gt;</span>
                       </div>
 
-                      {/* RECIPIENT COMPACT COLLAPSED DISPLAY */}
-                      <div className="text-[11px] text-slate-400 relative inline-flex items-center gap-1.5 flex-wrap mt-0.5">
-                        <span>To:</span>
-                        {recipientList.length > 0 ? (
-                          <>
-                            <span className="text-cyan-300 font-medium truncate max-w-[200px] sm:max-w-xs">
-                              {recipientList[0]}
-                            </span>
-                            {recipientList.length > 1 && (
-                              <div className="relative inline-block">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setShowRecipientsPopover((prev) => !prev);
-                                  }}
-                                  className="px-1.5 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-cyan-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
-                                >
-                                  <span>+{recipientList.length - 1} more</span>
-                                  <ChevronDown className={`w-2.5 h-2.5 transition-transform ${showRecipientsPopover ? 'rotate-180' : ''}`} />
-                                </button>
-
-                                {showRecipientsPopover && (
-                                  <div className="absolute left-0 top-full mt-1.5 z-40 p-3 rounded-2xl bg-[#090d16] border border-white/20 shadow-2xl min-w-[260px] max-w-sm space-y-2 text-xs font-mono">
-                                    <div className="flex items-center justify-between pb-1.5 border-b border-white/10 text-slate-400 font-bold text-[10px]">
-                                      <span>Recipients ({recipientList.length})</span>
-                                      <button
-                                        type="button"
-                                        onClick={() => setShowRecipientsPopover(false)}
-                                        className="text-slate-400 hover:text-white"
-                                      >
-                                        <X className="w-3.5 h-3.5" />
-                                      </button>
-                                    </div>
-                                    <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-                                      {recipientList.map((rec, i) => (
-                                        <div key={i} className="text-slate-200 text-[11px] truncate flex items-center gap-2">
-                                          <span className="text-cyan-400 text-xs">•</span>
-                                          <span className="truncate">{rec}</span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </>
-                        ) : (
-                          <span className="text-cyan-300">{selectedEmailDetail.recipient_email}</span>
-                        )}
+                      {/* RECIPIENT / CC / BCC COMPACT COLLAPSED DISPLAY */}
+                      <div className="mt-1 space-y-1">
+                        {renderRecipientRow({
+                          label: 'To',
+                          addresses: recipientList,
+                          popoverKey: 'to',
+                          badgeColor: 'text-cyan-300',
+                          pillBg: 'bg-white/10 hover:bg-white/20 text-cyan-300',
+                        })}
+                        {ccList.length > 0 &&
+                          renderRecipientRow({
+                            label: 'CC',
+                            addresses: ccList,
+                            popoverKey: 'cc',
+                            badgeColor: 'text-indigo-300',
+                            pillBg: 'bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300',
+                          })}
+                        {bccList.length > 0 &&
+                          renderRecipientRow({
+                            label: 'BCC',
+                            addresses: bccList,
+                            popoverKey: 'bcc',
+                            badgeColor: 'text-amber-300',
+                            pillBg: 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300',
+                          })}
                       </div>
                     </div>
                   </div>
@@ -1987,54 +2096,31 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
             </div>
 
             {/* METADATA BAR */}
-            <div className="px-4 sm:px-6 py-3 bg-[#080c16]/80 border-b border-white/10 font-mono text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
-              <div className="relative inline-flex items-center gap-1.5 flex-wrap">
-                <span className="text-slate-400">To:</span>
-                {recipientList.length > 0 ? (
-                  <>
-                    <span className="text-cyan-300 font-medium truncate max-w-xs">{recipientList[0]}</span>
-                    {recipientList.length > 1 && (
-                      <div className="relative inline-block">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setShowModalRecipientsPopover((prev) => !prev);
-                          }}
-                          className="px-1.5 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-cyan-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <span>+{recipientList.length - 1} more</span>
-                          <ChevronDown className={`w-2.5 h-2.5 ${showModalRecipientsPopover ? 'rotate-180' : ''}`} />
-                        </button>
-
-                        {showModalRecipientsPopover && (
-                          <div className="absolute left-0 top-full mt-1.5 z-40 p-3 rounded-2xl bg-[#090d16] border border-white/20 shadow-2xl min-w-[260px] max-w-sm space-y-2 text-xs font-mono">
-                            <div className="flex items-center justify-between pb-1.5 border-b border-white/10 text-slate-400 font-bold text-[10px]">
-                              <span>Recipients ({recipientList.length})</span>
-                              <button
-                                type="button"
-                                onClick={() => setShowModalRecipientsPopover(false)}
-                                className="text-slate-400 hover:text-white"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                            <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-                              {recipientList.map((rec, i) => (
-                                <div key={i} className="text-slate-200 text-[11px] truncate flex items-center gap-2">
-                                  <span className="text-cyan-400 text-xs">•</span>
-                                  <span className="truncate">{rec}</span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <span className="text-cyan-300">{selectedEmailDetail.recipient_email}</span>
-                )}
+            <div className="px-4 sm:px-6 py-3 bg-[#080c16]/80 border-b border-white/10 font-mono text-xs flex flex-col sm:flex-row sm:items-start justify-between gap-2 shrink-0">
+              <div className="space-y-1">
+                {renderRecipientRow({
+                  label: 'To',
+                  addresses: recipientList,
+                  popoverKey: 'modal_to',
+                  badgeColor: 'text-cyan-300',
+                  pillBg: 'bg-white/10 hover:bg-white/20 text-cyan-300',
+                })}
+                {ccList.length > 0 &&
+                  renderRecipientRow({
+                    label: 'CC',
+                    addresses: ccList,
+                    popoverKey: 'modal_cc',
+                    badgeColor: 'text-indigo-300',
+                    pillBg: 'bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300',
+                  })}
+                {bccList.length > 0 &&
+                  renderRecipientRow({
+                    label: 'BCC',
+                    addresses: bccList,
+                    popoverKey: 'modal_bcc',
+                    badgeColor: 'text-amber-300',
+                    pillBg: 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300',
+                  })}
               </div>
 
               <div className="flex items-center gap-3 text-[11px] text-slate-400">
