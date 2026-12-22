@@ -297,6 +297,8 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
   const [isTabletDetailOpen, setIsTabletDetailOpen] = useState<boolean>(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [isReaderFocused, setIsReaderFocused] = useState<boolean>(false);
+  const [isActionsMenuOpen, setIsActionsMenuOpen] = useState<boolean>(false);
+  const actionsMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Server-Side Pagination State
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -794,21 +796,32 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
     return () => clearInterval(timer);
   }, [fetchEmails, currentPage]);
 
-  // Keyboard accessibility: Close modals & popovers on Escape
+  // Keyboard & outside-click accessibility: Close modals & popovers
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (activeRecipientPopover) setActiveRecipientPopover(null);
+        if (isActionsMenuOpen) setIsActionsMenuOpen(false);
         if (isFullEmailModalOpen) setIsFullEmailModalOpen(false);
         if (previewAttachment) setPreviewAttachment(null);
       }
     };
+    const handleClickOutside = (e: MouseEvent) => {
+      if (actionsMenuRef.current && !actionsMenuRef.current.contains(e.target as Node)) {
+        setIsActionsMenuOpen(false);
+      }
+    };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeRecipientPopover, isFullEmailModalOpen, previewAttachment]);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [activeRecipientPopover, isActionsMenuOpen, isFullEmailModalOpen, previewAttachment]);
 
   useEffect(() => {
     setActiveRecipientPopover(null);
+    setIsActionsMenuOpen(false);
   }, [selectedEmailId, isFullEmailModalOpen]);
 
   // Parse structured To / CC / BCC recipients for clean collapsing & Reply All accuracy
@@ -1685,9 +1698,9 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
         >
           {selectedEmailDetail ? (
             <>
-              {/* SINGLE COMPACT DETAIL TOOLBAR (No duplicate wrapping footer) */}
-              <div className="px-3 py-2.5 sm:px-4 border-b border-white/10 bg-[#070a11]/95 flex items-center justify-between gap-2 font-mono text-xs shrink-0 overflow-x-auto">
-                <div className="flex items-center gap-1.5 shrink-0">
+              {/* SINGLE CLEAN TOOLBAR (No horizontal scroll — Copy outside + Menu dropdown for extra actions) */}
+              <div className="px-3 py-2 sm:px-4 border-b border-white/10 bg-[#070a11]/95 flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 font-mono text-xs shrink-0 relative z-20">
+                <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap min-w-0">
                   {/* MOBILE & TABLET BACK BUTTON */}
                   <button
                     type="button"
@@ -1702,7 +1715,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                     <span className="text-xs">Back</span>
                   </button>
 
-                  {/* DESKTOP SIDEBAR COLLAPSE & FOCUS READER TOGGLES */}
+                  {/* DESKTOP SIDEBAR COLLAPSE & WIDE READER ICON TOGGLES */}
                   <button
                     type="button"
                     onClick={() => {
@@ -1712,29 +1725,27 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                         setIsSidebarCollapsed((prev) => !prev);
                       }
                     }}
-                    className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-[11px] font-bold cursor-pointer transition-colors min-h-[34px] shrink-0"
-                    title={isSidebarCollapsed || isReaderFocused ? 'Show Folders Sidebar' : 'Hide Folders Sidebar for wider view'}
+                    className="hidden lg:inline-flex items-center justify-center p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 cursor-pointer transition-colors min-h-[34px] min-w-[34px] shrink-0"
+                    title={isSidebarCollapsed || isReaderFocused ? 'Show Folders Sidebar' : 'Hide Folders Sidebar'}
                   >
                     {isSidebarCollapsed || isReaderFocused ? (
                       <PanelLeftOpen className="w-3.5 h-3.5 text-cyan-400" />
                     ) : (
-                      <PanelLeftClose className="w-3.5 h-3.5 text-slate-400" />
+                      <PanelLeftClose className="w-3.5 h-3.5 text-slate-300" />
                     )}
-                    <span className="hidden xl:inline">{isSidebarCollapsed || isReaderFocused ? 'Folders' : 'Hide Folders'}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setIsReaderFocused((prev) => !prev)}
-                    className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-colors min-h-[34px] shrink-0 ${
+                    className={`hidden md:inline-flex items-center justify-center p-2 rounded-xl border cursor-pointer transition-colors min-h-[34px] min-w-[34px] shrink-0 ${
                       isReaderFocused
                         ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
                         : 'bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border-white/10'
                     }`}
-                    title={isReaderFocused ? 'Exit Wide Reader Mode' : 'Expand Reader Across Full Inbox Width'}
+                    title={isReaderFocused ? 'Exit Wide Reading Mode' : 'Wide Reading Mode'}
                   >
                     {isReaderFocused ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5 text-cyan-400" />}
-                    <span className="hidden xl:inline">{isReaderFocused ? 'Exit Wide' : 'Wide Read'}</span>
                   </button>
 
                   <div className="w-[1px] h-5 bg-white/10 hidden md:block mx-0.5 shrink-0" />
@@ -1765,62 +1776,106 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setIsFullEmailModalOpen(true)}
-                    className="p-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer"
-                    title="View Full-Screen Email Popup"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handlePrintEmail()}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer"
-                    title="Print Email"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleToggleRead(selectedEmailDetail)}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer"
-                    title={selectedEmailDetail.is_read ? 'Mark as Unread' : 'Mark as Read'}
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleArchive(selectedEmailDetail)}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer"
-                    title="Archive"
-                  >
-                    <Archive className="w-3.5 h-3.5" />
-                  </button>
-
-                  {isFullAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(selectedEmailDetail)}
-                      className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-rose-400 border border-white/10 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer"
-                      title="Delete"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-
+                {/* OUTSIDE COPY BUTTON + MORE ACTIONS MENU DROPDOWN */}
+                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                   <button
                     type="button"
                     onClick={handleCopyBody}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer"
-                    title="Copy Body"
+                    className={`px-2.5 py-1.5 rounded-xl border transition-colors min-h-[34px] flex items-center gap-1.5 cursor-pointer font-bold text-[11px] shrink-0 ${
+                      isCopied
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-300 hover:text-white'
+                    }`}
+                    title="Copy Email Body"
                   >
-                    {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-cyan-400" />}
+                    <span className="hidden sm:inline">{isCopied ? 'Copied' : 'Copy'}</span>
                   </button>
+
+                  <div className="relative" ref={actionsMenuRef}>
+                    <button
+                      type="button"
+                      onClick={() => setIsActionsMenuOpen((prev) => !prev)}
+                      className={`p-2 rounded-xl border transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer ${
+                        isActionsMenuOpen
+                          ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
+                          : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-300 hover:text-white'
+                      }`}
+                      title="More Email Actions"
+                      aria-expanded={isActionsMenuOpen}
+                    >
+                      <MoreVertical className="w-4 h-4" />
+                    </button>
+
+                    {isActionsMenuOpen && (
+                      <div className="absolute right-0 top-full mt-1.5 z-50 w-52 p-1.5 rounded-2xl bg-[#090d16] border border-white/15 shadow-2xl space-y-0.5 text-xs font-mono">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsActionsMenuOpen(false);
+                            setIsFullEmailModalOpen(true);
+                          }}
+                          className="w-full px-3 py-2 rounded-xl hover:bg-white/10 text-cyan-300 flex items-center gap-2.5 text-left cursor-pointer transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                          <span>View Full Email</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsActionsMenuOpen(false);
+                            handlePrintEmail();
+                          }}
+                          className="w-full px-3 py-2 rounded-xl hover:bg-white/10 text-slate-200 flex items-center gap-2.5 text-left cursor-pointer transition-colors"
+                        >
+                          <Printer className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>Print Email</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsActionsMenuOpen(false);
+                            handleToggleRead(selectedEmailDetail);
+                          }}
+                          className="w-full px-3 py-2 rounded-xl hover:bg-white/10 text-slate-200 flex items-center gap-2.5 text-left cursor-pointer transition-colors"
+                        >
+                          <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{selectedEmailDetail.is_read ? 'Mark as Unread' : 'Mark as Read'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsActionsMenuOpen(false);
+                            handleArchive(selectedEmailDetail);
+                          }}
+                          className="w-full px-3 py-2 rounded-xl hover:bg-white/10 text-slate-200 flex items-center gap-2.5 text-left cursor-pointer transition-colors"
+                        >
+                          <Archive className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>Archive Email</span>
+                        </button>
+
+                        {isFullAdmin && (
+                          <>
+                            <div className="my-1 border-t border-white/10" />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsActionsMenuOpen(false);
+                                handleDelete(selectedEmailDetail);
+                              }}
+                              className="w-full px-3 py-2 rounded-xl hover:bg-rose-500/15 text-rose-400 flex items-center gap-2.5 text-left cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Delete Email</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
