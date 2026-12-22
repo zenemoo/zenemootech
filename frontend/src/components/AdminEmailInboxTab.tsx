@@ -45,6 +45,9 @@ import {
   Filter,
   Users,
   Printer,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Minimize2,
 } from 'lucide-react';
 import { emailInboxApi, emailApi } from '../services/api';
 import { AdminEmailSettingsModal } from './AdminEmailSettingsModal';
@@ -287,11 +290,13 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
   const [appliedSearchQuery, setAppliedSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest'>('newest');
 
-  // Responsive Navigation State
+  // Responsive Navigation & Expandable Reader State
   // Mobile (<768px): 'mailboxes' -> 'list' -> 'detail'
   // Tablet (768px-1199px): 2-columns (Sidebar + List by default; Detail opens with Back button)
   const [mobileNavState, setMobileNavState] = useState<MobileNavState>('list');
   const [isTabletDetailOpen, setIsTabletDetailOpen] = useState<boolean>(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
+  const [isReaderFocused, setIsReaderFocused] = useState<boolean>(false);
 
   // Server-Side Pagination State
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -1121,38 +1126,33 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
   }, [selectedEmailDetail?.body_html, selectedEmailDetail?.body_text]);
 
   return (
-    <div className="space-y-4 max-w-full overflow-hidden">
-      {/* TOP HEADER: STORAGE & METRICS BAR */}
-      <div className="glass-panel p-4 sm:p-5 rounded-3xl border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-mono">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 sm:p-3 rounded-2xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shrink-0">
-            <Inbox className="w-5 h-5 sm:w-6 sm:h-6" />
+    <div className="space-y-2.5 max-w-full overflow-hidden">
+      {/* TOP COMPACT HEADER: STORAGE & METRICS BAR */}
+      <div className="glass-panel px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 font-mono">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="p-2 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shrink-0">
+            <Inbox className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm sm:text-base font-bold text-white font-display truncate">
-                Zenemoo Enterprise Email Inbox
-              </h3>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold shrink-0">
-                ● Live Sync Active
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5 truncate">
-              Brevo SMTP relay &amp; Cloudflare routing gateway. Server-side paginated.
-            </p>
+          <div className="min-w-0 flex items-center gap-2 flex-wrap">
+            <h3 className="text-xs sm:text-sm font-bold text-white font-display truncate">
+              Zenemoo Email Inbox
+            </h3>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold shrink-0">
+              ● Live Sync
+            </span>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {isFullAdmin ? (
-            <div className="px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-slate-300 flex items-center gap-2 min-h-[38px]">
+            <div className="px-2.5 py-1 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] text-slate-300 flex items-center gap-1.5 min-h-[34px]">
               <Activity className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
               <span className="truncate">
                 Storage: <strong className="text-white">{storageStats.used_formatted}</strong> / {storageStats.max_formatted}
               </span>
             </div>
           ) : (
-            <div className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2 min-h-[38px]">
+            <div className="px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-300 flex items-center gap-1.5 min-h-[34px]">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span className="truncate">
                 Scoped Access: <strong>{scopedAssignedList?.length || 0} Mailbox{scopedAssignedList?.length === 1 ? '' : 'es'}</strong>
@@ -1164,7 +1164,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
             type="button"
             onClick={() => fetchEmails(currentPage, false)}
             disabled={isLoading || isRefreshing}
-            className="px-3.5 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-50 min-h-[38px]"
+            className="px-3 py-1 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-50 min-h-[34px]"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -1174,7 +1174,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
             <button
               type="button"
               onClick={() => setIsSettingsOpen(true)}
-              className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 cursor-pointer transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
+              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 cursor-pointer transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center"
               title="Email Settings & Sender Registry"
             >
               <Settings className="w-4 h-4" />
@@ -1184,21 +1184,24 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
       </div>
 
       {/* MAIN RESPONSIVE INBOX CONTAINER */}
-      {/* Desktop (>= 1200px): 3 Columns */}
+      {/* Desktop (>= 1200px): 3 Columns (collapsible Folders + Focus Reader toggle for wide reading) */}
       {/* Tablet (768px-1199px): 2-Stage Navigation */}
       {/* Mobile (<= 767px): 1 Column Multi-State */}
-      <div className="glass-panel rounded-3xl border border-white/10 overflow-x-hidden md:overflow-hidden flex flex-col md:flex-row md:h-[780px] md:max-h-[88vh] relative">
+      <div className="glass-panel rounded-2xl sm:rounded-3xl border border-white/10 overflow-x-hidden md:overflow-hidden flex flex-col md:flex-row md:h-[calc(100vh-145px)] md:min-h-[680px] relative">
         
         {/* ========================================================================= */}
         {/* COLUMN 1: SIDEBAR (Mailboxes, Folders, Views, Storage) */}
-        {/* Mobile: visible when mobileNavState === 'mailboxes' */}
-        {/* Tablet: visible when !isTabletDetailOpen */}
-        {/* Desktop: always visible */}
         {/* ========================================================================= */}
         <div
-          className={`w-full md:w-56 lg:w-64 md:h-full md:min-h-0 border-r border-white/10 p-4 space-y-5 overflow-y-auto shrink-0 bg-[#070a11]/90 font-mono text-xs ${
+          className={`w-full md:w-52 lg:w-56 md:h-full md:min-h-0 border-r border-white/10 p-3.5 space-y-4 overflow-y-auto shrink-0 bg-[#070a11]/90 font-mono text-xs ${
             mobileNavState === 'mailboxes' ? 'block' : 'hidden'
-          } ${isTabletDetailOpen ? 'md:hidden lg:block' : 'md:block'}`}
+          } ${
+            isReaderFocused || isSidebarCollapsed
+              ? 'md:hidden'
+              : isTabletDetailOpen
+              ? 'md:hidden lg:block'
+              : 'md:block'
+          }`}
         >
           {/* MOBILE HEADER FOR MAILBOXES VIEW */}
           <div className="flex md:hidden items-center justify-between pb-2 border-b border-white/10">
@@ -1365,14 +1368,17 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
 
         {/* ========================================================================= */}
         {/* COLUMN 2: EMAIL LIST (Search, Sort, Paginated List, Bottom Pagination) */}
-        {/* Mobile: visible when mobileNavState === 'list' */}
-        {/* Tablet: visible when !isTabletDetailOpen */}
-        {/* Desktop: always visible */}
         {/* ========================================================================= */}
         <div
-          className={`w-full md:w-80 lg:w-96 md:h-full md:min-h-0 border-r border-white/10 flex flex-col shrink-0 bg-[#090d16]/80 ${
+          className={`w-full md:w-72 xl:w-80 md:h-full md:min-h-0 border-r border-white/10 flex flex-col shrink-0 bg-[#090d16]/80 ${
             mobileNavState === 'list' ? 'flex' : 'hidden'
-          } ${isTabletDetailOpen ? 'md:hidden lg:flex' : 'md:flex'}`}
+          } ${
+            isReaderFocused
+              ? 'md:hidden'
+              : isTabletDetailOpen
+              ? 'md:hidden lg:flex'
+              : 'md:flex'
+          }`}
         >
           {/* TOP CONTROLS & SEARCH BAR */}
           <div className="p-3 border-b border-white/10 space-y-2 bg-[#070a11]/60 font-mono text-xs">
@@ -1679,64 +1685,100 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
         >
           {selectedEmailDetail ? (
             <>
-              {/* DETAIL HEADER & ACTION TOOLBAR */}
-              <div className="p-3 sm:p-4 border-b border-white/10 bg-[#070a11]/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 font-mono text-xs shrink-0">
-                <div className="flex items-center gap-2">
+              {/* SINGLE COMPACT DETAIL TOOLBAR (No duplicate wrapping footer) */}
+              <div className="px-3 py-2.5 sm:px-4 border-b border-white/10 bg-[#070a11]/95 flex items-center justify-between gap-2 font-mono text-xs shrink-0 overflow-x-auto">
+                <div className="flex items-center gap-1.5 shrink-0">
                   {/* MOBILE & TABLET BACK BUTTON */}
                   <button
                     type="button"
                     onClick={() => {
                       setMobileNavState('list');
                       setIsTabletDetailOpen(false);
+                      setIsReaderFocused(false);
                     }}
-                    className="lg:hidden p-2 rounded-xl bg-white/5 hover:bg-white/10 text-cyan-300 font-bold flex items-center gap-1 min-h-[40px]"
+                    className="lg:hidden px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-cyan-300 font-bold flex items-center gap-1 min-h-[34px] shrink-0"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span className="text-xs">Back</span>
                   </button>
 
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenReply()}
-                      className="px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-bold flex items-center gap-1.5 cursor-pointer shadow-lg shadow-cyan-500/10 transition-all min-h-[36px]"
-                    >
-                      <Reply className="w-3.5 h-3.5" />
-                      <span>Reply</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenReplyAll()}
-                      className="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 font-bold flex items-center gap-1.5 cursor-pointer transition-all min-h-[36px]"
-                    >
-                      <Users className="w-3.5 h-3.5" />
-                      <span>Reply All</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenForward()}
-                      className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 font-bold flex items-center gap-1.5 cursor-pointer transition-all min-h-[36px]"
-                    >
-                      <Forward className="w-3.5 h-3.5" />
-                      <span>Forward</span>
-                    </button>
-                  </div>
+                  {/* DESKTOP SIDEBAR COLLAPSE & FOCUS READER TOGGLES */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isReaderFocused) {
+                        setIsReaderFocused(false);
+                      } else {
+                        setIsSidebarCollapsed((prev) => !prev);
+                      }
+                    }}
+                    className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-[11px] font-bold cursor-pointer transition-colors min-h-[34px] shrink-0"
+                    title={isSidebarCollapsed || isReaderFocused ? 'Show Folders Sidebar' : 'Hide Folders Sidebar for wider view'}
+                  >
+                    {isSidebarCollapsed || isReaderFocused ? (
+                      <PanelLeftOpen className="w-3.5 h-3.5 text-cyan-400" />
+                    ) : (
+                      <PanelLeftClose className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                    <span className="hidden xl:inline">{isSidebarCollapsed || isReaderFocused ? 'Folders' : 'Hide Folders'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsReaderFocused((prev) => !prev)}
+                    className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-colors min-h-[34px] shrink-0 ${
+                      isReaderFocused
+                        ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                        : 'bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border-white/10'
+                    }`}
+                    title={isReaderFocused ? 'Exit Wide Reader Mode' : 'Expand Reader Across Full Inbox Width'}
+                  >
+                    {isReaderFocused ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5 text-cyan-400" />}
+                    <span className="hidden xl:inline">{isReaderFocused ? 'Exit Wide' : 'Wide Read'}</span>
+                  </button>
+
+                  <div className="w-[1px] h-5 bg-white/10 hidden md:block mx-0.5 shrink-0" />
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenReply()}
+                    className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-bold flex items-center gap-1.5 cursor-pointer shadow-lg shadow-cyan-500/10 transition-all min-h-[34px] whitespace-nowrap shrink-0"
+                  >
+                    <Reply className="w-3.5 h-3.5" />
+                    <span>Reply</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenReplyAll()}
+                    className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 font-bold flex items-center gap-1.5 cursor-pointer transition-all min-h-[34px] whitespace-nowrap shrink-0"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Reply All</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenForward()}
+                    className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 font-bold flex items-center gap-1.5 cursor-pointer transition-all min-h-[34px] whitespace-nowrap shrink-0"
+                  >
+                    <Forward className="w-3.5 h-3.5" />
+                    <span>Forward</span>
+                  </button>
                 </div>
 
-                <div className="flex items-center gap-1.5 self-end sm:self-auto">
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => setIsFullEmailModalOpen(true)}
-                    className="p-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center cursor-pointer"
-                    title="View Full Email (Expanded Reader)"
+                    className="p-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer"
+                    title="View Full-Screen Email Popup"
                   >
-                    <Maximize2 className="w-3.5 h-3.5" />
+                    <ExternalLink className="w-3.5 h-3.5" />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handlePrintEmail()}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
+                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer"
                     title="Print Email"
                   >
                     <Printer className="w-3.5 h-3.5" />
@@ -1745,7 +1787,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                   <button
                     type="button"
                     onClick={() => handleToggleRead(selectedEmailDetail)}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
+                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer"
                     title={selectedEmailDetail.is_read ? 'Mark as Unread' : 'Mark as Read'}
                   >
                     <Mail className="w-3.5 h-3.5" />
@@ -1754,7 +1796,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                   <button
                     type="button"
                     onClick={() => handleArchive(selectedEmailDetail)}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
+                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer"
                     title="Archive"
                   >
                     <Archive className="w-3.5 h-3.5" />
@@ -1764,7 +1806,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDelete(selectedEmailDetail)}
-                      className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-rose-400 border border-white/10 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
+                      className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-rose-400 border border-white/10 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer"
                       title="Delete"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1774,7 +1816,7 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                   <button
                     type="button"
                     onClick={handleCopyBody}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
+                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors min-h-[34px] min-w-[34px] flex items-center justify-center cursor-pointer"
                     title="Copy Body"
                   >
                     {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1782,227 +1824,196 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                 </div>
               </div>
 
-              {/* EMAIL SENDER & METADATA HEADER */}
-              <div className="p-4 sm:p-5 border-b border-white/10 space-y-3 bg-[#080c16]/50 shrink-0">
-                <div className="flex items-start justify-between gap-3">
-                  <h2 className="text-base sm:text-lg font-bold text-white font-display break-words flex-1">
+              {/* UNIFIED SCROLLABLE READING WORKSPACE (Metadata + Attachments + Body scroll cleanly together) */}
+              <div className="min-h-[420px] md:min-h-0 md:flex-1 md:overflow-y-auto flex flex-col">
+                {/* COMPACT EMAIL SENDER & METADATA HEADER */}
+                <div className="px-3.5 py-3 sm:px-5 sm:py-3.5 border-b border-white/10 space-y-2.5 bg-[#080c16]/60 shrink-0">
+                  <h2 className="text-sm sm:text-base font-bold text-white font-display break-words">
                     {decodeMimeHeader(selectedEmailDetail.subject) || '(No Subject)'}
                   </h2>
-                  <button
-                    type="button"
-                    onClick={() => setIsFullEmailModalOpen(true)}
-                    className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-bold font-mono transition-all shrink-0 cursor-pointer"
-                  >
-                    <Maximize2 className="w-3.5 h-3.5" />
-                    <span>View Full Email</span>
-                  </button>
-                </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono">
-                  <div className="flex items-start sm:items-center gap-3">
-                    <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-cyan-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm shadow-md shrink-0">
-                      {(selectedEmailDetail.sender_name || selectedEmailDetail.sender_email || 'Z')[0].toUpperCase()}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <strong className="text-white text-sm truncate">
-                          {decodeMimeHeader(selectedEmailDetail.sender_name) || selectedEmailDetail.sender_email}
-                        </strong>
-                        <span className="text-slate-400 text-xs truncate">&lt;{selectedEmailDetail.sender_email}&gt;</span>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono">
+                    <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-500 to-purple-600 flex items-center justify-center text-white font-bold text-xs shadow-md shrink-0">
+                        {(selectedEmailDetail.sender_name || selectedEmailDetail.sender_email || 'Z')[0].toUpperCase()}
                       </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <strong className="text-white text-xs sm:text-sm truncate">
+                            {decodeMimeHeader(selectedEmailDetail.sender_name) || selectedEmailDetail.sender_email}
+                          </strong>
+                          <span className="text-slate-400 text-[11px] truncate">&lt;{selectedEmailDetail.sender_email}&gt;</span>
+                        </div>
 
-                      {/* RECIPIENT / CC / BCC COMPACT COLLAPSED DISPLAY */}
-                      <div className="mt-1 space-y-1">
-                        {renderRecipientRow({
-                          label: 'To',
-                          addresses: recipientList,
-                          popoverKey: 'to',
-                          badgeColor: 'text-cyan-300',
-                          pillBg: 'bg-white/10 hover:bg-white/20 text-cyan-300',
-                        })}
-                        {ccList.length > 0 &&
-                          renderRecipientRow({
-                            label: 'CC',
-                            addresses: ccList,
-                            popoverKey: 'cc',
-                            badgeColor: 'text-indigo-300',
-                            pillBg: 'bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300',
+                        {/* RECIPIENT / CC / BCC COMPACT COLLAPSED DISPLAY */}
+                        <div className="mt-0.5 space-y-0.5">
+                          {renderRecipientRow({
+                            label: 'To',
+                            addresses: recipientList,
+                            popoverKey: 'to',
+                            badgeColor: 'text-cyan-300',
+                            pillBg: 'bg-white/10 hover:bg-white/20 text-cyan-300',
                           })}
-                        {bccList.length > 0 &&
-                          renderRecipientRow({
-                            label: 'BCC',
-                            addresses: bccList,
-                            popoverKey: 'bcc',
-                            badgeColor: 'text-amber-300',
-                            pillBg: 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300',
-                          })}
+                          {ccList.length > 0 &&
+                            renderRecipientRow({
+                              label: 'CC',
+                              addresses: ccList,
+                              popoverKey: 'cc',
+                              badgeColor: 'text-indigo-300',
+                              pillBg: 'bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300',
+                            })}
+                          {bccList.length > 0 &&
+                            renderRecipientRow({
+                              label: 'BCC',
+                              addresses: bccList,
+                              popoverKey: 'bcc',
+                              badgeColor: 'text-amber-300',
+                              pillBg: 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300',
+                            })}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-[11px] text-slate-400 sm:text-right shrink-0">
+                      <div>{new Date(selectedEmailDetail.received_at).toLocaleString()}</div>
+                      <div className="flex items-center gap-1.5 text-[10px] text-emerald-400 pt-0.5 sm:justify-end">
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>SPF: {selectedEmailDetail.auth_results?.spf || 'pass'}</span>
+                        <span>&bull;</span>
+                        <span>DKIM: {selectedEmailDetail.auth_results?.dkim || 'pass'}</span>
                       </div>
                     </div>
                   </div>
-
-                  <div className="text-[11px] text-slate-400 sm:text-right shrink-0">
-                    <div>{new Date(selectedEmailDetail.received_at).toLocaleString()}</div>
-                    <div className="flex items-center gap-2 text-[10px] text-emerald-400 pt-0.5 sm:justify-end">
-                      <ShieldCheck className="w-3 h-3" />
-                      <span>SPF: {selectedEmailDetail.auth_results?.spf || 'pass'}</span>
-                      <span>&bull;</span>
-                      <span>DKIM: {selectedEmailDetail.auth_results?.dkim || 'pass'}</span>
-                    </div>
-                  </div>
                 </div>
-              </div>
 
-              {/* ATTACHMENTS LIST BAR */}
-              {selectedEmailDetail.attachments && selectedEmailDetail.attachments.length > 0 && (
-                <div className="px-4 sm:px-6 py-3 bg-white/[0.02] border-b border-white/10 font-mono text-xs space-y-2 shrink-0">
-                  <span className="text-slate-400 font-bold flex items-center gap-1.5">
-                    <Paperclip className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Attachments ({selectedEmailDetail.attachments.length})</span>
-                  </span>
+                {/* ATTACHMENTS LIST BAR */}
+                {selectedEmailDetail.attachments && selectedEmailDetail.attachments.length > 0 && (
+                  <div className="px-3.5 py-2.5 sm:px-5 bg-white/[0.02] border-b border-white/10 font-mono text-xs space-y-2 shrink-0">
+                    <span className="text-slate-400 font-bold flex items-center gap-1.5">
+                      <Paperclip className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Attachments ({selectedEmailDetail.attachments.length})</span>
+                    </span>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {selectedEmailDetail.attachments.map((att) => {
-                      const attFilename = att.filename || (att as any).name || '';
-                      const lowerName = attFilename.toLowerCase();
-                      const lowerType = (att.contentType || (att as any).type || '').toLowerCase();
-                      const isPreviewable =
-                        lowerType.includes('pdf') ||
-                        lowerType.includes('image') ||
-                        lowerType.includes('text') ||
-                        lowerType.includes('json') ||
-                        lowerType.includes('csv') ||
-                        ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'txt', 'csv', 'json', 'log', 'xml', 'md'].some((ext) =>
-                          lowerName.endsWith('.' + ext)
-                        );
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {selectedEmailDetail.attachments.map((att) => {
+                        const attFilename = att.filename || (att as any).name || '';
+                        const lowerName = attFilename.toLowerCase();
+                        const lowerType = (att.contentType || (att as any).type || '').toLowerCase();
+                        const isPreviewable =
+                          lowerType.includes('pdf') ||
+                          lowerType.includes('image') ||
+                          lowerType.includes('text') ||
+                          lowerType.includes('json') ||
+                          lowerType.includes('csv') ||
+                          ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'txt', 'csv', 'json', 'log', 'xml', 'md'].some((ext) =>
+                            lowerName.endsWith('.' + ext)
+                          );
 
-                      const isDownloading = activeDownloadingId === (att.id || att.filename);
-                      const isPreviewing = activePreviewingId === (att.id || att.filename);
+                        const isDownloading = activeDownloadingId === (att.id || att.filename);
+                        const isPreviewing = activePreviewingId === (att.id || att.filename);
 
-                      return (
-                        <div
-                          key={att.id || att.filename}
-                          className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between gap-2 hover:border-cyan-500/30 transition-all min-h-[48px]"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            {getAttachmentIcon(att.contentType, att.filename)}
-                            <div className="min-w-0">
-                              <p className="text-white truncate font-medium text-[11px]">{att.filename}</p>
-                              <p className="text-[10px] text-slate-500">{formatFileSize(att.size)}</p>
+                        return (
+                          <div
+                            key={att.id || att.filename}
+                            className="p-2 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between gap-2 hover:border-cyan-500/30 transition-all min-h-[44px]"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              {getAttachmentIcon(att.contentType, att.filename)}
+                              <div className="min-w-0">
+                                <p className="text-white truncate font-medium text-[11px]">{att.filename}</p>
+                                <p className="text-[10px] text-slate-500">{formatFileSize(att.size)}</p>
+                              </div>
                             </div>
-                          </div>
 
-                          <div className="flex items-center gap-1 shrink-0">
-                            {isPreviewable && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              {isPreviewable && (
+                                <button
+                                  type="button"
+                                  disabled={isPreviewing}
+                                  onClick={() => handlePreviewAttachment(selectedEmailDetail.id, att)}
+                                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-cyan-400 hover:text-cyan-300 min-h-[30px] min-w-[30px] flex items-center justify-center cursor-pointer disabled:opacity-50"
+                                  title="Preview Attachment"
+                                >
+                                  {isPreviewing ? (
+                                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-400" />
+                                  ) : (
+                                    <Eye className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              )}
+
                               <button
                                 type="button"
-                                disabled={isPreviewing}
-                                onClick={() => handlePreviewAttachment(selectedEmailDetail.id, att)}
-                                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-cyan-400 hover:text-cyan-300 min-h-[32px] min-w-[32px] flex items-center justify-center cursor-pointer disabled:opacity-50"
-                                title="Preview Attachment"
+                                disabled={isDownloading}
+                                onClick={(e) => handleDownloadAttachment(selectedEmailDetail.id, att, e)}
+                                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white min-h-[30px] min-w-[30px] flex items-center justify-center cursor-pointer disabled:opacity-50"
+                                title="Download Attachment"
                               >
-                                {isPreviewing ? (
+                                {isDownloading ? (
                                   <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-400" />
                                 ) : (
-                                  <Eye className="w-3.5 h-3.5" />
+                                  <Download className="w-3.5 h-3.5" />
                                 )}
                               </button>
-                            )}
-
-                            <button
-                              type="button"
-                              disabled={isDownloading}
-                              onClick={(e) => handleDownloadAttachment(selectedEmailDetail.id, att, e)}
-                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white min-h-[32px] min-w-[32px] flex items-center justify-center cursor-pointer disabled:opacity-50"
-                              title="Download Attachment"
-                            >
-                              {isDownloading ? (
-                                <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-400" />
-                              ) : (
-                                <Download className="w-3.5 h-3.5" />
-                              )}
-                            </button>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* EMAIL BODY DISPLAY (RESPONSIVE & SANITIZED) */}
-              <div className="min-h-[320px] md:min-h-0 md:flex-1 p-4 sm:p-6 md:overflow-y-auto font-sans leading-relaxed text-slate-100 bg-[#080c16]/30">
-                {/* PREVIEW BANNER WITH QUICK FULL-SCREEN ACTION */}
-                <div className="flex items-center justify-between px-3.5 py-2 rounded-2xl bg-white/[0.03] border border-white/10 text-xs text-slate-300 mb-4 font-mono">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-                    <span className="text-[11px] text-slate-300">Sanitized Email Viewer</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsFullEmailModalOpen(true)}
-                    className="px-2.5 py-1 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 font-bold text-[11px] flex items-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <Maximize2 className="w-3 h-3" />
-                    <span>View Full Email</span>
-                  </button>
-                </div>
-
-                <style>{EMAIL_RENDERER_STYLES}</style>
-                {isDetailLoading ? (
-                  <div className="p-12 text-center text-slate-400 font-mono text-xs space-y-2">
-                    <Loader2 className="w-6 h-6 text-cyan-400 animate-spin mx-auto" />
-                    <p>Loading complete email content...</p>
-                  </div>
-                ) : (
-                  <div className="rounded-2xl bg-white text-slate-800 border border-slate-200/80 shadow-lg p-4 sm:p-6">
-                    {normalizedEmailData?.isHtml && normalizedEmailData.sanitizedHtml ? (
-                      <div
-                        className="zenemoo-email-renderer max-w-full overflow-x-auto text-sm leading-relaxed"
-                        dangerouslySetInnerHTML={{ __html: normalizedEmailData.sanitizedHtml }}
-                      />
-                    ) : (
-                      <div className="whitespace-pre-wrap font-sans text-slate-800 text-sm leading-relaxed [overflow-wrap:anywhere] [word-break:break-word]">
-                        {normalizedEmailData?.plainText || selectedEmailDetail.snippet}
-                      </div>
-                    )}
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
-              </div>
 
-              {/* BOTTOM ACTIONS BAR ON DETAIL (REPLY / REPLY ALL / FORWARD / PRINT) */}
-              <div className="p-3 sm:p-4 bg-[#070a11]/80 border-t border-white/10 flex items-center gap-2.5 font-mono text-xs shrink-0 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => handleOpenReply()}
-                  className="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-bold flex items-center gap-2 cursor-pointer shadow-lg shadow-cyan-500/10 min-h-[44px]"
-                >
-                  <Reply className="w-4 h-4" />
-                  <span>Reply</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenReplyAll()}
-                  className="px-4 py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 font-bold flex items-center gap-2 cursor-pointer min-h-[44px]"
-                >
-                  <Users className="w-4 h-4" />
-                  <span>Reply All</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenForward()}
-                  className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 font-bold flex items-center gap-2 cursor-pointer min-h-[44px]"
-                >
-                  <Forward className="w-4 h-4" />
-                  <span>Forward</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePrintEmail()}
-                  className="px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 font-bold flex items-center gap-1.5 cursor-pointer min-h-[44px] ml-auto"
-                >
-                  <Printer className="w-4 h-4" />
-                  <span>Print</span>
-                </button>
+                {/* ROOMY EDGE-TO-EDGE EMAIL BODY SHEET (No dead banner or double margins) */}
+                <div className="flex-1 p-2.5 sm:p-4 font-sans leading-relaxed bg-[#080c16]/25">
+                  <style>{EMAIL_RENDERER_STYLES}</style>
+                  {isDetailLoading ? (
+                    <div className="p-12 text-center text-slate-400 font-mono text-xs space-y-2">
+                      <Loader2 className="w-6 h-6 text-cyan-400 animate-spin mx-auto" />
+                      <p>Loading complete email content...</p>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl sm:rounded-2xl bg-white text-slate-800 border border-slate-200/80 shadow-md p-4 sm:p-6 min-h-[260px]">
+                      {normalizedEmailData?.isHtml && normalizedEmailData.sanitizedHtml ? (
+                        <div
+                          className="zenemoo-email-renderer max-w-full overflow-x-auto text-sm leading-relaxed"
+                          dangerouslySetInnerHTML={{ __html: normalizedEmailData.sanitizedHtml }}
+                        />
+                      ) : (
+                        <div className="whitespace-pre-wrap font-sans text-slate-800 text-sm leading-relaxed [overflow-wrap:anywhere] [word-break:break-word]">
+                          {normalizedEmailData?.plainText || selectedEmailDetail.snippet}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* INLINE QUICK REPLY BAR AT END OF MESSAGE (Does not consume fixed vertical viewport space) */}
+                  <div className="pt-3 flex items-center gap-2 font-mono text-xs flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenReply()}
+                      className="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-bold flex items-center gap-1.5 cursor-pointer shadow-lg shadow-cyan-500/10"
+                    >
+                      <Reply className="w-3.5 h-3.5" />
+                      <span>Reply</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenReplyAll()}
+                      className="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span>Reply All</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenForward()}
+                      className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Forward className="w-3.5 h-3.5" />
+                      <span>Forward</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </>
           ) : (

@@ -10,14 +10,37 @@ import DOMPurify from 'dompurify';
 export function normalizeMojibake(text: string): string {
   if (!text) return '';
 
-  return text
+  // First repair raw UTF-8 multi-byte sequences decoded as Latin-1/ISO-8859-1 (C1 control bytes \u0080-\u009f)
+  let cleaned = text
+    .replace(/\u00e2\u0080\u0099/g, '’')
+    .replace(/\u00e2\u0080\u0098/g, '‘')
+    .replace(/\u00e2\u0080\u009c/g, '“')
+    .replace(/\u00e2\u0080\u009d/g, '”')
+    .replace(/\u00e2\u0080\u0094/g, '—')
+    .replace(/\u00e2\u0080\u0093/g, '–')
+    .replace(/\u00e2\u0080\u00a6/g, '…')
+    .replace(/\u00e2\u0080\u00a2/g, '•')
+    .replace(/\u00e2\u0084\u00a2/g, '™')
+    // General fallback for UTF-8 3-byte sequences containing C1 control characters read as Latin-1
+    .replace(/[\u00c2-\u00f4][\u0080-\u00bf]{1,3}/g, (seq) => {
+      try {
+        const bytes = new Uint8Array(seq.length);
+        for (let i = 0; i < seq.length; i++) {
+          bytes[i] = seq.charCodeAt(i);
+        }
+        const decoded = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        return decoded || seq;
+      } catch (_) {
+        return seq;
+      }
+    });
+
+  return cleaned
     // Double-encoded UTF-8 Sequences (Ã¢â‚¬...)
     .replace(/Ã¢â‚¬â„¢/g, '’')
     .replace(/Ã¢â‚¬â€œ/g, '–')
     .replace(/Ã¢â‚¬â€”/g, '—')
     .replace(/Ã¢â‚¬Å“/g, '“')
-    .replace(/Ã¢â‚¬Â/g, '”')
-    .replace(/Ã¢â‚¬Â/g, '”')
     .replace(/Ã¢â‚¬Â/g, '”')
 
     // Single Mojibake Corruptions (â€...)
