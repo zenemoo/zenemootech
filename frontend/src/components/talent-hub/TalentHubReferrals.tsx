@@ -681,7 +681,7 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
           </div>
 
           {/* Referral Code Card */}
-          <div className="shrink-0 bg-[#060a14]/90 backdrop-blur-xl border border-cyan-500/40 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col gap-3 min-w-[280px]">
+          <div data-tour-id="th-ref-code" className="shrink-0 bg-[#060a14]/90 backdrop-blur-xl border border-cyan-500/40 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col gap-3 min-w-[280px]">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">
                 My Permanent Referral Code
@@ -721,7 +721,7 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
       </div>
 
       {/* ── Summary Stats Row ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div data-tour-id="th-ref-stats" className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <div className="rounded-2xl bg-[#090e1c]/80 border border-white/10 p-4 sm:p-5 space-y-1 relative overflow-hidden group hover:border-cyan-500/40 transition-all">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono text-slate-400 font-medium">Total Referred</span>
@@ -806,7 +806,7 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
       </div>
 
       {/* ── Project-Wise Opportunity Referral Cards Section ── */}
-      <div className="space-y-5">
+      <div data-tour-id="th-ref-projects" className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-white/10 pb-4">
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-white font-display flex items-center gap-2">

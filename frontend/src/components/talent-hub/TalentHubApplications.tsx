@@ -162,7 +162,7 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
   return (
     <div className="space-y-4 sm:space-y-6 lg:space-y-8 animate-in fade-in duration-300 w-full max-w-full min-w-0">
       {/* ── Page Header ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-white/10 pb-4 sm:pb-6">
+      <div data-tour-id="th-apps-header" className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-white/10 pb-4 sm:pb-6">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-semibold uppercase tracking-wider mb-2">
             <FileCheck className="w-3.5 h-3.5 text-emerald-400" />
@@ -207,8 +207,8 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
           )}
         </div>
       ) : (
-        <div className="space-y-4">
-          {applications.map((app) => {
+        <div data-tour-id="th-apps-list" className="space-y-4">
+          {applications.map((app, appIdx) => {
             const statusConfig = getStatusBadge(app.status);
             const StatusIcon = statusConfig.icon;
 
@@ -245,7 +245,10 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
                   </h3>
 
                   <div className="flex items-center gap-2 text-xs text-slate-400">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-bold uppercase tracking-wider ${statusConfig.badgeClass}`}>
+                    <span
+                      data-tour-id={appIdx === 0 ? 'th-apps-first-status' : undefined}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-bold uppercase tracking-wider ${statusConfig.badgeClass}`}
+                    >
                       <StatusIcon className="w-3 h-3" />
                       {statusConfig.label}
                     </span>
@@ -255,7 +258,10 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
                 </div>
 
                 {/* Right Action */}
-                <div className="shrink-0 flex items-center gap-2.5 justify-end">
+                <div
+                  data-tour-id={appIdx === 0 ? 'th-apps-first-actions' : undefined}
+                  className="shrink-0 flex items-center gap-2.5 justify-end"
+                >
                   <button
                     onClick={() => handleDownloadPdf(app)}
                     disabled={isDownloadingPdf === app.id}

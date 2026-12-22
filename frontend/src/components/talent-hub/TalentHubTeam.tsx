@@ -556,7 +556,7 @@ export const TalentHubTeam: React.FC = () => {
       </AnimatePresence>
 
       {/* ── HEADER & VENDOR IDENTITY ── */}
-      <div className="bg-gradient-to-r from-slate-900/90 via-slate-900/60 to-slate-950 border border-slate-800/80 rounded-2xl p-6 relative overflow-hidden">
+      <div data-tour-id="th-team-header" className="bg-gradient-to-r from-slate-900/90 via-slate-900/60 to-slate-950 border border-slate-800/80 rounded-2xl p-6 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-sky-500/5 rounded-full blur-3xl pointer-events-none" />
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
@@ -609,7 +609,7 @@ export const TalentHubTeam: React.FC = () => {
         </div>
 
         {/* ── METRICS SUMMARY CARDS ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
+        <div data-tour-id="th-team-stats" className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
           <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex items-center justify-between">
             <div>
               <div className="text-xs text-slate-400 font-medium">Total Members</div>

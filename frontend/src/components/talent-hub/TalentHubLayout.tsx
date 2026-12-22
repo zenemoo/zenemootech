@@ -292,14 +292,8 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
   const handleOpenGuide = () => {
     setMobileMenuOpen(false);
     setUserMenuOpen(false);
-    const needsSwitch = currentTab !== 'dashboard';
-    if (needsSwitch) {
-      onNavigate('dashboard');
-    }
-    window.setTimeout(() => {
-      setTourStartAtSpotlight(true);
-      setIsTourOpen(true);
-    }, needsSwitch ? 140 : 0);
+    setTourStartAtSpotlight(true);
+    setIsTourOpen(true);
   };
 
   return (
@@ -1521,9 +1515,10 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
       {/* ── Centralized Zenemoo AI Drawer ── */}
       <ZenemooAiDrawer isOpen={isAiDrawerOpen} onClose={() => setIsAiDrawerOpen(false)} />
 
-      {/* ── First-Visit & On-Demand Portal Walkthrough ── */}
+      {/* ── First-Visit (Dashboard) & Context-Aware Page Walkthrough ── */}
       <TalentHubOnboardingTour
         isOpen={isTourOpen}
+        currentTab={currentTab}
         startAtSpotlight={tourStartAtSpotlight}
         contributorName={displayName.trim().split(' ')[0] || 'Contributor'}
         hasTeamAccess={hasTeamAccess}

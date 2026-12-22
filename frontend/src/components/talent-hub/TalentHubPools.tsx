@@ -244,7 +244,7 @@ export const TalentHubPools: React.FC = () => {
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       {/* ── Polished Talent Hub Header Banner ── */}
-      <div className="p-6 sm:p-7 rounded-2xl border border-cyan-500/20 bg-gradient-to-r from-cyan-950/40 via-[#0a0f24] to-blue-950/30 backdrop-blur-xl shadow-xl shadow-black/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-5 relative overflow-hidden">
+      <div data-tour-id="th-pools-header" className="p-6 sm:p-7 rounded-2xl border border-cyan-500/20 bg-gradient-to-r from-cyan-950/40 via-[#0a0f24] to-blue-950/30 backdrop-blur-xl shadow-xl shadow-black/40 flex flex-col md:flex-row items-start md:items-center justify-between gap-5 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-80 h-80 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
 
         <div className="space-y-1.5 relative z-10">
@@ -265,7 +265,7 @@ export const TalentHubPools: React.FC = () => {
         </div>
 
         {/* Segmented Control Tabs */}
-        <div className="flex items-center p-1 rounded-xl bg-black/50 border border-white/10 shrink-0 relative z-10 w-full sm:w-auto">
+        <div data-tour-id="th-pools-tabs" className="flex items-center p-1 rounded-xl bg-black/50 border border-white/10 shrink-0 relative z-10 w-full sm:w-auto">
           <button
             onClick={() => setActiveTab('active')}
             className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer ${

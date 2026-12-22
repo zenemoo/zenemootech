@@ -259,7 +259,7 @@ export const TalentHubOpportunities: React.FC = () => {
         </div>
 
         {/* Search Bar */}
-        <div className="relative w-full md:w-72">
+        <div data-tour-id="th-opps-search" className="relative w-full md:w-72">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
@@ -272,7 +272,7 @@ export const TalentHubOpportunities: React.FC = () => {
       </div>
 
       {/* ── Status Category Filter Tabs ── */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+      <div data-tour-id="th-opps-filters" className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
         {(
           [
             { id: 'all', label: 'All Opportunities' },
@@ -325,8 +325,8 @@ export const TalentHubOpportunities: React.FC = () => {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredOpportunities.map((opp) => {
+        <div data-tour-id="th-opps-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredOpportunities.map((opp, oppIdx) => {
             const alreadyApplied = isAlreadyApplied(opp.id);
             const statusCat = getOpportunityStatus(opp);
             const languageSkills = Array.isArray(opp.language_skills) ? opp.language_skills : [];
@@ -339,6 +339,7 @@ export const TalentHubOpportunities: React.FC = () => {
             return (
               <motion.div
                 key={opp.id}
+                data-tour-id={oppIdx === 0 ? 'th-opps-first-card' : undefined}
                 whileHover={{ y: -3 }}
                 className="rounded-3xl bg-[#080d19]/90 border border-white/10 hover:border-cyan-500/40 shadow-xl overflow-hidden flex flex-col justify-between transition-all duration-300 relative"
               >

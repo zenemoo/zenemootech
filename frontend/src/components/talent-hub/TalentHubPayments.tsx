@@ -403,7 +403,7 @@ export const TalentHubPayments: React.FC = () => {
       >
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           {/* Left Column: Earnings & Dynamic Tier Badge */}
-          <div className="space-y-3.5">
+          <div data-tour-id="th-pay-summary" className="space-y-3.5">
             <div className="flex items-center gap-2.5 flex-wrap">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 shadow-sm select-none">
                 <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
@@ -426,6 +426,7 @@ export const TalentHubPayments: React.FC = () => {
 
               {/* ✦ Contributor Journey Button */}
               <button
+                data-tour-id="th-pay-journey-btn"
                 onClick={() => setIsJourneyModalOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold font-mono uppercase tracking-wider bg-gradient-to-r from-cyan-500/15 via-purple-500/15 to-blue-500/15 hover:from-cyan-500/25 hover:to-purple-500/25 text-cyan-300 hover:text-white border border-cyan-400/35 hover:border-cyan-400/60 shadow-lg shadow-cyan-500/10 hover:shadow-cyan-500/25 transition-all duration-300 cursor-pointer active:scale-95 group select-none"
                 title="View your 3D Contributor Journey & Tier Progression"
@@ -454,6 +455,7 @@ export const TalentHubPayments: React.FC = () => {
 
           {/* Right Column: Leaderboard Standings Badge & Dynamic Tier Progress */}
           <div
+            data-tour-id="th-pay-rank"
             className="bg-white/[0.03] border rounded-2xl p-4 sm:p-5 lg:min-w-[290px] space-y-3.5 backdrop-blur-md transition-all duration-300"
             style={{ borderColor: currentTier.badgeBorder }}
           >
@@ -524,7 +526,7 @@ export const TalentHubPayments: React.FC = () => {
       </motion.div>
 
       {/* ── Sub-Tab Navigation Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-[#0B0D1B] border border-white/10 rounded-2xl p-2 sm:p-2.5 shadow-lg">
+      <div data-tour-id="th-pay-tabs" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-[#0B0D1B] border border-white/10 rounded-2xl p-2 sm:p-2.5 shadow-lg">
         <div className="flex items-center gap-1.5 w-full sm:w-auto">
           <button
             onClick={() => setActiveTab('history')}
@@ -574,7 +576,7 @@ export const TalentHubPayments: React.FC = () => {
       {activeTab === 'history' && (
         <div className="space-y-4">
           {/* Filters Bar */}
-          <div className="bg-[#0B0D1B] border border-white/10 rounded-xl p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md">
+          <div data-tour-id="th-pay-filters" className="bg-[#0B0D1B] border border-white/10 rounded-xl p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md">
             <div className="relative w-full sm:w-80">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input

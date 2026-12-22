@@ -1,6 +1,7 @@
-import React, { useEffect, useState, useCallback, useLayoutEffect } from 'react';
+import React, { useEffect, useState, useCallback, useLayoutEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowLeft, ArrowRight, Compass } from 'lucide-react';
+import type { TalentHubTab } from './TalentHubLayout';
 
 export interface TourStep {
   id: string;
@@ -15,6 +16,7 @@ export interface TourStep {
 
 interface TalentHubOnboardingTourProps {
   isOpen: boolean;
+  currentTab: TalentHubTab;
   startAtSpotlight?: boolean;
   contributorName: string;
   hasTeamAccess: boolean;
@@ -32,18 +34,19 @@ interface TargetRect {
 }
 
 const PADDING = 6;
-const CARD_WIDTH_MAX = 340;
+const CARD_WIDTH_MAX = 345;
 const VIEWPORT_MARGIN = 14;
 
 export const TalentHubOnboardingTour: React.FC<TalentHubOnboardingTourProps> = ({
   isOpen,
+  currentTab,
   startAtSpotlight = false,
   contributorName,
   hasTeamAccess,
   onClose,
   onComplete,
 }) => {
-  // -1 = brief welcome prompt (auto-open only), 0..N-1 = active spotlight step
+  // -1 = brief welcome prompt (first Dashboard visit only), 0..N-1 = active spotlight step
   const [stepIndex, setStepIndex] = useState<number>(startAtSpotlight ? 0 : -1);
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null);
   const [viewport, setViewport] = useState<{ w: number; h: number }>({
@@ -51,72 +54,254 @@ export const TalentHubOnboardingTour: React.FC<TalentHubOnboardingTourProps> = (
     h: typeof window !== 'undefined' ? window.innerHeight : 720,
   });
 
-  const steps: TourStep[] = React.useMemo(
-    () => [
-      {
-        id: 'reg-code',
-        title: 'Your Contributor ID',
-        description:
-          'This unique Registration Code identifies your account across project assignments, referral tracking, and payouts.',
-        targets: ['[data-tour-id="th-reg-code"]', '[data-tour-id="th-welcome-hero"]'],
-        placement: 'bottom',
-      },
-      {
-        id: 'profile',
-        title: 'Profile & Languages',
-        description:
-          'Keep your languages, skills, and bio current. Project coordinators match openings using verified language pairs on your profile.',
-        targets: ['[data-tour-id="th-nav-profile"]', '[data-tour-id="th-mobile-nav-profile"]', '[data-tour-id="th-card-profile"]'],
-        placement: 'auto',
-      },
-      {
-        id: 'opportunities',
-        title: 'Open Opportunities',
-        description:
-          'Browse active speech collection, annotation, and multilingual dataset projects and submit applications directly.',
-        targets: ['[data-tour-id="th-nav-opportunities"]', '[data-tour-id="th-mobile-nav-opportunities"]', '[data-tour-id="th-card-opportunities"]'],
-        placement: 'auto',
-      },
-      {
-        id: 'applications',
-        title: 'Application Tracking',
-        description:
-          'Monitor real-time status updates as your submissions move through Pending Review, Shortlisted, and Accepted.',
-        targets: ['[data-tour-id="th-nav-applications"]', '[data-tour-id="th-mobile-nav-applications"]', '[data-tour-id="th-card-applications"]'],
-        placement: 'auto',
-      },
-      {
-        id: 'payments-more',
-        title: hasTeamAccess ? 'Payouts, Referrals & Team' : 'Payouts & Referrals',
-        desktopDescription:
-          'Review verified earnings, tier progress, and payout records here—alongside your referral links in the Referrals tab.',
-        mobileDescription: hasTeamAccess
-          ? 'Open the menu to reach Payments, Referrals, Talent Pools, My Team, and Support History.'
-          : 'Open the menu to reach Payments, Referrals, Talent Pools, and Support History.',
-        description:
-          'Review verified earnings, payout status, and referral links from the navigation bar.',
-        targets: ['[data-tour-id="th-nav-payments"]', '[data-tour-id="th-mobile-menu"]'],
-        placement: 'auto',
-      },
-      {
-        id: 'notifications-help',
-        title: 'Alerts & Support',
-        description:
-          'Check review updates and announcements in Notifications, or use the assistant drawer in the bottom-right corner whenever you need help.',
-        targets: ['[data-tour-id="th-header-notifications"]', '[data-tour-id="th-ai-helper"]'],
-        placement: 'bottom',
-      },
-    ],
-    [hasTeamAccess]
-  );
+  const rawStepsForTab: TourStep[] = useMemo(() => {
+    switch (currentTab) {
+      case 'profile':
+        return [
+          {
+            id: 'profile-strength',
+            title: 'Profile Completeness',
+            description:
+              'Keep all 8 profile sections filled—especially your date of birth, location, and capabilities—so coordinators can match you quickly.',
+            targets: ['[data-tour-id="th-profile-strength"]'],
+          },
+          {
+            id: 'profile-languages',
+            title: 'Verified Languages',
+            description:
+              'Your registered language pairs and speaker capacities determine which speech, audio, and annotation tasks appear for you.',
+            targets: ['[data-tour-id="th-profile-languages"]'],
+          },
+          {
+            id: 'profile-equipment',
+            title: 'Equipment & Setup',
+            description:
+              'Review your listed microphone, recording setup, and device specs to verify technical eligibility for studio-grade tasks.',
+            targets: ['[data-tour-id="th-profile-equipment"]'],
+          },
+          {
+            id: 'profile-edit',
+            title: 'Update Anytime',
+            description:
+              'Use Edit Profile to update languages, experience records, contact info, or equipment directly without contacting support.',
+            targets: ['[data-tour-id="th-profile-edit-btn"]'],
+          },
+        ];
 
-  useEffect(() => {
-    if (isOpen) {
-      setStepIndex(startAtSpotlight ? 0 : -1);
-    } else {
-      setTargetRect(null);
+      case 'opportunities':
+        return [
+          {
+            id: 'opps-search',
+            title: 'Search Programs',
+            description:
+              'Filter listed programs instantly by language name, task type, or project keyword.',
+            targets: ['[data-tour-id="th-opps-search"]'],
+          },
+          {
+            id: 'opps-filters',
+            title: 'Availability Status',
+            description:
+              'Switch between Open programs accepting applications, Coming Soon previews, and Past / Closed listings.',
+            targets: ['[data-tour-id="th-opps-filters"]'],
+          },
+          {
+            id: 'opps-card',
+            title: 'Apply or Share Referral Link',
+            description:
+              'Open any card for full requirements and compensation details, submit a 1-click application, or share the link with your referral code.',
+            targets: ['[data-tour-id="th-opps-first-card"]', '[data-tour-id="th-opps-grid"]'],
+          },
+        ];
+
+      case 'applications':
+        return [
+          {
+            id: 'apps-status',
+            title: 'Live Review Status',
+            description:
+              'Track each submission as coordinators review your profile through Pending, Shortlisted, and Accepted stages.',
+            targets: ['[data-tour-id="th-apps-first-status"]', '[data-tour-id="th-apps-header"]'],
+          },
+          {
+            id: 'apps-actions',
+            title: 'View Form & Download PDF',
+            description:
+              'Inspect all submitted responses anytime or download a PDF copy of your official application record.',
+            targets: ['[data-tour-id="th-apps-first-actions"]', '[data-tour-id="th-apps-list"]', '[data-tour-id="th-apps-header"]'],
+          },
+        ];
+
+      case 'referrals':
+        return [
+          {
+            id: 'ref-code',
+            title: 'Your Permanent Referral Code',
+            description:
+              'Copy and share your ZEN referral code. Any candidate applying through your link is automatically attributed to your account.',
+            targets: ['[data-tour-id="th-ref-code"]'],
+          },
+          {
+            id: 'ref-stats',
+            title: 'Referral Funnel Metrics',
+            description:
+              'Monitor total referred candidates, submitted applications, shortlisted/accepted hires, and pending reviews in real time.',
+            targets: ['[data-tour-id="th-ref-stats"]'],
+          },
+          {
+            id: 'ref-projects',
+            title: 'Project Links & Exports',
+            description:
+              'Click any project card to copy its direct referral URL, inspect referred applicants, or export reports as CSV, Excel, or PDF.',
+            targets: ['[data-tour-id="th-ref-projects"]'],
+          },
+        ];
+
+      case 'payments':
+        return [
+          {
+            id: 'pay-summary',
+            title: 'Verified Earnings & Tier',
+            description:
+              'Track your total settled earnings in INR alongside your current contributor tier badge.',
+            targets: ['[data-tour-id="th-pay-summary"]'],
+          },
+          {
+            id: 'pay-journey',
+            title: 'Contributor Journey Milestones',
+            description:
+              'Open Contributor Journey to see tier thresholds from Bronze up to Diamond and how close you are to the next level.',
+            targets: ['[data-tour-id="th-pay-journey-btn"]'],
+          },
+          {
+            id: 'pay-rank',
+            title: 'Rank & Next Milestone',
+            description:
+              'See your standing among contributors and the exact rupee amount remaining to unlock your next tier.',
+            targets: ['[data-tour-id="th-pay-rank"]'],
+          },
+          {
+            id: 'pay-tabs',
+            title: 'History & Leaderboard',
+            description:
+              'Switch between detailed transaction records (filterable by Paid, Pending, or Processing) and the contributor leaderboard.',
+            targets: ['[data-tour-id="th-pay-tabs"]', '[data-tour-id="th-pay-filters"]'],
+          },
+        ];
+
+      case 'pools':
+        return [
+          {
+            id: 'pools-header',
+            title: 'Talent Interest Pools',
+            description:
+              'Signal interest in upcoming data pipelines so project teams can invite matching contributors before public openings.',
+            targets: ['[data-tour-id="th-pools-header"]'],
+          },
+          {
+            id: 'pools-tabs',
+            title: 'Active Pools vs History',
+            description:
+              'Switch between open interest pools and your previously submitted pool responses.',
+            targets: ['[data-tour-id="th-pools-tabs"]'],
+          },
+        ];
+
+      case 'team':
+        return [
+          {
+            id: 'team-header',
+            title: 'Vendor & Agency Workspace',
+            description:
+              'View your Vendor Registration Code and manage contributors registered under your team network.',
+            targets: ['[data-tour-id="th-team-header"]'],
+          },
+          {
+            id: 'team-stats',
+            title: 'Roster & Exports',
+            description:
+              'Monitor total and active team members, share invite links, and export roster sheets.',
+            targets: ['[data-tour-id="th-team-stats"]'],
+          },
+        ];
+
+      case 'support-zenemooindia':
+      case 'support-history':
+        return [
+          {
+            id: 'support-header',
+            title: 'Community Support',
+            description:
+              'Manage voluntary community contributions or view your verified support transaction receipts.',
+            targets: ['[data-tour-id="th-support-header"]', '[data-tour-id="th-header-notifications"]'],
+          },
+          {
+            id: 'support-actions',
+            title: 'Support Options & Receipts',
+            description:
+              'Use these quick actions to review past support payments or open a new support contribution.',
+            targets: ['[data-tour-id="th-support-actions"]', '[data-tour-id="th-ai-helper"]'],
+          },
+        ];
+
+      case 'dashboard':
+      default:
+        return [
+          {
+            id: 'reg-code',
+            title: 'Your Contributor ID',
+            description:
+              'This unique Registration Code identifies your account across project assignments, referral tracking, and payouts.',
+            targets: ['[data-tour-id="th-reg-code"]', '[data-tour-id="th-welcome-hero"]'],
+            placement: 'bottom',
+          },
+          {
+            id: 'profile',
+            title: 'Profile & Languages',
+            description:
+              'Keep your languages, skills, and bio current. Project coordinators match openings using verified language pairs on your profile.',
+            targets: ['[data-tour-id="th-nav-profile"]', '[data-tour-id="th-mobile-nav-profile"]', '[data-tour-id="th-card-profile"]'],
+            placement: 'auto',
+          },
+          {
+            id: 'opportunities',
+            title: 'Open Opportunities',
+            description:
+              'Browse active speech collection, annotation, and multilingual dataset projects and submit applications directly.',
+            targets: ['[data-tour-id="th-nav-opportunities"]', '[data-tour-id="th-mobile-nav-opportunities"]', '[data-tour-id="th-card-opportunities"]'],
+            placement: 'auto',
+          },
+          {
+            id: 'applications',
+            title: 'Application Tracking',
+            description:
+              'Monitor real-time status updates as your submissions move through Pending Review, Shortlisted, and Accepted.',
+            targets: ['[data-tour-id="th-nav-applications"]', '[data-tour-id="th-mobile-nav-applications"]', '[data-tour-id="th-card-applications"]'],
+            placement: 'auto',
+          },
+          {
+            id: 'payments-more',
+            title: hasTeamAccess ? 'Payouts, Referrals & Team' : 'Payouts & Referrals',
+            desktopDescription:
+              'Review verified earnings, tier progress, and payout records here—alongside your referral links in the Referrals tab.',
+            mobileDescription: hasTeamAccess
+              ? 'Open the menu to reach Payments, Referrals, Talent Pools, My Team, and Support History.'
+              : 'Open the menu to reach Payments, Referrals, Talent Pools, and Support History.',
+            description:
+              'Review verified earnings, payout status, and referral links from the navigation bar.',
+            targets: ['[data-tour-id="th-nav-payments"]', '[data-tour-id="th-mobile-menu"]'],
+            placement: 'auto',
+          },
+          {
+            id: 'notifications-help',
+            title: 'Alerts & Support',
+            description:
+              'Check review updates and announcements in Notifications, or use the assistant drawer in the bottom-right corner whenever you need help.',
+            targets: ['[data-tour-id="th-header-notifications"]', '[data-tour-id="th-ai-helper"]'],
+            placement: 'bottom',
+          },
+        ];
     }
-  }, [isOpen, startAtSpotlight]);
+  }, [currentTab, hasTeamAccess]);
 
   const findVisibleTarget = useCallback((selectors: string[]): HTMLElement | null => {
     if (typeof document === 'undefined') return null;
@@ -130,6 +315,27 @@ export const TalentHubOnboardingTour: React.FC<TalentHubOnboardingTourProps> = (
     }
     return null;
   }, []);
+
+  // Keep only steps whose target element is currently present on the active page
+  const steps: TourStep[] = useMemo(() => {
+    if (!isOpen) return rawStepsForTab;
+    const filtered = rawStepsForTab.filter((step) => Boolean(findVisibleTarget(step.targets)));
+    return filtered.length > 0 ? filtered : rawStepsForTab;
+  }, [isOpen, rawStepsForTab, findVisibleTarget]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setStepIndex(startAtSpotlight ? 0 : -1);
+    } else {
+      setTargetRect(null);
+    }
+  }, [isOpen, startAtSpotlight, currentTab]);
+
+  useEffect(() => {
+    if (stepIndex >= steps.length) {
+      setStepIndex(Math.max(0, steps.length - 1));
+    }
+  }, [stepIndex, steps.length]);
 
   const measureCurrentStep = useCallback(() => {
     setViewport({ w: window.innerWidth, h: window.innerHeight });
@@ -272,205 +478,202 @@ export const TalentHubOnboardingTour: React.FC<TalentHubOnboardingTourProps> = (
   return (
     <AnimatePresence>
       {isOpen && (
-      <div
-        className="fixed inset-0 z-[180]"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Talent Hub Guided Walkthrough"
-      >
-        {/* Step -1: Quiet Welcome Prompt (First-Time Open Only) */}
-        {stepIndex === -1 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-            onClick={onClose}
-          >
+        <div
+          className="fixed inset-0 z-[180]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Talent Hub Guided Walkthrough"
+        >
+          {/* Step -1: Quiet Welcome Prompt (First-Time Dashboard Open Only) */}
+          {stepIndex === -1 && (
             <motion.div
-              initial={{ opacity: 0, y: 10, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.98 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[420px] rounded-2xl bg-[#0d111a] border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.85)] p-6 space-y-5 text-left"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-slate-200 shrink-0">
-                  <Compass className="w-4.5 h-4.5 text-cyan-400" />
-                </div>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
-                  aria-label="Dismiss guide"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="space-y-2">
-                <h2 className="text-lg font-semibold text-white tracking-tight font-display">
-                  Welcome to Talent Hub, {contributorName}
-                </h2>
-                <p className="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
-                  Take a short 6-step walkthrough to see where your contributor profile, open projects, application statuses, and payout records live.
-                </p>
-              </div>
-
-              <div className="rounded-xl bg-white/[0.03] border border-white/10 px-3.5 py-2.5 text-[11px] text-slate-400 leading-relaxed">
-                You can reopen this walkthrough anytime from the <strong className="text-slate-200">Portal Guide</strong> option in the header or account menu.
-              </div>
-
-              <div className="flex items-center justify-between gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition-colors cursor-pointer"
-                >
-                  Skip for now
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStepIndex(0)}
-                  className="px-4 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
-                >
-                  <span>Start Walkthrough</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-
-        {/* Steps 0..N-1: Crisp SVG Spotlight Cutout + Floating Popover */}
-        {activeStep && (
-          <>
-            {/* Darkened Backdrop with Clean Cutout */}
-            <svg
-              className="fixed inset-0 w-full h-full pointer-events-auto"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
               onClick={onClose}
             >
-              <defs>
-                <mask id="th-tour-spotlight-mask">
-                  <rect x="0" y="0" width="100%" height="100%" fill="white" />
-                  {targetRect && (
-                    <rect
-                      x={cutLeft}
-                      y={cutTop}
-                      width={cutWidth}
-                      height={cutHeight}
-                      rx="12"
-                      ry="12"
-                      fill="black"
-                    />
-                  )}
-                </mask>
-              </defs>
-              <rect
-                x="0"
-                y="0"
-                width="100%"
-                height="100%"
-                fill="rgba(4, 6, 12, 0.74)"
-                mask="url(#th-tour-spotlight-mask)"
-              />
-            </svg>
-
-            {/* Subtle Target Ring Highlight */}
-            {targetRect && (
               <motion.div
-                layout
-                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                className="fixed pointer-events-none rounded-xl border border-cyan-400/75 ring-1 ring-white/25"
-                style={{
-                  top: cutTop,
-                  left: cutLeft,
-                  width: cutWidth,
-                  height: cutHeight,
-                }}
-              />
-            )}
-
-            {/* Floating Step Card */}
-            <motion.div
-              key={activeStep.id}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 4 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                top: cardTop,
-                left: cardLeft,
-                width: cardWidth,
-              }}
-              className="fixed z-[185] rounded-2xl bg-[#0d111a] border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.88)] p-4 sm:p-5 text-left"
-            >
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="text-[11px] font-mono font-medium text-slate-400">
-                  Step {stepIndex + 1} of {steps.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
-                  aria-label="Close guide"
-                  title="Close (Esc)"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <h3 className="text-sm sm:text-[15px] font-semibold text-white tracking-tight">
-                {activeStep.title}
-              </h3>
-              <p className="text-xs text-slate-300 leading-relaxed mt-1.5">
-                {stepCopy}
-              </p>
-
-              <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5" aria-hidden="true">
-                  {steps.map((s, idx) => (
-                    <span
-                      key={s.id}
-                      className={`h-1.5 rounded-full transition-all duration-200 ${
-                        idx === stepIndex
-                          ? 'w-4 bg-white'
-                          : idx < stepIndex
-                          ? 'w-1.5 bg-cyan-400/70'
-                          : 'w-1.5 bg-white/20'
-                      }`}
-                    />
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  {stepIndex > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleBack}
-                      className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-slate-300 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
-                    >
-                      <ArrowLeft className="w-3 h-3" />
-                      <span>Back</span>
-                    </button>
-                  )}
+                initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-[420px] rounded-2xl bg-[#0d111a] border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.85)] p-6 space-y-5 text-left"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-slate-200 shrink-0">
+                    <Compass className="w-4.5 h-4.5 text-cyan-400" />
+                  </div>
                   <button
                     type="button"
-                    onClick={handleNext}
-                    className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-950 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                    onClick={onClose}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                    aria-label="Dismiss guide"
                   >
-                    <span>{stepIndex === steps.length - 1 ? 'Done' : 'Next'}</span>
-                    {stepIndex < steps.length - 1 && <ArrowRight className="w-3 h-3" />}
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
-              </div>
+
+                <div className="space-y-2">
+                  <h2 className="text-lg font-semibold text-white tracking-tight font-display">
+                    Welcome to Talent Hub, {contributorName}
+                  </h2>
+                  <p className="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
+                    Take a short walkthrough to see where your contributor profile, open projects, application statuses, and payout records live.
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-white/[0.03] border border-white/10 px-3.5 py-2.5 text-[11px] text-slate-400 leading-relaxed">
+                  Click <strong className="text-slate-200">Guide</strong> anytime on any page (Profile, Opportunities, Applications, Referrals, or Payments) for a tour tailored to that section.
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  >
+                    Skip for now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStepIndex(0)}
+                    className="px-4 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                  >
+                    <span>Start Walkthrough</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </motion.div>
             </motion.div>
-          </>
-        )}
-      </div>
+          )}
+
+          {/* Steps 0..N-1: Crisp SVG Spotlight Cutout + Floating Popover */}
+          {activeStep && (
+            <>
+              <svg
+                className="fixed inset-0 w-full h-full pointer-events-auto"
+                onClick={onClose}
+              >
+                <defs>
+                  <mask id="th-tour-spotlight-mask">
+                    <rect x="0" y="0" width="100%" height="100%" fill="white" />
+                    {targetRect && (
+                      <rect
+                        x={cutLeft}
+                        y={cutTop}
+                        width={cutWidth}
+                        height={cutHeight}
+                        rx="12"
+                        ry="12"
+                        fill="black"
+                      />
+                    )}
+                  </mask>
+                </defs>
+                <rect
+                  x="0"
+                  y="0"
+                  width="100%"
+                  height="100%"
+                  fill="rgba(4, 6, 12, 0.74)"
+                  mask="url(#th-tour-spotlight-mask)"
+                />
+              </svg>
+
+              {targetRect && (
+                <motion.div
+                  layout
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  className="fixed pointer-events-none rounded-xl border border-cyan-400/75 ring-1 ring-white/25"
+                  style={{
+                    top: cutTop,
+                    left: cutLeft,
+                    width: cutWidth,
+                    height: cutHeight,
+                  }}
+                />
+              )}
+
+              <motion.div
+                key={`${currentTab}_${activeStep.id}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 4 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  top: cardTop,
+                  left: cardLeft,
+                  width: cardWidth,
+                }}
+                className="fixed z-[185] rounded-2xl bg-[#0d111a] border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.88)] p-4 sm:p-5 text-left"
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[11px] font-mono font-medium text-slate-400">
+                    Step {stepIndex + 1} of {steps.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                    aria-label="Close guide"
+                    title="Close (Esc)"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <h3 className="text-sm sm:text-[15px] font-semibold text-white tracking-tight">
+                  {activeStep.title}
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed mt-1.5">
+                  {stepCopy}
+                </p>
+
+                <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5" aria-hidden="true">
+                    {steps.map((s, idx) => (
+                      <span
+                        key={s.id}
+                        className={`h-1.5 rounded-full transition-all duration-200 ${
+                          idx === stepIndex
+                            ? 'w-4 bg-white'
+                            : idx < stepIndex
+                            ? 'w-1.5 bg-cyan-400/70'
+                            : 'w-1.5 bg-white/20'
+                        }`}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {stepIndex > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleBack}
+                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-slate-300 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3 h-3" />
+                        <span>Back</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-950 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <span>{stepIndex === steps.length - 1 ? 'Done' : 'Next'}</span>
+                      {stepIndex < steps.length - 1 && <ArrowRight className="w-3 h-3" />}
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </>
+          )}
+        </div>
       )}
     </AnimatePresence>
   );

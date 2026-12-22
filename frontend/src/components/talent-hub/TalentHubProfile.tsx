@@ -100,6 +100,7 @@ export const TalentHubProfile: React.FC = () => {
         {/* Action Controls & Status */}
         <div className="flex items-center gap-3 shrink-0">
           <button
+            data-tour-id="th-profile-edit-btn"
             type="button"
             onClick={() => setIsEditModalOpen(true)}
             className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-black font-extrabold text-xs font-mono shadow-lg shadow-cyan-500/20 active:scale-95 transition-all cursor-pointer"
@@ -119,7 +120,7 @@ export const TalentHubProfile: React.FC = () => {
       </div>
 
       {/* ── Profile Completeness Summary ── */}
-      <div className="p-5 rounded-3xl bg-gradient-to-r from-[#080d19] via-[#0f1b30]/70 to-[#080d19] border border-cyan-500/20 shadow-xl flex flex-col md:flex-row items-center justify-between gap-4">
+      <div data-tour-id="th-profile-strength" className="p-5 rounded-3xl bg-gradient-to-r from-[#080d19] via-[#0f1b30]/70 to-[#080d19] border border-cyan-500/20 shadow-xl flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-4 text-left">
           <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
             <Sparkles className="w-6 h-6" />
@@ -323,7 +324,7 @@ export const TalentHubProfile: React.FC = () => {
         </div>
 
         {/* 3. Registered Languages */}
-        <div className="p-6 rounded-3xl bg-[#080d19]/90 border border-white/10 shadow-xl space-y-4">
+        <div data-tour-id="th-profile-languages" className="p-6 rounded-3xl bg-[#080d19]/90 border border-white/10 shadow-xl space-y-4">
           <div className="flex items-center justify-between border-b border-white/10 pb-3">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
@@ -424,7 +425,7 @@ export const TalentHubProfile: React.FC = () => {
         </div>
 
         {/* 5. Equipment & Technical Resources */}
-        <div className="p-6 rounded-3xl bg-[#080d19]/90 border border-white/10 shadow-xl space-y-4">
+        <div data-tour-id="th-profile-equipment" className="p-6 rounded-3xl bg-[#080d19]/90 border border-white/10 shadow-xl space-y-4">
           <div className="flex items-center justify-between border-b border-white/10 pb-3">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
