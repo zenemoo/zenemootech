@@ -29,9 +29,26 @@ let adminOpportunitiesCache = {
 };
 const ADMIN_OPPORTUNITIES_CACHE_TTL = 30 * 1000; // 30 seconds
 
+// In-Memory Unlisted Work Guide Cache (2-minute TTL, cleared on edits)
+const workGuideCache = new Map();
+const WORK_GUIDE_CACHE_TTL = 2 * 60 * 1000;
+
+const isWorkGuideSchemaError = (err) => {
+  if (!err) return false;
+  const code = String(err.code || '');
+  const msg = String(err.message || err || '').toLowerCase();
+  return (
+    code === '42703' ||
+    code === 'PGRST204' ||
+    msg.includes('work_guide') ||
+    msg.includes('has_work_guide')
+  );
+};
+
 export const invalidateOpportunitiesCache = () => {
   opportunitiesCache = { data: null, timestamp: 0 };
   adminOpportunitiesCache = { data: null, timestamp: 0 };
+  workGuideCache.clear();
   invalidateTalentOpportunitiesCache();
 };
 
@@ -87,7 +104,8 @@ export const getNextProjectCodePreview = async (req, res) => {
   }
 };
 
-const OPPORTUNITY_PUBLIC_COLUMNS = 'id, position, title, partner_name, badge, status, description, company_logo, poster_url, public_id, features, requirements, language_skills, eligibility_criteria, whatsapp_group_url, whatsapp_channel_url, telegram_url, contact_support_url, linkedin_post_url, x_post_url, facebook_post_url, instagram_url, youtube_url, other_social_url, application_post_url, pdf_link, contact_details, custom_questions, action_url, about_project, what_you_will_do, experience_requirements, equipment_requirements, internet_requirements, working_hours, project_duration, payment_info, payment_frequency, work_mode, availability_requirement, project_highlights, benefits, why_join, important_notes, created_at, updated_at';
+const OPPORTUNITY_PUBLIC_COLUMNS_BASE = 'id, position, title, partner_name, badge, status, description, company_logo, poster_url, public_id, features, requirements, language_skills, eligibility_criteria, whatsapp_group_url, whatsapp_channel_url, telegram_url, contact_support_url, linkedin_post_url, x_post_url, facebook_post_url, instagram_url, youtube_url, other_social_url, application_post_url, pdf_link, contact_details, custom_questions, action_url, about_project, what_you_will_do, experience_requirements, equipment_requirements, internet_requirements, working_hours, project_duration, payment_info, payment_frequency, work_mode, availability_requirement, project_highlights, benefits, why_join, important_notes, created_at, updated_at';
+const OPPORTUNITY_PUBLIC_COLUMNS = `${OPPORTUNITY_PUBLIC_COLUMNS_BASE}, has_work_guide`;
 
 // 1. GET PUBLIC OPPORTUNITY PROGRAMS (Sorted by position ASC, excluding drafts)
 export const getOpportunities = async (req, res) => {
@@ -97,11 +115,21 @@ export const getOpportunities = async (req, res) => {
       return res.json({ status: 'success', data: opportunitiesCache.data, cached: true });
     }
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('opportunities')
       .select(OPPORTUNITY_PUBLIC_COLUMNS)
       .neq('status', 'draft')
       .order('position', { ascending: true });
+
+    if (error && isWorkGuideSchemaError(error)) {
+      const fb = await supabase
+        .from('opportunities')
+        .select(OPPORTUNITY_PUBLIC_COLUMNS_BASE)
+        .neq('status', 'draft')
+        .order('position', { ascending: true });
+      data = fb.data;
+      error = fb.error;
+    }
 
     if (error) {
       console.error('Supabase fetch opportunities error:', error.message);
@@ -111,6 +139,7 @@ export const getOpportunities = async (req, res) => {
     const rawList = data || [];
     const resultList = rawList.map((item) => ({
       ...item,
+      has_work_guide: Boolean(item.has_work_guide),
       project_code: item.public_id || '',
     }));
     opportunitiesCache = {
@@ -125,7 +154,8 @@ export const getOpportunities = async (req, res) => {
   }
 };
 
-const ADMIN_OPPORTUNITY_CARD_COLUMNS = 'id, position, title, partner_name, badge, status, description, about_project, poster_url, public_id, features, project_highlights, work_mode, payment_info, created_at, updated_at';
+const ADMIN_OPPORTUNITY_CARD_COLUMNS_BASE = 'id, position, title, partner_name, badge, status, description, about_project, poster_url, public_id, features, project_highlights, work_mode, payment_info, created_at, updated_at';
+const ADMIN_OPPORTUNITY_CARD_COLUMNS = `${ADMIN_OPPORTUNITY_CARD_COLUMNS_BASE}, has_work_guide`;
 
 // 1B. GET ALL OPPORTUNITIES FOR ADMIN (Supports low-egress DB pagination when page/pageSize supplied)
 export const getAdminOpportunities = async (req, res) => {
@@ -139,30 +169,33 @@ export const getAdminOpportunities = async (req, res) => {
       const from = (pageNum - 1) * limitNum;
       const to = from + limitNum - 1;
 
-      let query = supabase
-        .from('opportunities')
-        .select(ADMIN_OPPORTUNITY_CARD_COLUMNS, { count: 'exact' });
-
-      if (status && String(status).trim() && String(status).toLowerCase() !== 'all') {
-        query = query.ilike('status', String(status).trim());
-      }
-
-      if (search && String(search).trim()) {
-        const q = sanitizePostgrestFilter(search);
-        if (q) {
-          query = query.or(`title.ilike.%${q}%,partner_name.ilike.%${q}%,public_id.ilike.%${q}%,status.ilike.%${q}%`);
+      const buildQuery = (cols) => {
+        let qBuilder = supabase
+          .from('opportunities')
+          .select(cols, { count: 'exact' });
+        if (status && String(status).trim() && String(status).toLowerCase() !== 'all') {
+          qBuilder = qBuilder.ilike('status', String(status).trim());
         }
-      }
-
-      query = query.order('position', { ascending: true }).range(from, to);
+        if (search && String(search).trim()) {
+          const q = sanitizePostgrestFilter(search);
+          if (q) {
+            qBuilder = qBuilder.or(`title.ilike.%${q}%,partner_name.ilike.%${q}%,public_id.ilike.%${q}%,status.ilike.%${q}%`);
+          }
+        }
+        return qBuilder.order('position', { ascending: true }).range(from, to);
+      };
 
       // Run paginated rows + zero-row head:true counts in parallel for minimal Supabase egress
-      const [mainRes, totalAllRes, activeRes, posterRes] = await Promise.all([
-        query,
+      let [mainRes, totalAllRes, activeRes, posterRes] = await Promise.all([
+        buildQuery(ADMIN_OPPORTUNITY_CARD_COLUMNS),
         supabase.from('opportunities').select('id', { count: 'exact', head: true }),
         supabase.from('opportunities').select('id', { count: 'exact', head: true }).eq('status', 'active'),
         supabase.from('opportunities').select('id', { count: 'exact', head: true }).not('poster_url', 'is', null).neq('poster_url', ''),
       ]);
+
+      if (mainRes.error && isWorkGuideSchemaError(mainRes.error)) {
+        mainRes = await buildQuery(ADMIN_OPPORTUNITY_CARD_COLUMNS_BASE);
+      }
 
       if (mainRes.error) {
         console.error('Supabase fetch paginated admin opportunities error:', mainRes.error.message);
@@ -273,42 +306,48 @@ export const getAssignedOpportunities = async (req, res) => {
     const { page, pageSize, limit, search, status } = req.query || {};
     const isPaginated = page !== undefined || pageSize !== undefined || limit !== undefined;
 
-    let query = supabase
-      .from('opportunities')
-      .select(ADMIN_OPPORTUNITY_CARD_COLUMNS, { count: 'exact' })
-      .in('id', assignedIds);
-
-    if (status && String(status).trim() && String(status).toLowerCase() !== 'all') {
-      query = query.ilike('status', String(status).trim());
-    }
-
-    if (search && String(search).trim()) {
-      const q = sanitizePostgrestFilter(search);
-      if (q) {
-        query = query.or(`title.ilike.%${q}%,partner_name.ilike.%${q}%,public_id.ilike.%${q}%,status.ilike.%${q}%`);
-      }
-    }
-
-    query = query.order('position', { ascending: true });
-
     let pageNum = 1;
     let limitNum = 50;
-    if (isPaginated) {
-      pageNum = Math.max(1, parseInt(page, 10) || 1);
-      limitNum = Math.max(1, Math.min(50, parseInt(pageSize || limit, 10) || 12));
-      const from = (pageNum - 1) * limitNum;
-      const to = from + limitNum - 1;
-      query = query.range(from, to);
-    }
+    const buildAssignedQuery = (cols) => {
+      let qBuilder = supabase
+        .from('opportunities')
+        .select(cols, { count: 'exact' })
+        .in('id', assignedIds);
 
-    const [mainRes, activeRes] = await Promise.all([
-      query,
+      if (status && String(status).trim() && String(status).toLowerCase() !== 'all') {
+        qBuilder = qBuilder.ilike('status', String(status).trim());
+      }
+
+      if (search && String(search).trim()) {
+        const q = sanitizePostgrestFilter(search);
+        if (q) {
+          qBuilder = qBuilder.or(`title.ilike.%${q}%,partner_name.ilike.%${q}%,public_id.ilike.%${q}%,status.ilike.%${q}%`);
+        }
+      }
+
+      qBuilder = qBuilder.order('position', { ascending: true });
+      if (isPaginated) {
+        pageNum = Math.max(1, parseInt(page, 10) || 1);
+        limitNum = Math.max(1, Math.min(50, parseInt(pageSize || limit, 10) || 12));
+        const from = (pageNum - 1) * limitNum;
+        const to = from + limitNum - 1;
+        qBuilder = qBuilder.range(from, to);
+      }
+      return qBuilder;
+    };
+
+    let [mainRes, activeRes] = await Promise.all([
+      buildAssignedQuery(ADMIN_OPPORTUNITY_CARD_COLUMNS),
       supabase
         .from('opportunities')
         .select('id', { count: 'exact', head: true })
         .in('id', assignedIds)
         .eq('status', 'active'),
     ]);
+
+    if (mainRes.error && isWorkGuideSchemaError(mainRes.error)) {
+      mainRes = await buildAssignedQuery(ADMIN_OPPORTUNITY_CARD_COLUMNS_BASE);
+    }
 
     if (mainRes.error) {
       return res.status(500).json({ error: mainRes.error.message });
@@ -526,6 +565,14 @@ export const sanitizeOpportunityPayload = (body, isCreate = false, fallbackPosit
   if (body.custom_questions !== undefined) payload.custom_questions = Array.isArray(body.custom_questions) ? body.custom_questions : [];
   if (body.features !== undefined) payload.features = Array.isArray(body.features) ? body.features.map((s) => String(s).trim()).filter(Boolean) : [];
 
+  // Optional Per-Project Work Guide (Markdown / Text / Code / HTML)
+  if (body.work_guide !== undefined) {
+    const rawGuide = body.work_guide === null ? '' : String(body.work_guide).replace(/\r\n/g, '\n');
+    const trimmedGuide = rawGuide.trim();
+    payload.work_guide = trimmedGuide ? trimmedGuide : null;
+    payload.has_work_guide = Boolean(trimmedGuide);
+  }
+
   return payload;
 };
 
@@ -561,10 +608,20 @@ export const createOpportunity = async (req, res) => {
       newRecord.public_id = await generateNextProjectCode(req.body.project_type || 'GEN');
     }
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('opportunities')
       .insert([newRecord])
       .select();
+
+    if (error && isWorkGuideSchemaError(error)) {
+      console.warn('[createOpportunity WorkGuide Schema Fallback] Run supabase/migrations/20261222_opportunity_work_guide.sql');
+      const fallbackRecord = { ...newRecord };
+      delete fallbackRecord.work_guide;
+      delete fallbackRecord.has_work_guide;
+      const fb = await supabase.from('opportunities').insert([fallbackRecord]).select();
+      data = fb.data;
+      error = fb.error;
+    }
 
     if (error) {
       console.error('Supabase insert opportunity error:', error.message);
@@ -628,11 +685,25 @@ export const updateOpportunity = async (req, res) => {
     const sanitized = sanitizeOpportunityPayload(req.body, false);
     const updates = { ...sanitized, updated_at: new Date().toISOString() };
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('opportunities')
       .update(updates)
       .eq('id', id)
       .select();
+
+    if (error && isWorkGuideSchemaError(error)) {
+      console.warn('[updateOpportunity WorkGuide Schema Fallback] Run supabase/migrations/20261222_opportunity_work_guide.sql');
+      const fallbackUpdates = { ...updates };
+      delete fallbackUpdates.work_guide;
+      delete fallbackUpdates.has_work_guide;
+      const fb = await supabase
+        .from('opportunities')
+        .update(fallbackUpdates)
+        .eq('id', id)
+        .select();
+      data = fb.data;
+      error = fb.error;
+    }
 
     if (error) {
       console.error('Supabase update opportunity error:', error.message);
@@ -861,5 +932,78 @@ ${opp.payment_info ? `💰 Compensation: ${opp.payment_info}\n` : ''}Apply now o
   } catch (err) {
     console.error('getOpportunityShareCard error:', err.message);
     return res.status(500).json({ error: err.message });
+  }
+};
+
+// 8. GET DEDICATED UNLISTED WORK GUIDE FOR AN OPPORTUNITY (Low-egress on-demand fetch)
+export const getOpportunityWorkGuide = async (req, res) => {
+  try {
+    const rawId = decodeURIComponent(String(req.params.id || '')).trim();
+    if (!rawId) {
+      return res.status(400).json({ success: false, error: 'Opportunity ID is required' });
+    }
+
+    const cacheKey = rawId.toLowerCase();
+    const cached = workGuideCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < WORK_GUIDE_CACHE_TTL) {
+      return res.json({ status: 'success', success: true, data: cached.data, cached: true });
+    }
+
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawId);
+    const guideColumns = 'id, public_id, title, partner_name, badge, status, company_logo, work_mode, payment_info, work_guide, has_work_guide, updated_at';
+    const guideColumnsFallback = 'id, public_id, title, partner_name, badge, status, company_logo, work_mode, payment_info, updated_at';
+
+    const runQuery = async (cols) => {
+      let query = supabase.from('opportunities').select(cols);
+      if (isUuid) {
+        query = query.eq('id', rawId);
+      } else {
+        query = query.ilike('public_id', sanitizePostgrestFilter(rawId) || rawId);
+      }
+      return query.neq('status', 'draft').maybeSingle();
+    };
+
+    let { data, error } = await runQuery(guideColumns);
+    if (error && isWorkGuideSchemaError(error)) {
+      const fb = await runQuery(guideColumnsFallback);
+      data = fb.data;
+      error = fb.error;
+    }
+
+    if (error) {
+      console.error('getOpportunityWorkGuide error:', error.message);
+      return res.status(500).json({ success: false, error: error.message });
+    }
+
+    if (!data) {
+      return res.status(404).json({ success: false, error: 'Opportunity work guide not found' });
+    }
+
+    const guideText = typeof data.work_guide === 'string' ? data.work_guide : '';
+    const hasGuide = Boolean(data.has_work_guide || guideText.trim().length > 0);
+    const responseData = {
+      id: data.id,
+      public_id: data.public_id || '',
+      project_code: data.public_id || '',
+      title: data.title || 'Project Work Guide',
+      partner_name: data.partner_name || 'Zenemoo',
+      badge: data.badge || 'ACTIVE',
+      status: data.status || 'active',
+      company_logo: data.company_logo || '',
+      work_mode: data.work_mode || 'remote',
+      payment_info: data.payment_info || '',
+      has_work_guide: hasGuide,
+      work_guide: guideText,
+      updated_at: data.updated_at || null,
+    };
+
+    workGuideCache.set(cacheKey, { data: responseData, timestamp: Date.now() });
+    if (responseData.id) workGuideCache.set(String(responseData.id).toLowerCase(), { data: responseData, timestamp: Date.now() });
+    if (responseData.public_id) workGuideCache.set(String(responseData.public_id).toLowerCase(), { data: responseData, timestamp: Date.now() });
+
+    return res.json({ status: 'success', success: true, data: responseData });
+  } catch (err) {
+    console.error('getOpportunityWorkGuide exception:', err.message);
+    return res.status(500).json({ success: false, error: err.message });
   }
 };

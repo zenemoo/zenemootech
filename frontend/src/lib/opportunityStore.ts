@@ -71,6 +71,10 @@ export interface OpportunityProgram {
   why_join?: string;
   important_notes?: string;
 
+  // Optional Per-Project Work Guide (Unlisted / Talent Hub & Emails)
+  work_guide?: string;
+  has_work_guide?: boolean;
+
   applicant_count?: number;
   assigned_user_ids?: string[];
   assigned_count?: number;
@@ -220,6 +224,9 @@ export const normalizeOpportunity = (op: any): OpportunityProgram => {
     benefits: Array.isArray(op.benefits) ? op.benefits.map((item: any) => String(item).trim()).filter(Boolean) : [],
     why_join: op.why_join ? String(op.why_join).trim() : undefined,
     important_notes: op.important_notes ? String(op.important_notes).trim() : undefined,
+
+    work_guide: op.work_guide !== undefined && op.work_guide !== null ? String(op.work_guide) : undefined,
+    has_work_guide: Boolean(op.has_work_guide || (op.work_guide && String(op.work_guide).trim())),
 
     custom_questions: normalizedQuestions,
     action_url: op.action_url || '#desicrew-contributors',
@@ -563,6 +570,8 @@ export const saveOpportunityToApi = async (
     benefits: Array.isArray(opportunity.benefits) ? opportunity.benefits.map((item: any) => String(item).trim()).filter(Boolean) : [],
     why_join: (opportunity.why_join || '').trim(),
     important_notes: (opportunity.important_notes || '').trim(),
+    work_guide: typeof opportunity.work_guide === 'string' ? opportunity.work_guide.trim() : '',
+    has_work_guide: Boolean(opportunity.work_guide && String(opportunity.work_guide).trim()),
   };
 
   const corePayload = {

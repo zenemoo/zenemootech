@@ -50,6 +50,7 @@ export const generateApplicationAcceptanceHtml = (appData = {}) => {
   const companyName = escapeHtml(appData.company_name || appData.partner_name || 'Zenemoo');
   const acceptedDateFormatted = formatIstDateTime(appData.acceptance_email_sent_at || appData.updated_at || new Date().toISOString());
   const whatsappGroupUrl = (appData.whatsapp_group_url || '').trim();
+  const workGuideUrl = (appData.work_guide_url || '').trim();
 
   const answersObj = appData.answers || {};
 
@@ -283,6 +284,33 @@ export const generateApplicationAcceptanceHtml = (appData = {}) => {
                         </td>
                       </tr>
                     </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>` : ''}
+
+          <!-- 4C. PROJECT WORK GUIDE CARD (CONDITIONAL — HIDDEN IF NO GUIDE CONFIGURED) -->
+          ${workGuideUrl ? `
+          <tr>
+            <td class="content-padding" style="padding: 0 35px 24px 35px;">
+              <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%; background-color:#0f172a; border:1.5px solid #0284c7; border-radius:14px; padding:20px;">
+                <tr>
+                  <td>
+                    <div style="font-size:11px; font-family:monospace; font-weight:bold; color:#38bdf8; text-transform:uppercase; letter-spacing:0.6px;">
+                      PROJECT WORK GUIDE
+                    </div>
+                    <div style="font-size:15px; font-weight:800; color:#ffffff; margin:4px 0 6px 0;">
+                      Project Onboarding &amp; Execution Guide
+                    </div>
+                    <div style="font-size:12.5px; color:#cbd5e1; line-height:1.55; margin-bottom:14px;">
+                      Open your step-by-step workflow instructions, tool links, and quality checklist before starting production tasks.
+                    </div>
+                    <div>
+                      <a href="${escapeHtml(workGuideUrl)}" target="_blank" style="background-color:#06b6d4; color:#020617; font-size:13px; font-weight:800; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-decoration:none; padding:10px 20px; border-radius:8px; display:inline-block; border:1px solid #22d3ee;">
+                        📘 Open Work Guide
+                      </a>
+                    </div>
                   </td>
                 </tr>
               </table>

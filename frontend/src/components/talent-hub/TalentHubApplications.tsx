@@ -12,9 +12,15 @@ import {
   X,
   ArrowRight,
   Download,
+  BookOpen,
+  ExternalLink,
+  Copy,
+  Check,
 } from 'lucide-react';
+import { FaWhatsapp } from 'react-icons/fa6';
 import { useTalentHubAuth, ApplicationItem } from './TalentHubAuthContext';
 import { downloadApplicationPdf } from '../../services/applicationPdfService';
+import { getWorkGuideShareUrl } from '../WorkGuideRenderer';
 
 interface TalentHubApplicationsProps {
   onNavigateOpportunities?: () => void;
@@ -26,6 +32,7 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
   const { applications, opportunities, isDataLoading } = useTalentHubAuth();
   const [selectedApplication, setSelectedApplication] = useState<ApplicationItem | null>(null);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState<string | null>(null);
+  const [copiedGuideId, setCopiedGuideId] = useState<string | null>(null);
 
   const handleDownloadPdf = async (app: ApplicationItem) => {
     try {
@@ -260,8 +267,26 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
                 {/* Right Action */}
                 <div
                   data-tour-id={appIdx === 0 ? 'th-apps-first-actions' : undefined}
-                  className="shrink-0 flex items-center gap-2.5 justify-end"
+                  className="shrink-0 flex flex-wrap items-center gap-2 justify-end"
                 >
+                  {(() => {
+                    const matchedOpp = opportunities.find((o) => o.id === app.opportunity_id);
+                    if (!matchedOpp?.has_work_guide) return null;
+                    const guideUrl = getWorkGuideShareUrl(matchedOpp.public_id || matchedOpp.id);
+                    return (
+                      <a
+                        href={guideUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 py-2.5 px-3.5 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 text-xs font-mono font-bold text-cyan-200 border border-cyan-500/35 transition-colors cursor-pointer"
+                        title="Open Project Work Guide"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-cyan-300" />
+                        <span>Work Guide</span>
+                        <ExternalLink className="w-3 h-3 opacity-80" />
+                      </a>
+                    );
+                  })()}
                   <button
                     onClick={() => handleDownloadPdf(app)}
                     disabled={isDownloadingPdf === app.id}
@@ -410,6 +435,62 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
                     </div>
                   )}
                 </div>
+
+                {/* Conditional Project Work Guide Card (Only shown when configured for this project) */}
+                {(() => {
+                  const matchedOpp = opportunities.find((o) => o.id === selectedApplication.opportunity_id);
+                  if (!matchedOpp?.has_work_guide) return null;
+                  const guideUrl = getWorkGuideShareUrl(matchedOpp.public_id || matchedOpp.id);
+                  const waText = `📘 *Project Work Guide*${matchedOpp.public_id ? ` [${matchedOpp.public_id}]` : ''}\n📌 *${selectedApplication.opportunity_title || matchedOpp.title}*\n\nRead project instructions, links & guidelines here:\n${guideUrl}`;
+                  return (
+                    <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/35 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div>
+                          <span className="text-[10px] font-mono font-bold text-cyan-300 uppercase tracking-wider block">
+                            Project Work Guide
+                          </span>
+                          <p className="text-xs text-slate-300">
+                            Open execution instructions or share the direct guide link on WhatsApp.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <a
+                            href={guideUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-mono font-bold text-xs cursor-pointer"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" /> Open Guide <ExternalLink className="w-3 h-3" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(guideUrl);
+                              setCopiedGuideId(selectedApplication.id);
+                              setTimeout(() => setCopiedGuideId(null), 1800);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-mono font-bold text-white cursor-pointer"
+                          >
+                            {copiedGuideId === selectedApplication.id ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5 text-cyan-300" />
+                            )}
+                            <span>{copiedGuideId === selectedApplication.id ? 'Copied' : 'Copy Link'}</span>
+                          </button>
+                          <a
+                            href={`https://wa.me/?text=${encodeURIComponent(waText)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-mono font-bold text-xs cursor-pointer"
+                          >
+                            <FaWhatsapp className="w-3.5 h-3.5" /> WhatsApp
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Submitted Answers - Formatted cleanly with Chips/Tags */}
                 <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-3">

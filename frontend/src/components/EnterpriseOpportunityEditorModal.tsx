@@ -50,10 +50,14 @@ import {
   FileSpreadsheet,
   Maximize2,
   Copy,
+  BookOpen,
+  Code2,
+  ListChecks,
 } from 'lucide-react';
 import { FaXTwitter, FaInstagram, FaYoutube, FaWhatsapp, FaTelegram, FaLinkedin } from 'react-icons/fa6';
 import { OpportunityProgram, CustomQuestion, isTempId } from '../lib/opportunityStore';
 import { toBrandedCdnUrl, toCloudinaryDirectUrl, isCloudinaryOrCdnUrl } from '../lib/cdnHelper';
+import { WorkGuideRenderer, getWorkGuideShareUrl } from './WorkGuideRenderer';
 
 export interface EnterpriseOpportunityEditorModalProps {
   isOpen: boolean;
@@ -73,7 +77,7 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
   showToast
 }) => {
   // Active Form Section Tab
-  const [activeTab, setActiveTab] = useState<'basic' | 'branding' | 'communication' | 'details' | 'benefits' | 'form' | 'ai'>('basic');
+  const [activeTab, setActiveTab] = useState<'basic' | 'branding' | 'communication' | 'details' | 'benefits' | 'form' | 'guide' | 'ai'>('basic');
   const [showLivePreview, setShowLivePreview] = useState(true);
   const [previewViewMode, setPreviewViewMode] = useState<'mobile' | 'card' | 'form'>('mobile');
   const [previewFormStep, setPreviewFormStep] = useState<1 | 2 | 3>(1);
@@ -140,6 +144,14 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
   const [benefitsInput, setBenefitsInput] = useState('');
   const [whyJoin, setWhyJoin] = useState('');
   const [importantNotes, setImportantNotes] = useState('');
+
+  // Optional Per-Project Work Guide (Markdown / Text / Code / HTML)
+  const [workGuide, setWorkGuide] = useState('');
+  const [workGuideMode, setWorkGuideMode] = useState<'write' | 'preview'>('write');
+  const [showGuideLinkHelper, setShowGuideLinkHelper] = useState(false);
+  const [guideLinkLabel, setGuideLinkLabel] = useState('');
+  const [guideLinkUrl, setGuideLinkUrl] = useState('');
+  const workGuideTextareaRef = React.useRef<HTMLTextAreaElement>(null);
 
   // Custom Form Builder
   const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
@@ -222,6 +234,8 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
       setBenefitsInput(opportunity.benefits?.join('\n') || '');
       setWhyJoin(opportunity.why_join || '');
       setImportantNotes(opportunity.important_notes || '');
+      setWorkGuide(opportunity.work_guide || '');
+      setWorkGuideMode('write');
 
       setCustomQuestions(opportunity.custom_questions || []);
     } else {
@@ -271,6 +285,8 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
       setBenefitsInput('');
       setWhyJoin('');
       setImportantNotes('');
+      setWorkGuide('');
+      setWorkGuideMode('write');
       setCustomQuestions([
         { id: `q_${Date.now()}_1`, label: 'What is your primary language typing speed?', type: 'text', required: true },
         { id: `q_${Date.now()}_2`, label: 'How many daily hours can you commit?', type: 'select', options: ['2-3 Hours', '4-5 Hours (Recommended)', '6+ Hours (Full Time)'], required: true },
@@ -523,6 +539,8 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
         benefits: parsedBenefits,
         why_join: whyJoin.trim(),
         important_notes: importantNotes.trim(),
+        work_guide: workGuide.trim(),
+        has_work_guide: Boolean(workGuide.trim()),
 
         custom_questions: customQuestions,
         action_url: actionUrl.trim(),
@@ -691,6 +709,20 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
             }`}
           >
             <FileText className="w-4 h-4" /> Form Builder ({customQuestions.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('guide')}
+            className={`px-3.5 py-2 rounded-xl flex items-center gap-2 transition-all cursor-pointer ${
+              activeTab === 'guide' ? 'bg-cyan-500 text-slate-950 shadow-md font-extrabold' : 'text-slate-400 hover:text-white hover:bg-white/5'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Work Guide</span>
+            {workGuide.trim() && (
+              <span className={`w-2 h-2 rounded-full ${activeTab === 'guide' ? 'bg-slate-950' : 'bg-cyan-400'}`} />
+            )}
           </button>
 
           <button
@@ -1642,6 +1674,225 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
             </div>
           )}
 
+          {/* TAB 6B: OPTIONAL WORK GUIDE (MARKDOWN / TEXT / CODE / HTML) */}
+          {activeTab === 'guide' && (() => {
+            const insertSnippet = (snippet: string) => {
+              const el = workGuideTextareaRef.current;
+              if (!el) {
+                setWorkGuide((prev) => (prev ? `${prev}\n\n${snippet}` : snippet));
+                return;
+              }
+              const start = el.selectionStart ?? workGuide.length;
+              const end = el.selectionEnd ?? workGuide.length;
+              const before = workGuide.slice(0, start);
+              const after = workGuide.slice(end);
+              const needsNewline = before.length > 0 && !before.endsWith('\n') ? '\n' : '';
+              const next = `${before}${needsNewline}${snippet}${after}`;
+              setWorkGuide(next);
+              requestAnimationFrame(() => {
+                el.focus();
+                const pos = start + needsNewline.length + snippet.length;
+                el.setSelectionRange(pos, pos);
+              });
+            };
+
+            const guideSlug = (projectCode || opportunity?.public_id || opportunity?.id || '').trim();
+            const shareGuideUrl = guideSlug ? getWorkGuideShareUrl(guideSlug) : '';
+
+            return (
+              <div className="p-6 rounded-2xl border border-cyan-500/25 bg-[#0d121f] space-y-5 shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+                  <div>
+                    <h3 className="text-base font-bold font-mono text-cyan-400 flex items-center gap-2">
+                      <BookOpen className="w-5 h-5" /> Project Work Guide
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-slate-300 border border-white/15 uppercase font-mono">
+                        Optional
+                      </span>
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                      Supports <strong className="text-slate-200">Markdown</strong>, <strong className="text-slate-200">Plain Text</strong>, <strong className="text-slate-200">Code Blocks</strong>, and <strong className="text-slate-200">HTML</strong>. Pasted URLs automatically glow; leave empty to hide Work Guide buttons from Talent Hub &amp; emails.
+                    </p>
+                  </div>
+
+                  {/* Write / Live Preview Switch */}
+                  <div className="flex items-center p-1 rounded-xl bg-slate-950 border border-white/10 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setWorkGuideMode('write')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                        workGuideMode === 'write' ? 'bg-cyan-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      ✏️ Write / Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWorkGuideMode('preview')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                        workGuideMode === 'preview' ? 'bg-cyan-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      👁️ Preview Render
+                    </button>
+                  </div>
+                </div>
+
+                {/* Quick Share Banner when Project ID/Slug Exists */}
+                {shareGuideUrl && (
+                  <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-mono font-bold uppercase text-cyan-300 block">
+                        Dedicated Shareable Work Guide URL (Unlisted • No Login Required)
+                      </span>
+                      <code className="text-xs font-mono text-white break-all">{shareGuideUrl}</code>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(shareGuideUrl);
+                          showToast('Work Guide URL copied!', 'success');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" /> Copy Link
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const msg = `📘 *Project Work Guide*${projectCode ? ` [${projectCode}]` : ''}\n📌 *${title || 'Zenemoo Project'}*\n\nRead instructions & tool links here:\n${shareGuideUrl}`;
+                          navigator.clipboard.writeText(msg);
+                          showToast('WhatsApp share message copied!', 'success');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <FaWhatsapp className="w-3.5 h-3.5" /> Copy WhatsApp Msg
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {workGuideMode === 'write' ? (
+                  <div className="space-y-3">
+                    {/* Formatting Toolbar */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => insertSnippet('## Step 1: Getting Started\n')}
+                        className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono font-bold text-slate-200 cursor-pointer"
+                      >
+                        + Heading
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => insertSnippet('- [ ] Task step one\n- [ ] Task step two\n')}
+                        className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono font-bold text-slate-200 flex items-center gap-1 cursor-pointer"
+                      >
+                        <ListChecks className="w-3.5 h-3.5 text-cyan-400" /> Checklist
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => insertSnippet('```text\nSample command or template format\n```\n')}
+                        className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono font-bold text-slate-200 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Code2 className="w-3.5 h-3.5 text-emerald-400" /> Code Block
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => insertSnippet('> **Important Rule:** Make sure audio clarity and formatting match quality guidelines.\n')}
+                        className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono font-bold text-slate-200 cursor-pointer"
+                      >
+                        + Tip Box
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowGuideLinkHelper((v) => !v)}
+                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-mono font-bold flex items-center gap-1 cursor-pointer ${
+                          showGuideLinkHelper
+                            ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                            : 'bg-cyan-500/10 hover:bg-cyan-500/20 border-cyan-500/30 text-cyan-300'
+                        }`}
+                      >
+                        <Link className="w-3.5 h-3.5" /> Insert Glowing Link
+                      </button>
+                      {workGuide.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => setWorkGuide('')}
+                          className="ml-auto px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 text-[11px] font-mono font-bold cursor-pointer"
+                        >
+                          Clear Guide
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Inline Labeled Link Builder */}
+                    {showGuideLinkHelper && (
+                      <div className="p-3.5 rounded-xl bg-slate-950 border border-cyan-500/35 grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-2.5 items-end">
+                        <div>
+                          <label className="text-[10px] font-mono text-slate-400 uppercase block mb-1">
+                            Text Over Link (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={guideLinkLabel}
+                            onChange={(e) => setGuideLinkLabel(e.target.value)}
+                            placeholder="e.g. Open Annotation Portal"
+                            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-mono text-slate-400 uppercase block mb-1">
+                            Destination URL *
+                          </label>
+                          <input
+                            type="url"
+                            value={guideLinkUrl}
+                            onChange={(e) => setGuideLinkUrl(e.target.value)}
+                            placeholder="https://tool.example.com/guide"
+                            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-white/15 text-xs text-cyan-200 font-mono focus:outline-none focus:border-cyan-400"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = guideLinkUrl.trim();
+                            if (!url) {
+                              showToast('Please enter a destination URL first.', 'warning');
+                              return;
+                            }
+                            const normalizedUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+                            const label = guideLinkLabel.trim() || normalizedUrl;
+                            insertSnippet(`[${label}](${normalizedUrl})`);
+                            setGuideLinkLabel('');
+                            setGuideLinkUrl('');
+                            setShowGuideLinkHelper(false);
+                          }}
+                          className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-mono font-bold text-xs cursor-pointer"
+                        >
+                          Add Link
+                        </button>
+                      </div>
+                    )}
+
+                    <textarea
+                      ref={workGuideTextareaRef}
+                      rows={15}
+                      value={workGuide}
+                      onChange={(e) => setWorkGuide(e.target.value)}
+                      placeholder={`Write or paste your project instructions here...\n\n• Normal text & pasted URLs (https://...) auto-glow!\n• Custom text link: [Open Annotation Tool](https://example.com)\n• Markdown headings (## Step 1), checklists (- [ ] Item), tables, or fenced code (\`\`\`)\n• Raw HTML snippets (<div>, <p>, <table>, <a href="...">...) also supported!\n\n(Optional: leave completely blank if this project does not need a separate guide)`}
+                      className="w-full px-4 py-3.5 rounded-2xl bg-[#060912] border border-white/15 text-slate-100 font-mono text-xs leading-relaxed focus:outline-none focus:border-cyan-400 resize-y min-h-[280px]"
+                    />
+                  </div>
+                ) : (
+                  <div className="p-5 sm:p-6 rounded-2xl border border-white/10 bg-[#070b14] min-h-[300px]">
+                    <WorkGuideRenderer content={workGuide} />
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* TAB 7: AI ASSISTANT (ADMIN ONLY) */}
           {activeTab === 'ai' && (
             <div className="p-6 rounded-2xl border border-purple-500/30 bg-[#0e0a1a] space-y-6 shadow-sm">
@@ -2043,6 +2294,23 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
                             </span>
                           )}
                         </div>
+                      </div>
+                    )}
+
+                    {/* Work Guide Unlock Preview Badge (Only shown when configured) */}
+                    {workGuide.trim() && (
+                      <div className="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/35 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-mono font-bold text-cyan-300 uppercase flex items-center gap-1.5">
+                            <BookOpen className="w-3.5 h-3.5 text-cyan-400" /> Work Guide Configured
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200 font-mono text-[9px] font-bold">
+                            TALENT HUB + EMAIL
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-300 leading-relaxed">
+                          Hidden on public listing. Automatically unlocked in Talent Hub &amp; Confirmation/Acceptance emails with a direct WhatsApp-shareable guide link.
+                        </p>
                       </div>
                     )}
 

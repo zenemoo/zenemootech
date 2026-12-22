@@ -169,10 +169,13 @@ export const getTalentOpportunities = async (req, res) => {
         oppsWithCounts = relData.map((opp) => {
           const appCountArr = opp.opportunity_applications;
           const countVal = Array.isArray(appCountArr) && appCountArr.length > 0 ? (appCountArr[0]?.count || 0) : 0;
+          const hasGuide = Boolean(opp.has_work_guide || (opp.work_guide && String(opp.work_guide).trim()));
           const cleanOpp = { ...opp };
           delete cleanOpp.opportunity_applications;
+          delete cleanOpp.work_guide;
           return {
             ...cleanOpp,
+            has_work_guide: hasGuide,
             applicant_count: countVal,
           };
         });
@@ -206,10 +209,16 @@ export const getTalentOpportunities = async (req, res) => {
         });
       }
 
-      oppsWithCounts = (oppsRes.data || []).map((opp) => ({
-        ...opp,
-        applicant_count: countMap[opp.id] || 0,
-      }));
+      oppsWithCounts = (oppsRes.data || []).map((opp) => {
+        const hasGuide = Boolean(opp.has_work_guide || (opp.work_guide && String(opp.work_guide).trim()));
+        const cleanOpp = { ...opp };
+        delete cleanOpp.work_guide;
+        return {
+          ...cleanOpp,
+          has_work_guide: hasGuide,
+          applicant_count: countMap[opp.id] || 0,
+        };
+      });
     }
 
     // Cache the resolved dataset
@@ -267,10 +276,15 @@ export const getTalentOpportunityById = async (req, res) => {
       applicantCount = count || 0;
     } catch (_) {}
 
+    const hasGuide = Boolean(data.has_work_guide || (data.work_guide && String(data.work_guide).trim()));
+    const cleanOpp = { ...data };
+    delete cleanOpp.work_guide;
+
     return res.json({
       success: true,
       data: {
-        ...data,
+        ...cleanOpp,
+        has_work_guide: hasGuide,
         applicant_count: applicantCount,
       },
     });
@@ -618,6 +632,12 @@ export const submitTalentOpportunityApplication = async (req, res) => {
       default_whatsapp_group_url: oppRecord?.whatsapp_group_url,
     });
 
+    // Resolve Work Guide URL ONLY when configured (hidden from emails if absent)
+    const hasWorkGuide = Boolean(oppRecord?.has_work_guide || (oppRecord?.work_guide && String(oppRecord.work_guide).trim()));
+    const workGuideUrl = hasWorkGuide
+      ? `https://www.zenemoo.in/opportunity/${encodeURIComponent(oppRecord?.public_id || oppRecord?.id)}/guide`
+      : '';
+
     // 7. Asynchronously trigger background notifications (non-blocking)
     try {
       sendApplicationConfirmationEmail({
@@ -625,6 +645,7 @@ export const submitTalentOpportunityApplication = async (req, res) => {
         project_code: oppRecord?.public_id || '',
         partner_name: oppRecord?.partner_name || 'Zenemoo',
         whatsapp_group_url: resolvedWhatsappGroupUrl,
+        work_guide_url: workGuideUrl,
       }).catch((err) => {
         console.warn('[TalentHub Email Confirmation Note]:', err.message);
       });
@@ -652,8 +673,12 @@ export const submitTalentOpportunityApplication = async (req, res) => {
       data: {
         ...sanitizeApplicationRecord(savedApp),
         whatsapp_group_url: resolvedWhatsappGroupUrl,
+        has_work_guide: hasWorkGuide,
+        work_guide_url: workGuideUrl,
       },
       whatsapp_group_url: resolvedWhatsappGroupUrl,
+      has_work_guide: hasWorkGuide,
+      work_guide_url: workGuideUrl,
     });
   } catch (err) {
     console.error('[TalentHub submitTalentOpportunityApplication Exception]:', err.message);

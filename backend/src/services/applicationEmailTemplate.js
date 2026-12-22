@@ -51,6 +51,7 @@ export const generateApplicationConfirmationHtml = (appData = {}) => {
   const status = (appData.status || 'pending').toUpperCase();
   const dateFormatted = formatIstDateTime(appData.created_at);
   const whatsappGroupUrl = (appData.whatsapp_group_url || '').trim();
+  const workGuideUrl = (appData.work_guide_url || '').trim();
 
   const answersObj = appData.answers || {};
 
@@ -346,6 +347,33 @@ export const generateApplicationConfirmationHtml = (appData = {}) => {
                         </td>
                       </tr>
                     </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>` : ''}
+
+          <!-- 5C. PROJECT WORK GUIDE CARD (CONDITIONAL — HIDDEN IF NO GUIDE CONFIGURED) -->
+          ${workGuideUrl ? `
+          <tr>
+            <td class="content-padding" style="padding: 0 32px 24px 32px;">
+              <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%; background-color:#0f172a; border:1.5px solid #0284c7; border-radius:14px; padding:20px;">
+                <tr>
+                  <td>
+                    <div style="font-size:11px; font-family:monospace; font-weight:bold; color:#38bdf8; text-transform:uppercase; letter-spacing:0.6px;">
+                      PROJECT WORK GUIDE
+                    </div>
+                    <div style="font-size:15px; font-weight:800; color:#ffffff; margin:4px 0 6px 0;">
+                      How to Complete Tasks &amp; Project Instructions
+                    </div>
+                    <div style="font-size:12.5px; color:#cbd5e1; line-height:1.55; margin-bottom:14px;">
+                      Review step-by-step execution rules, quality checks, tool links, and submission guidelines for this project. You can also share this guide link directly with your team or coordinators.
+                    </div>
+                    <div>
+                      <a href="${escapeHtml(workGuideUrl)}" target="_blank" style="background-color:#06b6d4; color:#020617; font-size:13px; font-weight:800; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-decoration:none; padding:10px 20px; border-radius:8px; display:inline-block; border:1px solid #22d3ee;">
+                        📘 Open Work Guide
+                      </a>
+                    </div>
                   </td>
                 </tr>
               </table>

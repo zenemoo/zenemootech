@@ -13,6 +13,7 @@ import {
   getNextProjectCodePreview,
   getOpportunityOgImage,
   getOpportunityShareCard,
+  getOpportunityWorkGuide,
 } from '../controllers/opportunityController.js';
 import { verifyToken, requireRole } from '../middleware/rbacMiddleware.js';
 import { PORTAL_STAFF_ROLES } from '../services/opportunityAssignmentService.js';
@@ -33,6 +34,9 @@ router.get('/next-code', verifyToken, requireRole(['admin']), getNextProjectCode
 // Public Social Share & Open Graph Card Image generator (Design 2 Minimalist Obsidian)
 router.get('/:id/og-image', getOpportunityOgImage);
 router.get('/:id/share-card', getOpportunityShareCard);
+
+// Unlisted Project Work Guide (low-egress on-demand endpoint; hidden from public listing & drafts)
+router.get('/:id/guide', getOpportunityWorkGuide);
 
 // Admin project assignments endpoints
 router.get('/:id/assignments', verifyToken, requireRole(['admin']), getOpportunityAssignments);

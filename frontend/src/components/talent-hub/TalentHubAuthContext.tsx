@@ -98,6 +98,7 @@ export interface OpportunityItem {
   benefits?: string[];
   why_join?: string;
   important_notes?: string;
+  has_work_guide?: boolean;
   applicant_count?: number;
   custom_questions?: any[];
   position?: number;

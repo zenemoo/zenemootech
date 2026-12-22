@@ -201,6 +201,7 @@ export const opportunityApi = {
   updateAssignments: (id: string, userAccountIds: string[]) =>
     api.put(`/opportunities/${id}/assignments`, { user_account_ids: userAccountIds }),
   getByIdAdmin: (id: string) => api.get(`/opportunities/admin/${id}`),
+  getWorkGuide: (id: string) => deduplicatedGet(`/opportunities/${encodeURIComponent(id)}/guide`),
   create: (data: any) => api.post('/opportunities', data),
   reorder: (id: string, newPosition: number) => api.put(`/opportunities/${id}/reorder`, { newPosition }),
   update: (id: string, data: any) => api.put(`/opportunities/${id}`, data),

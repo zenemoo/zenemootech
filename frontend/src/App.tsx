@@ -63,6 +63,7 @@ import { ZenemooPoolPage } from './components/pool/ZenemooPoolPage';
 import { ZenemooPoolHistoryPage } from './components/pool/ZenemooPoolHistoryPage';
 import { ZenemooRedirectGateway } from './components/ZenemooRedirectGateway';
 import { AdminQrCodeStudioTab } from './components/AdminQrCodeStudioTab';
+import { OpportunityWorkGuidePage } from './components/OpportunityWorkGuidePage';
 import { TalentHubAuthProvider, useTalentHubAuth } from './components/talent-hub/TalentHubAuthContext';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
@@ -75,7 +76,7 @@ function AppInner() {
   const { authState, isRegistered, session } = useTalentHubAuth();
   const { logoUrl } = useActiveLogo();
   const [currentRoute, setCurrentRoute] = useState<
-    'home' | 'admin' | 'email' | 'team-login' | 'team-dashboard' | 'hr-login' | 'hr-dashboard' | 'team-directory' | 'team-profile' | 'team-join' | 'opportunities' | 'opportunity-detail' | 'privacy' | 'terms' | 'forgot-password' | 'forgot-password-verify' | 'forgot-password-reset' | 'zenemooai' | 'unsubscribe' | 'reviews' | 'talent-registration' | 'talent-hub' | 'talent-hub-dashboard' | 'talent-hub-profile' | 'talent-hub-opportunities' | 'talent-hub-applications' | 'talent-hub-referrals' | 'talent-hub-team' | 'talent-hub-payments' | 'talent-hub-pools' | 'talent-hub-support' | 'talent-hub-support-history' | 'ai-data' | 'ai-data-detail' | 'app-hub' | 'app-android' | 'app-team-android' | 'team-portal' | 'book-a-call' | 'sitemap' | 'support-zenemoo' | 'pay' | 'receipt-verify' | 'public-payment-receipt' | 'application-verify' | 'portfolio' | 'image-gallery' | 'pool' | 'pool-detail' | 'pool-history' | 'redirect-gateway' | 'qr-studio' | '404'
+    'home' | 'admin' | 'email' | 'team-login' | 'team-dashboard' | 'hr-login' | 'hr-dashboard' | 'team-directory' | 'team-profile' | 'team-join' | 'opportunities' | 'opportunity-detail' | 'opportunity-guide' | 'privacy' | 'terms' | 'forgot-password' | 'forgot-password-verify' | 'forgot-password-reset' | 'zenemooai' | 'unsubscribe' | 'reviews' | 'talent-registration' | 'talent-hub' | 'talent-hub-dashboard' | 'talent-hub-profile' | 'talent-hub-opportunities' | 'talent-hub-applications' | 'talent-hub-referrals' | 'talent-hub-team' | 'talent-hub-payments' | 'talent-hub-pools' | 'talent-hub-support' | 'talent-hub-support-history' | 'ai-data' | 'ai-data-detail' | 'app-hub' | 'app-android' | 'app-team-android' | 'team-portal' | 'book-a-call' | 'sitemap' | 'support-zenemoo' | 'pay' | 'receipt-verify' | 'public-payment-receipt' | 'application-verify' | 'portfolio' | 'image-gallery' | 'pool' | 'pool-detail' | 'pool-history' | 'redirect-gateway' | 'qr-studio' | '404'
   >('home');
   const [selectedShortCode, setSelectedShortCode] = useState<string>('');
   const [selectedPoolPublicId, setSelectedPoolPublicId] = useState<string>('');
@@ -245,6 +246,9 @@ function AppInner() {
         window.history.pushState(null, '', '/');
         window.location.hash = '';
         setCurrentRoute('home');
+      } else if (currentRoute === 'opportunity-guide') {
+        window.history.pushState(null, '', '/talent-hub/opportunities');
+        setCurrentRoute('talent-hub-opportunities');
       } else if (currentRoute === 'opportunity-detail') {
         window.history.pushState(null, '', '/opportunities');
         setCurrentRoute('opportunities');
@@ -306,6 +310,7 @@ function AppInner() {
         | 'team-join'
         | 'opportunities'
         | 'opportunity-detail'
+        | 'opportunity-guide'
         | 'privacy'
         | 'terms'
         | 'forgot-password'
@@ -599,6 +604,16 @@ function AppInner() {
         hash === '#desicrew'
       ) {
         matchedRoute = 'opportunities';
+      } else if (
+        /^\/opportunity\/[^/]+\/(?:guide|gide)\/?$/i.test(path) ||
+        /^#\/?opportunity\/[^/]+\/(?:guide|gide)\/?$/i.test(hash.split('?')[0])
+      ) {
+        const cleanSegment = (path.startsWith('/opportunity/') ? path : hash.replace(/^#\/?/, '/'))
+          .split('?')[0]
+          .replace(/^\/opportunity\//i, '')
+          .replace(/\/(?:guide|gide)\/?$/i, '');
+        setSelectedOpportunityId(decodeURIComponent(cleanSegment || ''));
+        matchedRoute = 'opportunity-guide';
       } else if (path.startsWith('/opportunity/') || path.startsWith('/program/') || hash.startsWith('#opportunity/') || hash.startsWith('#program/')) {
         let oppId = path.startsWith('/opportunity/')
           ? path.replace('/opportunity/', '')
@@ -1316,6 +1331,14 @@ function AppInner() {
           onBack={handleBackToHome}
           onSelectProgram={handleSelectProgram}
           onOpenAiDrawer={() => setIsAiDrawerOpen(true)}
+        />
+      ) : currentRoute === 'opportunity-guide' ? (
+        <OpportunityWorkGuidePage
+          opportunityId={selectedOpportunityId}
+          onBackToTalentHub={() => {
+            window.history.pushState(null, '', '/talent-hub/opportunities');
+            setCurrentRoute('talent-hub-opportunities');
+          }}
         />
       ) : currentRoute === 'opportunity-detail' ? (
         <OpportunityDetailPage

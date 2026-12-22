@@ -221,19 +221,33 @@ export const resolveWhatsappGroupForApplication = async (appRecord) => {
  */
 export const sendApplicationConfirmationEmail = async (appData) => {
   let enrichedAppData = { ...appData };
-  if ((!enrichedAppData.partner_name || !enrichedAppData.project_code) && enrichedAppData.opportunity_id && supabase) {
+  if ((!enrichedAppData.partner_name || !enrichedAppData.project_code || enrichedAppData.work_guide_url === undefined) && enrichedAppData.opportunity_id && supabase) {
     try {
-      const { data: opp } = await supabase
+      let { data: opp, error: oppErr } = await supabase
         .from('opportunities')
-        .select('partner_name, public_id')
+        .select('id, partner_name, public_id, has_work_guide, work_guide')
         .eq('id', enrichedAppData.opportunity_id)
         .maybeSingle();
+      if (oppErr && (String(oppErr.code) === '42703' || String(oppErr.code) === 'PGRST204' || String(oppErr.message || '').toLowerCase().includes('work_guide'))) {
+        const fb = await supabase
+          .from('opportunities')
+          .select('id, partner_name, public_id')
+          .eq('id', enrichedAppData.opportunity_id)
+          .maybeSingle();
+        opp = fb.data;
+      }
       if (opp) {
         if (opp.partner_name && !enrichedAppData.partner_name) {
           enrichedAppData.partner_name = opp.partner_name;
         }
         if (opp.public_id && !enrichedAppData.project_code) {
           enrichedAppData.project_code = opp.public_id;
+        }
+        if (enrichedAppData.work_guide_url === undefined) {
+          const hasGuide = Boolean(opp.has_work_guide || (opp.work_guide && String(opp.work_guide).trim()));
+          enrichedAppData.work_guide_url = hasGuide
+            ? `https://www.zenemoo.in/opportunity/${encodeURIComponent(opp.public_id || opp.id)}/guide`
+            : '';
         }
       }
     } catch (_) {}
@@ -302,19 +316,33 @@ export const sendApplicationConfirmationEmail = async (appData) => {
  */
 export const sendApplicationAcceptanceEmail = async (appData, isForceResend = false) => {
   let enrichedAppData = { ...appData };
-  if ((!enrichedAppData.partner_name || !enrichedAppData.project_code) && enrichedAppData.opportunity_id && supabase) {
+  if ((!enrichedAppData.partner_name || !enrichedAppData.project_code || enrichedAppData.work_guide_url === undefined) && enrichedAppData.opportunity_id && supabase) {
     try {
-      const { data: opp } = await supabase
+      let { data: opp, error: oppErr } = await supabase
         .from('opportunities')
-        .select('partner_name, public_id')
+        .select('id, partner_name, public_id, has_work_guide, work_guide')
         .eq('id', enrichedAppData.opportunity_id)
         .maybeSingle();
+      if (oppErr && (String(oppErr.code) === '42703' || String(oppErr.code) === 'PGRST204' || String(oppErr.message || '').toLowerCase().includes('work_guide'))) {
+        const fb = await supabase
+          .from('opportunities')
+          .select('id, partner_name, public_id')
+          .eq('id', enrichedAppData.opportunity_id)
+          .maybeSingle();
+        opp = fb.data;
+      }
       if (opp) {
         if (opp.partner_name && !enrichedAppData.partner_name) {
           enrichedAppData.partner_name = opp.partner_name;
         }
         if (opp.public_id && !enrichedAppData.project_code) {
           enrichedAppData.project_code = opp.public_id;
+        }
+        if (enrichedAppData.work_guide_url === undefined) {
+          const hasGuide = Boolean(opp.has_work_guide || (opp.work_guide && String(opp.work_guide).trim()));
+          enrichedAppData.work_guide_url = hasGuide
+            ? `https://www.zenemoo.in/opportunity/${encodeURIComponent(opp.public_id || opp.id)}/guide`
+            : '';
         }
       }
     } catch (_) {}
@@ -888,12 +916,18 @@ export const submitApplication = async (req, res) => {
       referrer_name: savedRecord.referrer_name,
     }).catch((err) => console.warn('[Telegram Application Notification Note]', err.message));
 
+    const hasWorkGuide = Boolean(oppRecord?.has_work_guide || (oppRecord?.work_guide && String(oppRecord.work_guide).trim()));
+    const workGuideUrl = hasWorkGuide
+      ? `https://www.zenemoo.in/opportunity/${encodeURIComponent(oppRecord?.public_id || oppRecord?.id)}/guide`
+      : '';
+
     // Asynchronously dispatch Confirmation Email to applicant with resolved WhatsApp group link (non-blocking / fail-safe)
     sendApplicationConfirmationEmail({
       ...savedRecord,
       project_code: oppRecord?.public_id || '',
       partner_name: oppRecord?.partner_name || 'Zenemoo',
       whatsapp_group_url: resolvedWhatsappGroupUrl,
+      work_guide_url: workGuideUrl,
     }).catch((err) => {
       console.warn('[Application Confirmation Email Dispatch Note]:', err.message);
     });
@@ -903,8 +937,12 @@ export const submitApplication = async (req, res) => {
       data: {
         ...savedRecord,
         whatsapp_group_url: resolvedWhatsappGroupUrl,
+        has_work_guide: hasWorkGuide,
+        work_guide_url: workGuideUrl,
       },
       whatsapp_group_url: resolvedWhatsappGroupUrl,
+      has_work_guide: hasWorkGuide,
+      work_guide_url: workGuideUrl,
     });
   } catch (err) {
     console.error('submitApplication controller exception:', err.message);

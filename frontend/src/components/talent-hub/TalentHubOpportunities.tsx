@@ -33,6 +33,7 @@ import {
   Phone,
   Linkedin,
   Copy,
+  BookOpen,
 } from 'lucide-react';
 import { FaXTwitter, FaFacebook, FaInstagram, FaYoutube, FaWhatsapp, FaTelegram } from 'react-icons/fa6';
 import confetti from 'canvas-confetti';
@@ -42,6 +43,7 @@ import { extractAndStoreReferralCode, clearActiveReferralCode } from '../../lib/
 import { downloadApplicationPdf } from '../../services/applicationPdfService';
 import { parseQuestionOptions } from '../../lib/opportunityStore';
 import { invalidateReferralSessionCache } from './TalentHubReferrals';
+import { getWorkGuideShareUrl } from '../WorkGuideRenderer';
 
 export const TalentHubOpportunities: React.FC = () => {
   const { talentProfile, token, opportunities, applications, isDataLoading, mutateApplications } = useTalentHubAuth();
@@ -54,6 +56,7 @@ export const TalentHubOpportunities: React.FC = () => {
   const [selectedOppForReferral, setSelectedOppForReferral] = useState<OpportunityItem | null>(null);
   const [copiedRefLink, setCopiedRefLink] = useState(false);
   const [copiedAppId, setCopiedAppId] = useState(false);
+  const [copiedGuideUrl, setCopiedGuideUrl] = useState(false);
 
   // Form state
   const [answers, setAnswers] = useState<Record<string, any>>({});
@@ -623,41 +626,108 @@ export const TalentHubOpportunities: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Unlocked WhatsApp Group for Applied Candidates */}
+                {/* Unlocked WhatsApp Group & Work Guide for Applied Candidates */}
                 {isAlreadyApplied(selectedOppForDetail.id) ? (
-                  selectedOppForDetail.whatsapp_group_url ? (
-                    <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/15 to-emerald-500/15 border border-emerald-500/40 space-y-2 shadow-lg shadow-emerald-500/5">
-                      <div className="flex items-center justify-between gap-3 flex-wrap">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                            <MessageCircle className="w-5 h-5" />
+                  <div className="space-y-3">
+                    {selectedOppForDetail.whatsapp_group_url ? (
+                      <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/15 to-emerald-500/15 border border-emerald-500/40 space-y-2 shadow-lg shadow-emerald-500/5">
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
+                          <div className="flex items-center gap-3">
+                            <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                              <MessageCircle className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Contributor Community Access Unlocked
+                              </span>
+                              <h4 className="text-sm font-bold text-white font-sans">Official Contributor WhatsApp Group</h4>
+                            </div>
                           </div>
-                          <div>
-                            <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Contributor Community Access Unlocked
-                            </span>
-                            <h4 className="text-sm font-bold text-white font-sans">Official Contributor WhatsApp Group</h4>
-                          </div>
-                        </div>
 
-                        <a
-                          href={selectedOppForDetail.whatsapp_group_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono font-bold text-xs flex items-center gap-2 shadow-md shadow-emerald-500/20 transition-transform active:scale-95 cursor-pointer"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                          <span>Join WhatsApp Group</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
+                          <a
+                            href={selectedOppForDetail.whatsapp_group_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono font-bold text-xs flex items-center gap-2 shadow-md shadow-emerald-500/20 transition-transform active:scale-95 cursor-pointer"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>Join WhatsApp Group</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
                       </div>
-                    </div>
-                  ) : null
+                    ) : null}
+
+                    {selectedOppForDetail.has_work_guide ? (
+                      (() => {
+                        const guideUrl = getWorkGuideShareUrl(selectedOppForDetail.public_id || selectedOppForDetail.id);
+                        const waText = `📘 *Project Work Guide*${selectedOppForDetail.public_id ? ` [${selectedOppForDetail.public_id}]` : ''}\n📌 *${selectedOppForDetail.title}*\n\nRead project instructions, links & guidelines here:\n${guideUrl}`;
+                        return (
+                          <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-500/15 via-blue-500/10 to-cyan-500/10 border border-cyan-500/40 space-y-3 shadow-lg shadow-cyan-500/5">
+                            <div className="flex items-start justify-between gap-3 flex-wrap">
+                              <div className="flex items-center gap-3">
+                                <div className="p-2.5 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                                  <BookOpen className="w-5 h-5" />
+                                </div>
+                                <div>
+                                  <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                                    <span className="w-2 h-2 rounded-full bg-cyan-400" /> Project Work Guide Unlocked
+                                  </span>
+                                  <h4 className="text-sm font-bold text-white font-sans">How to Work &amp; Submission Guide</h4>
+                                  <p className="text-[11px] text-slate-300">Share this project guide link cleanly with your team on WhatsApp.</p>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                <a
+                                  href={guideUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-3.5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-mono font-bold text-xs flex items-center gap-1.5 shadow-md shadow-cyan-500/20 transition-all cursor-pointer"
+                                >
+                                  <BookOpen className="w-3.5 h-3.5" />
+                                  <span>Open Work Guide</span>
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(guideUrl);
+                                    setCopiedGuideUrl(true);
+                                    setTimeout(() => setCopiedGuideUrl(false), 2000);
+                                  }}
+                                  className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 font-mono font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                                >
+                                  {copiedGuideUrl ? (
+                                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5 text-cyan-300" />
+                                  )}
+                                  <span>{copiedGuideUrl ? 'Copied!' : 'Copy Link'}</span>
+                                </button>
+                                <a
+                                  href={`https://wa.me/?text=${encodeURIComponent(waText)}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-mono font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                                >
+                                  <FaWhatsapp className="w-3.5 h-3.5" />
+                                  <span>WhatsApp</span>
+                                </a>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()
+                    ) : null}
+                  </div>
                 ) : (
                   <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/5 flex items-center gap-3 text-slate-400">
                     <Lock className="w-4 h-4 text-cyan-400 shrink-0" />
                     <span className="text-[11px] font-mono">
-                      Exclusive Contributor WhatsApp Group will be unlocked after submitting your application.
+                      {selectedOppForDetail.has_work_guide
+                        ? 'Exclusive Contributor WhatsApp Group & Project Work Guide will unlock automatically after submitting your application.'
+                        : 'Exclusive Contributor WhatsApp Group will be unlocked after submitting your application.'}
                     </span>
                   </div>
                 )}
@@ -1048,6 +1118,60 @@ export const TalentHubOpportunities: React.FC = () => {
                           >
                             <MessageCircle className="w-4 h-4" /> Join WhatsApp Group →
                           </a>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* CONDITIONAL PROJECT WORK GUIDE CARD (ONLY WHEN CONFIGURED) */}
+                  {(submitSuccess.has_work_guide || selectedOppForApply.has_work_guide) && (() => {
+                    const guideUrl =
+                      (submitSuccess.work_guide_url || '').trim() ||
+                      getWorkGuideShareUrl(selectedOppForApply.public_id || selectedOppForApply.id);
+                    const waText = `📘 *Project Work Guide*${selectedOppForApply.public_id ? ` [${selectedOppForApply.public_id}]` : ''}\n📌 *${selectedOppForApply.title}*\n\nRead project instructions, links & guidelines here:\n${guideUrl}`;
+
+                    return (
+                      <div className="p-5 rounded-2xl bg-cyan-950/35 border border-cyan-500/40 text-left space-y-3 shadow-xl relative overflow-hidden max-w-md mx-auto">
+                        <div className="flex items-center gap-2 text-cyan-300 font-bold text-xs uppercase tracking-wider border-b border-cyan-500/20 pb-2">
+                          <BookOpen className="w-4 h-4 text-cyan-400" /> PROJECT WORK GUIDE
+                        </div>
+                        <p className="text-slate-200 text-xs font-sans leading-relaxed">
+                          Your step-by-step instructions and task guidelines for <strong className="text-white">{selectedOppForApply.title}</strong> are ready. Open the guide or share its direct link on WhatsApp.
+                        </p>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <a
+                            href={guideUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 min-w-[150px] py-3 px-4 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-xs font-mono flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 transition-all cursor-pointer"
+                          >
+                            <BookOpen className="w-4 h-4" /> Open Work Guide →
+                          </a>
+                          <a
+                            href={`https://wa.me/?text=${encodeURIComponent(waText)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="py-3 px-3.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-extrabold text-xs font-mono flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                            title="Share Work Guide on WhatsApp"
+                          >
+                            <FaWhatsapp className="w-4 h-4" /> Share
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(guideUrl);
+                              setCopiedGuideUrl(true);
+                              setTimeout(() => setCopiedGuideUrl(false), 2000);
+                            }}
+                            className="py-3 px-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs font-mono flex items-center justify-center gap-1.5 cursor-pointer"
+                            title="Copy Guide URL"
+                          >
+                            {copiedGuideUrl ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5 text-cyan-300" />
+                            )}
+                          </button>
                         </div>
                       </div>
                     );
