@@ -33,8 +33,10 @@ import {
   ChevronRight,
   ArrowUpRight,
   Calendar,
+  HelpCircle,
 } from 'lucide-react';
 import { useTalentHubAuth } from './TalentHubAuthContext';
+import { TalentHubOnboardingTour } from './TalentHubOnboardingTour';
 import { BirthdayWheelModal } from '../ui/BirthdayWheelPicker';
 import { NotificationCenter } from '../NotificationCenter';
 import { ZenemooAiDrawer } from '../ZenemooAiDrawer';
@@ -86,6 +88,8 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
   const [isSavingDob, setIsSavingDob] = useState(false);
   const [dobErrorMsg, setDobErrorMsg] = useState<string | null>(null);
   const [dobSavedToast, setDobSavedToast] = useState(false);
+  const [isTourOpen, setIsTourOpen] = useState(false);
+  const [tourStartAtSpotlight, setTourStartAtSpotlight] = useState(false);
 
   // Monitor window scroll for Back-to-Top button visibility & progress calculation
   useEffect(() => {
@@ -260,6 +264,44 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
     onNavigate(tab);
   };
 
+  // Contributor-scoped onboarding storage key (Zero DB egress)
+  const tourIdentity = talentProfile?.registration_code || user?.id || '';
+  const tourStorageKey = tourIdentity ? `zenemoo_th_guide_seen_${tourIdentity}` : '';
+
+  useEffect(() => {
+    if (!tourStorageKey || currentTab !== 'dashboard') return;
+    try {
+      if (localStorage.getItem(tourStorageKey) === '1') return;
+    } catch (_) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setTourStartAtSpotlight(false);
+      setIsTourOpen(true);
+    }, 550);
+    return () => window.clearTimeout(timer);
+  }, [tourStorageKey, currentTab]);
+
+  const markTourSeen = () => {
+    if (!tourStorageKey) return;
+    try {
+      localStorage.setItem(tourStorageKey, '1');
+    } catch (_) {}
+  };
+
+  const handleOpenGuide = () => {
+    setMobileMenuOpen(false);
+    setUserMenuOpen(false);
+    const needsSwitch = currentTab !== 'dashboard';
+    if (needsSwitch) {
+      onNavigate('dashboard');
+    }
+    window.setTimeout(() => {
+      setTourStartAtSpotlight(true);
+      setIsTourOpen(true);
+    }, needsSwitch ? 140 : 0);
+  };
+
   return (
     <div
       className="min-h-screen bg-[#050508] text-slate-100 flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200 font-sans relative w-full max-w-full min-w-0 overflow-x-hidden"
@@ -322,6 +364,7 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
               return (
                 <button
                   key={item.id}
+                  data-tour-id={`th-nav-${item.id}`}
                   onClick={() => handleNavClick(item.id)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs transition-all duration-200 cursor-pointer ${
                     isActive
@@ -376,8 +419,22 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
               )}
             </button>
 
+            {/* Subtle Portal Guide Replay Button */}
+            <button
+              type="button"
+              onClick={handleOpenGuide}
+              className="hidden sm:inline-flex p-2 sm:px-2.5 sm:py-2 rounded-2xl border bg-slate-900/90 border-white/10 hover:border-white/25 text-slate-400 hover:text-white transition-all duration-200 items-center gap-1.5 text-xs font-medium cursor-pointer min-w-[40px] min-h-[40px] justify-center active:scale-95"
+              title="Open Portal Guide"
+              aria-label="Open Portal Guide"
+            >
+              <HelpCircle className="w-4 h-4 shrink-0" />
+              <span className="hidden xl:inline text-[11px]">Guide</span>
+            </button>
+
             {/* Centralized Notification Center (Always Visible in Top Bar) */}
-            <NotificationCenter />
+            <div data-tour-id="th-header-notifications">
+              <NotificationCenter />
+            </div>
 
             {/* User Profile Avatar Pill & Rich Dropdown Menu */}
             <div className="relative">
@@ -568,6 +625,13 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
                           <Receipt className="w-3.5 h-3.5 text-cyan-400" />
                           <span>My Support Payments</span>
                         </button>
+                        <button
+                          onClick={handleOpenGuide}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-200 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                        >
+                          <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Portal Guide</span>
+                        </button>
                         <a
                           href="/"
                           onClick={(e) => {
@@ -608,6 +672,7 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
 
             {/* Mobile Hamburger Drawer Trigger (lg:hidden) */}
             <button
+              data-tour-id="th-mobile-menu"
               onClick={() => setMobileMenuOpen(true)}
               className="lg:hidden p-2 rounded-2xl bg-slate-900/90 border border-white/10 text-slate-300 hover:text-white hover:border-cyan-500/40 focus:outline-none cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center active:scale-95 transition-all"
               aria-label="Open navigation menu"
@@ -719,6 +784,16 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
                       <span>{showRefreshFeedback ? 'Data Updated!' : 'Refresh Hub Data'}</span>
                     </div>
                     {showRefreshFeedback && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
+                  </button>
+
+                  {/* Portal Guide in Mobile Drawer */}
+                  <button
+                    type="button"
+                    onClick={handleOpenGuide}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium bg-white/[0.03] text-slate-200 hover:bg-white/[0.08] border border-white/10 transition-colors cursor-pointer"
+                  >
+                    <HelpCircle className="w-4 h-4 text-slate-400" />
+                    <span>Portal Guide</span>
                   </button>
 
                   {/* Support Zenemoo Route */}
@@ -930,6 +1005,7 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
             return (
               <button
                 key={item.id}
+                data-tour-id={`th-mobile-nav-${item.id}`}
                 onClick={() => {
                   setIsContactSheetOpen(false);
                   handleNavClick(item.id);
@@ -1415,6 +1491,7 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
 
         {/* 2. Zenemoo AI Contributor Assistant (Positioned strictly BELOW Back to Top & Safe Above Footer) */}
         <button
+          data-tour-id="th-ai-helper"
           onClick={() => setIsAiDrawerOpen(true)}
           className="pointer-events-auto group relative flex items-center gap-2 sm:gap-2.5 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full bg-[#080d19]/95 hover:bg-[#0c1324] border border-cyan-500/40 hover:border-cyan-300 shadow-[0_8px_30px_rgba(0,0,0,0.8),0_0_20px_rgba(6,182,212,0.3)] hover:shadow-[0_8px_35px_rgba(0,0,0,0.9),0_0_30px_rgba(6,182,212,0.5)] backdrop-blur-md transition-all duration-300 cursor-pointer active:scale-95"
           aria-label="Ask Zenemoo AI Assistant"
@@ -1443,6 +1520,22 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
 
       {/* ── Centralized Zenemoo AI Drawer ── */}
       <ZenemooAiDrawer isOpen={isAiDrawerOpen} onClose={() => setIsAiDrawerOpen(false)} />
+
+      {/* ── First-Visit & On-Demand Portal Walkthrough ── */}
+      <TalentHubOnboardingTour
+        isOpen={isTourOpen}
+        startAtSpotlight={tourStartAtSpotlight}
+        contributorName={displayName.trim().split(' ')[0] || 'Contributor'}
+        hasTeamAccess={hasTeamAccess}
+        onClose={() => {
+          markTourSeen();
+          setIsTourOpen(false);
+        }}
+        onComplete={() => {
+          markTourSeen();
+          setIsTourOpen(false);
+        }}
+      />
 
       {/* ── Compact Professional Talent Hub Footer ── */}
       <footer className="w-full border-t border-cyan-500/20 bg-[#060810]/95 backdrop-blur-md text-slate-400 text-xs mt-auto py-3.5 px-4 sm:px-6 lg:px-8 shadow-[0_-4px_20px_rgba(0,0,0,0.6)] z-20 pb-20 md:pb-3.5">

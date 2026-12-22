@@ -60,7 +60,7 @@ export const TalentHubDashboard: React.FC<TalentHubDashboardProps> = ({ onNaviga
   const isBirthdayToday = isTodaysBirthday(talentProfile?.date_of_birth);
 
   const registrationBadgeBlock = talentProfile?.registration_code ? (
-    <div className="flex flex-col sm:flex-row md:flex-col items-start md:items-end gap-2 shrink-0 relative z-10">
+    <div data-tour-id="th-reg-code" className="flex flex-col sm:flex-row md:flex-col items-start md:items-end gap-2 shrink-0 relative z-10">
       <div className="px-4 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md shadow-lg">
         <p className="text-[10px] uppercase font-mono font-bold text-slate-400 tracking-wider">Registration Code</p>
         <div className="flex items-center gap-2 mt-0.5">
@@ -79,7 +79,7 @@ export const TalentHubDashboard: React.FC<TalentHubDashboardProps> = ({ onNaviga
     <div className="space-y-4 sm:space-y-6 lg:space-y-8 animate-in fade-in duration-300 w-full max-w-full min-w-0">
       {/* ── App Welcome Hero Banner (Transforms into Festive Zenemoo Card on Member Birthday) ── */}
       {isBirthdayToday ? (
-        <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 bg-gradient-to-br from-[#0c2247] via-[#153162] to-[#0b2447] border border-cyan-400/35 shadow-2xl">
+        <div data-tour-id="th-welcome-hero" className="relative overflow-hidden rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 bg-gradient-to-br from-[#0c2247] via-[#153162] to-[#0b2447] border border-cyan-400/35 shadow-2xl">
           {/* Outer Frame Balloons (Top-Left) */}
           <svg className="absolute -top-2 -left-1 w-24 h-24 sm:w-28 sm:h-28 pointer-events-none opacity-95 z-0" viewBox="0 0 120 120" fill="none">
             <ellipse cx="26" cy="34" rx="18" ry="22" fill="#0ea5e9" />
@@ -150,7 +150,7 @@ export const TalentHubDashboard: React.FC<TalentHubDashboardProps> = ({ onNaviga
           </div>
         </div>
       ) : (
-        <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#080d19] via-[#0f172a]/60 to-[#080d19] border border-cyan-500/20 p-4 sm:p-6 lg:p-8 shadow-2xl">
+        <div data-tour-id="th-welcome-hero" className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#080d19] via-[#0f172a]/60 to-[#080d19] border border-cyan-500/20 p-4 sm:p-6 lg:p-8 shadow-2xl">
           <div className="absolute top-0 right-0 -mt-12 -mr-12 w-80 h-80 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute bottom-0 left-1/3 w-60 h-60 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -262,6 +262,7 @@ export const TalentHubDashboard: React.FC<TalentHubDashboardProps> = ({ onNaviga
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* Card 1: My Profile */}
           <motion.div
+            data-tour-id="th-card-profile"
             whileHover={{ y: -3 }}
             onClick={() => onNavigate('profile')}
             className="group cursor-pointer p-6 rounded-2xl bg-[#080d19]/90 hover:bg-[#0c1426] border border-white/10 hover:border-cyan-500/40 shadow-xl transition-all duration-300 flex flex-col justify-between relative overflow-hidden"
@@ -288,6 +289,7 @@ export const TalentHubDashboard: React.FC<TalentHubDashboardProps> = ({ onNaviga
 
           {/* Card 2: Opportunities */}
           <motion.div
+            data-tour-id="th-card-opportunities"
             whileHover={{ y: -3 }}
             onClick={() => onNavigate('opportunities')}
             className="group cursor-pointer p-6 rounded-2xl bg-[#080d19]/90 hover:bg-[#0c1426] border border-white/10 hover:border-blue-500/40 shadow-xl transition-all duration-300 flex flex-col justify-between relative overflow-hidden"
@@ -321,6 +323,7 @@ export const TalentHubDashboard: React.FC<TalentHubDashboardProps> = ({ onNaviga
 
           {/* Card 3: My Applications */}
           <motion.div
+            data-tour-id="th-card-applications"
             whileHover={{ y: -3 }}
             onClick={() => onNavigate('applications')}
             className="group cursor-pointer p-6 rounded-2xl bg-[#080d19]/90 hover:bg-[#0c1426] border border-white/10 hover:border-emerald-500/40 shadow-xl transition-all duration-300 flex flex-col justify-between relative overflow-hidden"
