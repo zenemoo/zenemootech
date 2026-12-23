@@ -28,9 +28,14 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({ onBack, showBackButton, backButtonLabel, onOpenAiDrawer }) => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { logoUrl, isLoading } = useActiveLogo();
+  const { logoUrl, wordmarkUrl, wordmarkData, isLoading } = useActiveLogo();
+  const [wordmarkError, setWordmarkError] = useState(false);
   const [currentHash, setCurrentHash] = useState('');
   const [currentPath, setCurrentPath] = useState('');
+
+  useEffect(() => {
+    setWordmarkError(false);
+  }, [wordmarkUrl]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -263,14 +268,33 @@ export const Navbar: React.FC<NavbarProps> = ({ onBack, showBackButton, backButt
                   />
                 </div>
               )}
-              <div className="flex flex-col">
-                <span className="text-xl sm:text-2xl font-extrabold tracking-wider font-display text-white group-hover:text-cyan-400 transition-colors leading-none">
-                  ZENEMOO
-                </span>
-                <span className="text-[9px] font-mono text-cyan-400 tracking-tight hidden sm:block mt-0.5">
-                  Enterprise AI Language &amp; Data Solutions
-                </span>
-              </div>
+              {wordmarkUrl && !wordmarkError ? (
+                <div className="relative h-9 sm:h-11 max-w-[150px] sm:max-w-[210px] flex items-center overflow-hidden rounded-lg">
+                  <img
+                    src={wordmarkUrl}
+                    alt={wordmarkData?.altText || 'Zenemoo'}
+                    onError={() => setWordmarkError(true)}
+                    className="h-full w-auto max-w-full object-contain mix-blend-lighten drop-shadow-[0_0_10px_rgba(251,191,36,0.28)]"
+                    style={{
+                      WebkitMaskImage:
+                        'linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%), linear-gradient(to bottom, transparent 0%, black 8%, black 88%, transparent 100%)',
+                      WebkitMaskComposite: 'source-in',
+                      maskImage:
+                        'linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%), linear-gradient(to bottom, transparent 0%, black 8%, black 88%, transparent 100%)',
+                      maskComposite: 'intersect',
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="flex flex-col">
+                  <span className="text-xl sm:text-2xl font-extrabold tracking-wider font-display text-white group-hover:text-cyan-400 transition-colors leading-none">
+                    ZENEMOO
+                  </span>
+                  <span className="text-[9px] font-mono text-cyan-400 tracking-tight hidden sm:block mt-0.5">
+                    Enterprise AI Language &amp; Data Solutions
+                  </span>
+                </div>
+              )}
             </a>
 
             {/* Center Navigation OR Dedicated Page Back Button */}

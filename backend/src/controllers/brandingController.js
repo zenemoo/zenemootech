@@ -14,6 +14,34 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 const ASSET_TYPE_BASE = 'site_logo';
 const ASSET_TYPE_SCHEDULED = 'site_logo_scheduled';
+const ASSET_TYPE_WORDMARK_BASE = 'site_wordmark';
+const ASSET_TYPE_WORDMARK_SCHEDULED = 'site_wordmark_scheduled';
+
+const resolveBrandingSlot = (rawSlot) => {
+  const s = String(rawSlot || '').trim().toLowerCase();
+  if (s === 'wordmark' || s === 'side_wordmark' || s === 'banner') {
+    return {
+      slot: 'wordmark',
+      baseType: ASSET_TYPE_WORDMARK_BASE,
+      schedType: ASSET_TYPE_WORDMARK_SCHEDULED,
+      folderImmediate: 'zenemoo/site-branding/wordmark',
+      folderScheduled: 'zenemoo/site-branding/wordmark-scheduled',
+      defaultAlt: 'Zenemoo festive wordmark',
+      defaultTitle: 'Zenemoo Navbar Wordmark Banner',
+      label: 'Side Wordmark',
+    };
+  }
+  return {
+    slot: 'logo',
+    baseType: ASSET_TYPE_BASE,
+    schedType: ASSET_TYPE_SCHEDULED,
+    folderImmediate: 'zenemoo/site-branding/logo',
+    folderScheduled: 'zenemoo/site-branding/scheduled',
+    defaultAlt: 'Zenemoo official site logo',
+    defaultTitle: 'Zenemoo Official Logo',
+    label: 'Circular Logo',
+  };
+};
 
 const DEFAULT_LOGO_PAYLOAD = {
   id: 'default_brandmark',
@@ -90,19 +118,21 @@ const formatFileSize = (record) => {
   return record?.cloudinary_public_id ? 'CDN Asset' : 'URL Asset';
 };
 
-const normalizeBaseLogoRecord = (r) => {
+const normalizeBaseLogoRecord = (r, slot = 'logo') => {
   if (!r || !(r.cloudinary_secure_url || r.url)) return null;
   const secureUrl = r.cloudinary_secure_url || r.url;
   const pubId = r.cloudinary_public_id || r.public_id || '';
+  const slotInfo = resolveBrandingSlot(slot);
   return {
     id: r.id,
+    brandSlot: slotInfo.slot,
     url: secureUrl,
     secure_url: secureUrl,
     publicId: pubId,
     cloudinary_public_id: pubId,
-    altText: r.alt_text || r.altText || 'Zenemoo official site logo',
-    title: r.asset_name || r.title || 'Zenemoo Official Logo',
-    seo_filename: r.seo_filename || 'zenemoo-official-logo.png',
+    altText: r.alt_text || r.altText || slotInfo.defaultAlt,
+    title: r.asset_name || r.title || slotInfo.defaultTitle,
+    seo_filename: slotInfo.slot === 'wordmark' ? 'zenemoo-navbar-wordmark.png' : 'zenemoo-official-logo.png',
     original_filename: r.original_filename || 'logo.png',
     format: r.format || 'png',
     width: r.width || 0,
@@ -118,10 +148,12 @@ const normalizeBaseLogoRecord = (r) => {
 
 const normalizeScheduledRecord = (r, nowMs = Date.now()) => {
   if (!r || !(r.cloudinary_secure_url || r.url)) return null;
+  const inferredSlot = r.asset_type === ASSET_TYPE_WORDMARK_SCHEDULED ? 'wordmark' : 'logo';
+  const slotInfo = resolveBrandingSlot(inferredSlot);
   const meta = parseScheduleMeta(r.version) || {
     startAt: r.startAt || '',
     endAt: r.endAt || '',
-    altText: r.alt_text || r.altText || 'Zenemoo festive site logo',
+    altText: r.alt_text || r.altText || slotInfo.defaultAlt,
     priority: 1,
     timezone: 'Asia/Kolkata',
   };
@@ -132,12 +164,13 @@ const normalizeScheduledRecord = (r, nowMs = Date.now()) => {
 
   return {
     id: r.id,
-    title: r.asset_name || r.title || 'Scheduled Festival Logo',
+    brandSlot: slotInfo.slot,
+    title: r.asset_name || r.title || `Scheduled ${slotInfo.label}`,
     url: secureUrl,
     secure_url: secureUrl,
     publicId: pubId,
     cloudinary_public_id: pubId,
-    altText: meta.altText || 'Zenemoo festive site logo',
+    altText: meta.altText || slotInfo.defaultAlt,
     format: r.format || 'png',
     width: r.width || 0,
     height: r.height || 0,
@@ -146,7 +179,7 @@ const normalizeScheduledRecord = (r, nowMs = Date.now()) => {
     isActive: status === 'live',
     isDefault: false,
     isScheduled: true,
-    campaignName: r.asset_name || r.title || 'Scheduled Festival Logo',
+    campaignName: r.asset_name || r.title || `Scheduled ${slotInfo.label}`,
     scheduleStartAt: meta.startAt,
     scheduleEndAt: meta.endAt,
     priority: meta.priority || 1,
@@ -164,40 +197,47 @@ const loadDiskBrandingState = () => {
       const raw = fs.readFileSync(PERSISTENT_FILE_PATH, 'utf-8');
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && (parsed.baseLogo !== undefined || Array.isArray(parsed.schedules))) {
+        if (parsed && (parsed.baseLogo !== undefined || Array.isArray(parsed.schedules) || parsed.baseWordmark !== undefined)) {
           return {
             baseLogo: parsed.baseLogo || null,
             schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
+            baseWordmark: parsed.baseWordmark || null,
+            wordmarkSchedules: Array.isArray(parsed.wordmarkSchedules) ? parsed.wordmarkSchedules : [],
           };
         }
         // Backward compatibility with legacy single-logo active_logo.json format
         if (parsed && parsed.isActive === true && (parsed.url || parsed.secure_url) && !parsed.isDefault) {
-          return { baseLogo: parsed, schedules: [] };
+          return { baseLogo: parsed, schedules: [], baseWordmark: null, wordmarkSchedules: [] };
         }
       }
     }
   } catch (e) {
     console.warn('Error reading active_logo.json persistent file:', e.message);
   }
-  return { baseLogo: null, schedules: [] };
+  return { baseLogo: null, schedules: [], baseWordmark: null, wordmarkSchedules: [] };
 };
 
-const saveDiskBrandingState = ({ baseLogo = null, schedules = [] }) => {
+const saveDiskBrandingState = ({
+  baseLogo = null,
+  schedules = [],
+  baseWordmark = null,
+  wordmarkSchedules = [],
+}) => {
   try {
     const dir = path.dirname(PERSISTENT_FILE_PATH);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    const sanitizedBase =
-      baseLogo && baseLogo.isActive === true && (baseLogo.url || baseLogo.secure_url) && !baseLogo.isDefault
-        ? baseLogo
-        : null;
+    const sanitizeImmediate = (item) =>
+      item && item.isActive === true && (item.url || item.secure_url) && !item.isDefault ? item : null;
     fs.writeFileSync(
       PERSISTENT_FILE_PATH,
       JSON.stringify(
         {
-          baseLogo: sanitizedBase,
+          baseLogo: sanitizeImmediate(baseLogo),
           schedules: Array.isArray(schedules) ? schedules : [],
+          baseWordmark: sanitizeImmediate(baseWordmark),
+          wordmarkSchedules: Array.isArray(wordmarkSchedules) ? wordmarkSchedules : [],
           updated_at: new Date().toISOString(),
         },
         null,
@@ -216,6 +256,8 @@ let brandingStateCache = {
   loadedAt: 0,
   baseLogo: null,
   schedules: [],
+  baseWordmark: null,
+  wordmarkSchedules: [],
   hasLoadedFromDb: false,
 };
 const BRANDING_CACHE_TTL = 30 * 60 * 1000; // 30 minutes
@@ -225,6 +267,8 @@ export const invalidateBrandingCache = () => {
     loadedAt: 0,
     baseLogo: null,
     schedules: [],
+    baseWordmark: null,
+    wordmarkSchedules: [],
     hasLoadedFromDb: false,
   };
 };
@@ -239,6 +283,8 @@ const loadBrandingState = async (forceRefresh = false) => {
     return {
       baseLogo: brandingStateCache.baseLogo,
       schedules: brandingStateCache.schedules,
+      baseWordmark: brandingStateCache.baseWordmark,
+      wordmarkSchedules: brandingStateCache.wordmarkSchedules,
       cached: true,
     };
   }
@@ -249,10 +295,19 @@ const loadBrandingState = async (forceRefresh = false) => {
 
     const activeBaseRow =
       list.find((r) => r.asset_type === ASSET_TYPE_BASE && (r.is_active === true || r.is_active === 'true')) || null;
-    const baseLogo = normalizeBaseLogoRecord(activeBaseRow);
+    const baseLogo = normalizeBaseLogoRecord(activeBaseRow, 'logo');
 
     const schedules = list
       .filter((r) => r.asset_type === ASSET_TYPE_SCHEDULED)
+      .map((r) => normalizeScheduledRecord(r, nowMs))
+      .filter(Boolean);
+
+    const activeWordmarkRow =
+      list.find((r) => r.asset_type === ASSET_TYPE_WORDMARK_BASE && (r.is_active === true || r.is_active === 'true')) || null;
+    const baseWordmark = normalizeBaseLogoRecord(activeWordmarkRow, 'wordmark');
+
+    const wordmarkSchedules = list
+      .filter((r) => r.asset_type === ASSET_TYPE_WORDMARK_SCHEDULED)
       .map((r) => normalizeScheduledRecord(r, nowMs))
       .filter(Boolean);
 
@@ -260,59 +315,77 @@ const loadBrandingState = async (forceRefresh = false) => {
       loadedAt: nowMs,
       baseLogo,
       schedules,
+      baseWordmark,
+      wordmarkSchedules,
       hasLoadedFromDb: true,
     };
-    saveDiskBrandingState({ baseLogo, schedules });
+    saveDiskBrandingState({ baseLogo, schedules, baseWordmark, wordmarkSchedules });
 
-    return { baseLogo, schedules, cached: false };
+    return { baseLogo, schedules, baseWordmark, wordmarkSchedules, cached: false };
   } catch (dbErr) {
     console.warn('Supabase site_branding select warning:', dbErr.message);
     if (brandingStateCache.hasLoadedFromDb) {
       return {
         baseLogo: brandingStateCache.baseLogo,
         schedules: brandingStateCache.schedules,
+        baseWordmark: brandingStateCache.baseWordmark,
+        wordmarkSchedules: brandingStateCache.wordmarkSchedules,
         cached: true,
       };
     }
     const disk = loadDiskBrandingState();
-    return { baseLogo: disk.baseLogo, schedules: disk.schedules, cached: false };
+    return {
+      baseLogo: disk.baseLogo,
+      schedules: disk.schedules,
+      baseWordmark: disk.baseWordmark,
+      wordmarkSchedules: disk.wordmarkSchedules,
+      cached: false,
+    };
   }
 };
 
-export const resolveActiveLogoFromState = (state, nowMs = Date.now()) => {
-  const schedulesWithLiveStatus = (state.schedules || []).map((s) => ({
+const resolveSingleSlot = (baseItem, scheduleList, nowMs) => {
+  const withLiveStatus = (scheduleList || []).map((s) => ({
     ...s,
     status: computeScheduleStatus(s.scheduleStartAt, s.scheduleEndAt, s.isEnabled, nowMs),
   }));
 
-  // Priority 1: Live armed schedule whose IST window includes nowMs (newest wins if overlapping)
-  const liveMatches = schedulesWithLiveStatus
+  const liveMatches = withLiveStatus
     .filter((s) => s.status === 'live')
     .sort((a, b) => Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0));
 
   if (liveMatches.length > 0) {
-    const activeSched = liveMatches[0];
     return {
-      activeLogo: {
-        ...activeSched,
+      active: {
+        ...liveMatches[0],
         isActive: true,
         isDefault: false,
         isScheduled: true,
       },
-      schedulesWithLiveStatus,
+      schedulesWithLiveStatus: withLiveStatus,
     };
   }
 
-  // Priority 2: Base active custom logo
-  if (state.baseLogo && state.baseLogo.isActive === true && (state.baseLogo.url || state.baseLogo.secure_url)) {
+  if (baseItem && baseItem.isActive === true && (baseItem.url || baseItem.secure_url)) {
     return {
-      activeLogo: { ...state.baseLogo, isScheduled: false },
-      schedulesWithLiveStatus,
+      active: { ...baseItem, isScheduled: false },
+      schedulesWithLiveStatus: withLiveStatus,
     };
   }
 
-  // Priority 3: Built-in default brandmark (null data -> frontend uses defaultFallback)
-  return { activeLogo: null, schedulesWithLiveStatus };
+  return { active: null, schedulesWithLiveStatus: withLiveStatus };
+};
+
+export const resolveActiveLogoFromState = (state, nowMs = Date.now()) => {
+  const logoResolved = resolveSingleSlot(state.baseLogo, state.schedules, nowMs);
+  const wordmarkResolved = resolveSingleSlot(state.baseWordmark, state.wordmarkSchedules, nowMs);
+
+  return {
+    activeLogo: logoResolved.active,
+    schedulesWithLiveStatus: logoResolved.schedulesWithLiveStatus,
+    activeWordmark: wordmarkResolved.active,
+    wordmarkSchedulesWithLiveStatus: wordmarkResolved.schedulesWithLiveStatus,
+  };
 };
 
 // ── Shared File / URL Media Resolver (used by both immediate and scheduled uploads) ──
@@ -394,11 +467,12 @@ const resolveUploadedLogoAsset = async (req, folder) => {
 export const getActiveLogo = async (req, res) => {
   try {
     const state = await loadBrandingState(false);
-    const { activeLogo } = resolveActiveLogoFromState(state, Date.now());
+    const { activeLogo, activeWordmark } = resolveActiveLogoFromState(state, Date.now());
 
     return res.status(200).json({
       success: true,
       data: activeLogo,
+      wordmark: activeWordmark || null,
       defaultFallback: DEFAULT_LOGO_PAYLOAD,
       cached: Boolean(state.cached),
     });
@@ -407,20 +481,18 @@ export const getActiveLogo = async (req, res) => {
     return res.status(200).json({
       success: true,
       data: null,
+      wordmark: null,
       defaultFallback: DEFAULT_LOGO_PAYLOAD,
     });
   }
 };
 
-// ── Immediate Base Logo Endpoints ──
+// ── Immediate Base Asset Handlers (Shared by Circular Logo & Side Wordmark Banner) ──
 
-/**
- * POST /api/branding/logo or PUT /api/branding/logo
- * Upload file OR save by Direct URL as the immediate base custom logo (never touches scheduled logos)
- */
-export const uploadOrReplaceLogo = async (req, res) => {
+const uploadOrReplaceBrandingAsset = async (req, res, forcedSlot) => {
   try {
-    const resolved = await resolveUploadedLogoAsset(req, 'zenemoo/site-branding/logo');
+    const slotInfo = resolveBrandingSlot(forcedSlot || req.body?.slot || req.query?.slot);
+    const resolved = await resolveUploadedLogoAsset(req, slotInfo.folderImmediate);
     if (resolved.errorMessage) {
       return res.status(resolved.errorStatus || 400).json({
         success: false,
@@ -433,14 +505,13 @@ export const uploadOrReplaceLogo = async (req, res) => {
       const records = await supabaseService.selectAll('site_branding', 'created_at', false);
       if (Array.isArray(records)) {
         const currentActive = records.find(
-          (r) => r.asset_type === ASSET_TYPE_BASE && (r.is_active === true || r.is_active === 'true')
+          (r) => r.asset_type === slotInfo.baseType && (r.is_active === true || r.is_active === 'true')
         );
         if (currentActive) {
           oldPublicId = currentActive.cloudinary_public_id || currentActive.public_id || null;
         }
-        // Only deactivate older base logos (never touch site_logo_scheduled!)
         for (const r of records) {
-          if (r.asset_type === ASSET_TYPE_BASE && (r.is_active === true || r.is_active === 'true')) {
+          if (r.asset_type === slotInfo.baseType && (r.is_active === true || r.is_active === 'true')) {
             await supabaseService.update('site_branding', r.id, {
               is_active: false,
               updated_at: new Date().toISOString(),
@@ -449,15 +520,15 @@ export const uploadOrReplaceLogo = async (req, res) => {
         }
       }
     } catch (e) {
-      console.warn('Warning cleaning up previous base branding records:', e.message);
+      console.warn(`Warning cleaning up previous ${slotInfo.baseType} records:`, e.message);
     }
 
-    const userAltText = req.body?.altText || req.body?.alt_text || 'Zenemoo official site logo';
-    const userTitle = req.body?.title || 'Zenemoo Official Logo';
+    const userAltText = req.body?.altText || req.body?.alt_text || slotInfo.defaultAlt;
+    const userTitle = req.body?.title || slotInfo.defaultTitle;
 
     const dbPayload = {
-      asset_type: ASSET_TYPE_BASE,
-      asset_name: userTitle || 'Zenemoo Official Site Logo',
+      asset_type: slotInfo.baseType,
+      asset_name: userTitle || slotInfo.defaultTitle,
       cloudinary_public_id: resolved.publicId,
       cloudinary_secure_url: resolved.secureUrl,
       resource_type: 'image',
@@ -479,14 +550,15 @@ export const uploadOrReplaceLogo = async (req, res) => {
     }
 
     const responseData = {
-      id: savedRecord?.id || `logo_${resolved.timestamp}`,
+      id: savedRecord?.id || `${slotInfo.slot}_${resolved.timestamp}`,
+      brandSlot: slotInfo.slot,
       url: resolved.secureUrl,
       secure_url: resolved.secureUrl,
       publicId: resolved.publicId,
       cloudinary_public_id: resolved.publicId,
       altText: userAltText,
       title: userTitle,
-      seo_filename: `zenemoo-official-logo.${resolved.fileExt === 'jpeg' ? 'jpg' : resolved.fileExt}`,
+      seo_filename: slotInfo.slot === 'wordmark' ? `zenemoo-navbar-wordmark.${resolved.fileExt === 'jpeg' ? 'jpg' : resolved.fileExt}` : `zenemoo-official-logo.${resolved.fileExt === 'jpeg' ? 'jpg' : resolved.fileExt}`,
       original_filename: resolved.originalFilename,
       format: resolved.format,
       width: resolved.width,
@@ -509,24 +581,24 @@ export const uploadOrReplaceLogo = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: 'Logo uploaded and activated successfully.',
+      message: `${slotInfo.label} uploaded and activated successfully.`,
       data: responseData,
     });
   } catch (err) {
-    console.error('uploadOrReplaceLogo Server Error:', err.message);
+    console.error('uploadOrReplaceBrandingAsset Server Error:', err.message);
     return res.status(500).json({
       success: false,
-      message: 'Logo could not be saved. Please check the file/URL and try again.',
+      message: 'Asset could not be saved. Please check the file/URL and try again.',
     });
   }
 };
 
-/**
- * DELETE /api/branding/logo
- * Removes immediate base custom logos (preserves scheduled logos).
- */
-export const deleteLogo = async (req, res) => {
+export const uploadOrReplaceLogo = (req, res) => uploadOrReplaceBrandingAsset(req, res, req.body?.slot || req.query?.slot || 'logo');
+export const uploadOrReplaceWordmark = (req, res) => uploadOrReplaceBrandingAsset(req, res, 'wordmark');
+
+const deleteBrandingAssetBySlot = async (req, res, forcedSlot) => {
   try {
+    const slotInfo = resolveBrandingSlot(forcedSlot || req.query?.slot || req.body?.slot);
     let records = [];
     try {
       records = await supabaseService.selectAll('site_branding', 'created_at', false);
@@ -534,9 +606,9 @@ export const deleteLogo = async (req, res) => {
       console.warn('Error querying site_branding for deletion:', e.message);
     }
 
-    const baseLogoRecords = (records || []).filter((r) => r.asset_type === ASSET_TYPE_BASE);
+    const baseRecords = (records || []).filter((r) => r.asset_type === slotInfo.baseType);
 
-    for (const r of baseLogoRecords) {
+    for (const r of baseRecords) {
       const pubId = r.cloudinary_public_id || r.public_id;
       if (pubId) {
         try {
@@ -551,68 +623,83 @@ export const deleteLogo = async (req, res) => {
     }
 
     invalidateBrandingCache();
-    const freshState = await loadBrandingState(true).catch(() => ({ baseLogo: null, schedules: [] }));
-    const { activeLogo } = resolveActiveLogoFromState(freshState, Date.now());
+    const freshState = await loadBrandingState(true).catch(() => ({
+      baseLogo: null,
+      schedules: [],
+      baseWordmark: null,
+      wordmarkSchedules: [],
+    }));
+    const { activeLogo, activeWordmark } = resolveActiveLogoFromState(freshState, Date.now());
 
     return res.status(200).json({
       success: true,
-      message: 'Custom base logo removed successfully. Default Zenemoo logo restored.',
-      data: activeLogo,
+      message:
+        slotInfo.slot === 'wordmark'
+          ? 'Custom navbar wordmark removed. Default ZENEMOO text restored.'
+          : 'Custom base logo removed successfully. Default Zenemoo logo restored.',
+      data: slotInfo.slot === 'wordmark' ? activeWordmark : activeLogo,
       defaultFallback: DEFAULT_LOGO_PAYLOAD,
     });
   } catch (err) {
-    console.error('deleteLogo Server Error:', err.message);
+    console.error('deleteBrandingAssetBySlot Server Error:', err.message);
     return res.status(500).json({
       success: false,
-      message: 'Unable to remove custom logo. Please try again.',
+      message: 'Unable to remove custom asset. Please try again.',
     });
   }
 };
 
-// ── Scheduled Festival Logo Management Endpoints ──
+export const deleteLogo = (req, res) => deleteBrandingAssetBySlot(req, res, req.query?.slot || 'logo');
+export const deleteWordmark = (req, res) => deleteBrandingAssetBySlot(req, res, 'wordmark');
 
-/**
- * GET /api/branding/schedules
- * Returns currently resolved live logo, base fallback logo, and all scheduled logos.
- */
+// ── Scheduled Festival Logo & Side Wordmark Endpoints ──
+
 export const getLogoSchedules = async (req, res) => {
   try {
     const nowMs = Date.now();
     const state = await loadBrandingState(true);
-    const { activeLogo, schedulesWithLiveStatus } = resolveActiveLogoFromState(state, nowMs);
+    const {
+      activeLogo,
+      schedulesWithLiveStatus,
+      activeWordmark,
+      wordmarkSchedulesWithLiveStatus,
+    } = resolveActiveLogoFromState(state, nowMs);
 
     const statusOrder = { live: 0, upcoming: 1, paused: 2, ended: 3 };
-    const sortedSchedules = [...schedulesWithLiveStatus].sort((a, b) => {
+    const sortFn = (a, b) => {
       const diff = (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9);
       if (diff !== 0) return diff;
       return Date.parse(a.scheduleStartAt || 0) - Date.parse(b.scheduleStartAt || 0);
-    });
+    };
+
+    const sortedSchedules = [...schedulesWithLiveStatus].sort(sortFn);
+    const sortedWordmarkSchedules = [...wordmarkSchedulesWithLiveStatus].sort(sortFn);
 
     return res.status(200).json({
       success: true,
       nowIso: new Date(nowMs).toISOString(),
       activeLogo: activeLogo || DEFAULT_LOGO_PAYLOAD,
       baseLogo: state.baseLogo || null,
+      activeWordmark: activeWordmark || null,
+      baseWordmark: state.baseWordmark || null,
       defaultFallback: DEFAULT_LOGO_PAYLOAD,
       schedules: sortedSchedules,
+      wordmarkSchedules: sortedWordmarkSchedules,
     });
   } catch (err) {
     console.error('getLogoSchedules Error:', err.message);
     return res.status(500).json({
       success: false,
-      message: 'Failed to load scheduled logos.',
+      message: 'Failed to load scheduled branding assets.',
     });
   }
 };
 
-/**
- * POST /api/branding/schedules
- * Upload file OR direct URL with startAt & endAt IST range.
- */
 export const createLogoSchedule = async (req, res) => {
   try {
+    const slotInfo = resolveBrandingSlot(req.body?.slot || req.query?.slot);
     const title = String(req.body?.title || req.body?.campaignName || '').trim();
-    const altText = String(req.body?.altText || req.body?.alt_text || title || 'Zenemoo festive site logo').trim();
+    const altText = String(req.body?.altText || req.body?.alt_text || title || slotInfo.defaultAlt).trim();
     const isEnabled = req.body?.isEnabled === undefined ? true : String(req.body.isEnabled) !== 'false';
 
     const startParsed = normalizeIsoTimestamp(req.body?.startAt);
@@ -628,7 +715,7 @@ export const createLogoSchedule = async (req, res) => {
       return res.status(400).json({ success: false, message: 'End date/time must be after start date/time.' });
     }
 
-    const resolved = await resolveUploadedLogoAsset(req, 'zenemoo/site-branding/scheduled');
+    const resolved = await resolveUploadedLogoAsset(req, slotInfo.folderScheduled);
     if (resolved.errorMessage) {
       return res.status(resolved.errorStatus || 400).json({
         success: false,
@@ -646,7 +733,7 @@ export const createLogoSchedule = async (req, res) => {
 
     const nowIso = new Date().toISOString();
     const dbPayload = {
-      asset_type: ASSET_TYPE_SCHEDULED,
+      asset_type: slotInfo.schedType,
       asset_name: title,
       cloudinary_public_id: resolved.publicId,
       cloudinary_secure_url: resolved.secureUrl,
@@ -669,28 +756,24 @@ export const createLogoSchedule = async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: `Scheduled "${title}" logo successfully.`,
+      message: `Scheduled "${title}" (${slotInfo.label}) successfully.`,
       data: normalized,
     });
   } catch (err) {
     console.error('createLogoSchedule Error:', err.message);
     return res.status(500).json({
       success: false,
-      message: 'Failed to schedule logo. Please check the file/URL and dates.',
+      message: 'Failed to schedule branding asset. Please check the file/URL and dates.',
     });
   }
 };
 
-/**
- * PATCH /api/branding/schedules/:id
- * Update dates, title, altText, or pause/resume toggle on an existing schedule.
- */
 export const updateLogoSchedule = async (req, res) => {
   try {
     const { id } = req.params;
     const existing = await supabaseService.selectById('site_branding', id);
-    if (!existing || existing.asset_type !== ASSET_TYPE_SCHEDULED) {
-      return res.status(404).json({ success: false, message: 'Scheduled logo not found.' });
+    if (!existing || ![ASSET_TYPE_SCHEDULED, ASSET_TYPE_WORDMARK_SCHEDULED].includes(existing.asset_type)) {
+      return res.status(404).json({ success: false, message: 'Scheduled branding item not found.' });
     }
 
     const oldMeta = parseScheduleMeta(existing.version) || {
@@ -746,25 +829,21 @@ export const updateLogoSchedule = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: 'Logo schedule updated.',
+      message: 'Schedule updated.',
       data: normalizeScheduledRecord(updated || existing),
     });
   } catch (err) {
     console.error('updateLogoSchedule Error:', err.message);
-    return res.status(500).json({ success: false, message: 'Failed to update logo schedule.' });
+    return res.status(500).json({ success: false, message: 'Failed to update schedule.' });
   }
 };
 
-/**
- * DELETE /api/branding/schedules/:id
- * Deletes a single scheduled logo and its Cloudinary media asset safely.
- */
 export const deleteLogoSchedule = async (req, res) => {
   try {
     const { id } = req.params;
     const existing = await supabaseService.selectById('site_branding', id);
-    if (!existing || existing.asset_type !== ASSET_TYPE_SCHEDULED) {
-      return res.status(404).json({ success: false, message: 'Scheduled logo not found.' });
+    if (!existing || ![ASSET_TYPE_SCHEDULED, ASSET_TYPE_WORDMARK_SCHEDULED].includes(existing.asset_type)) {
+      return res.status(404).json({ success: false, message: 'Scheduled branding item not found.' });
     }
 
     const pubId = existing.cloudinary_public_id || existing.public_id;
@@ -780,11 +859,11 @@ export const deleteLogoSchedule = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `Removed scheduled logo "${existing.asset_name || 'Schedule'}".`,
+      message: `Removed scheduled item "${existing.asset_name || 'Schedule'}".`,
       deletedId: id,
     });
   } catch (err) {
     console.error('deleteLogoSchedule Error:', err.message);
-    return res.status(500).json({ success: false, message: 'Failed to delete scheduled logo.' });
+    return res.status(500).json({ success: false, message: 'Failed to delete scheduled item.' });
   }
 };

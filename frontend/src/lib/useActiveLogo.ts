@@ -13,6 +13,7 @@ export const notifyLogoUpdated = () => {
 
 export interface ActiveLogoData {
   id?: string;
+  brandSlot?: 'logo' | 'wordmark';
   url?: string;
   secure_url?: string;
   publicId?: string;
@@ -34,33 +35,57 @@ export interface ActiveLogoData {
   updated_at?: string;
 }
 
+export interface ResolvedBrandingResult {
+  url: string;
+  data: ActiveLogoData | null;
+  wordmarkUrl: string | null;
+  wordmarkData: ActiveLogoData | null;
+}
+
 const isCachedScheduleExpired = (parsed: any): boolean => {
   if (!parsed || !parsed.isScheduled || !parsed.scheduleEndAt) return false;
   const endMs = Date.parse(parsed.scheduleEndAt);
   return !Number.isNaN(endMs) && Date.now() > endMs;
 };
 
+const extractValidAsset = (rawItem: any): ActiveLogoData | null => {
+  if (!rawItem || rawItem.isActive !== true || rawItem.isDefault) return null;
+  if (isCachedScheduleExpired(rawItem)) return null;
+  const rawUrl = rawItem.secure_url || rawItem.url || rawItem.cloudinary_secure_url || rawItem.image_url;
+  if (!rawUrl) return null;
+  return { ...rawItem, secure_url: rawUrl, url: rawUrl };
+};
+
 const LOGO_CACHE_TTL_MS = 60 * 1000; // 60s shared in-memory deduplication across mounted components
-let sharedInFlightPromise: Promise<{ url: string; data: ActiveLogoData | null }> | null = null;
+let sharedInFlightPromise: Promise<ResolvedBrandingResult> | null = null;
 let lastResolvedLogoAt = 0;
 
-const readCachedLogo = (): { url: string; data: ActiveLogoData | null } => {
+const readCachedLogo = (): ResolvedBrandingResult => {
   if (typeof window !== 'undefined') {
     try {
       const cached = localStorage.getItem(LOGO_CACHE_KEY);
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (!isCachedScheduleExpired(parsed)) {
-          const rawUrl = parsed?.secure_url || parsed?.url || parsed?.image_url;
-          if (rawUrl) return { url: rawUrl, data: parsed };
-        }
+        // Support both unified cache { logo, wordmark } and legacy single-object cache
+        const logoCandidate = parsed?.logo !== undefined ? parsed.logo : parsed;
+        const wordmarkCandidate = parsed?.wordmark || null;
+
+        const validLogo = extractValidAsset(logoCandidate);
+        const validWordmark = extractValidAsset(wordmarkCandidate);
+
+        return {
+          url: validLogo?.secure_url || DEFAULT_LOGO,
+          data: validLogo,
+          wordmarkUrl: validWordmark?.secure_url || null,
+          wordmarkData: validWordmark,
+        };
       }
     } catch (_) {}
   }
-  return { url: DEFAULT_LOGO, data: null };
+  return { url: DEFAULT_LOGO, data: null, wordmarkUrl: null, wordmarkData: null };
 };
 
-const fetchSharedActiveLogo = async (force = false): Promise<{ url: string; data: ActiveLogoData | null }> => {
+const fetchSharedActiveLogo = async (force = false): Promise<ResolvedBrandingResult> => {
   const now = Date.now();
   if (!force && lastResolvedLogoAt > 0 && now - lastResolvedLogoAt < LOGO_CACHE_TTL_MS) {
     return readCachedLogo();
@@ -69,24 +94,35 @@ const fetchSharedActiveLogo = async (force = false): Promise<{ url: string; data
     return sharedInFlightPromise;
   }
 
-  const run = async () => {
+  const run = async (): Promise<ResolvedBrandingResult> => {
     try {
       const res = await brandingApi.getActiveLogo();
       lastResolvedLogoAt = Date.now();
-      if (res?.data?.success && res.data.data && res.data.data.isActive === true && !res.data.data.isDefault) {
-        const item = res.data.data;
-        const rawUrl = item.secure_url || item.url || item.cloudinary_secure_url || item.image_url;
-        if (rawUrl) {
-          if (typeof window !== 'undefined') {
-            localStorage.setItem(LOGO_CACHE_KEY, JSON.stringify(item));
+
+      if (res?.data?.success) {
+        const validLogo = extractValidAsset(res.data.data);
+        const validWordmark = extractValidAsset(res.data.wordmark);
+
+        if (typeof window !== 'undefined') {
+          if (validLogo || validWordmark) {
+            localStorage.setItem(
+              LOGO_CACHE_KEY,
+              JSON.stringify({ logo: validLogo, wordmark: validWordmark })
+            );
+          } else {
+            localStorage.removeItem(LOGO_CACHE_KEY);
           }
-          return { url: rawUrl, data: item };
         }
+
+        return {
+          url: validLogo?.secure_url || DEFAULT_LOGO,
+          data: validLogo,
+          wordmarkUrl: validWordmark?.secure_url || null,
+          wordmarkData: validWordmark,
+        };
       }
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem(LOGO_CACHE_KEY);
-      }
-      return { url: DEFAULT_LOGO, data: null };
+
+      return readCachedLogo();
     } catch (_) {
       return readCachedLogo();
     } finally {
@@ -99,14 +135,12 @@ const fetchSharedActiveLogo = async (force = false): Promise<{ url: string; data
 };
 
 export const useActiveLogo = () => {
-  const [logoUrl, setLogoUrl] = useState<string>(() => readCachedLogo().url);
-  const [logoData, setLogoData] = useState<ActiveLogoData | null>(() => readCachedLogo().data);
+  const [branding, setBranding] = useState<ResolvedBrandingResult>(() => readCachedLogo());
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const fetchLogo = async (force = false) => {
     const result = await fetchSharedActiveLogo(force);
-    setLogoUrl(result.url);
-    setLogoData(result.data);
+    setBranding(result);
     setIsLoading(false);
   };
 
@@ -128,6 +162,12 @@ export const useActiveLogo = () => {
     };
   }, []);
 
-  return { logoUrl, logoData, isLoading, refetchLogo: () => fetchLogo(true) };
+  return {
+    logoUrl: branding.url,
+    logoData: branding.data,
+    wordmarkUrl: branding.wordmarkUrl,
+    wordmarkData: branding.wordmarkData,
+    isLoading,
+    refetchLogo: () => fetchLogo(true),
+  };
 };
-

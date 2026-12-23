@@ -305,6 +305,7 @@ export const settingsApi = {
 // Site Branding & Brand Logo Management APIs
 export interface ScheduledLogoItem {
   id: string;
+  brandSlot?: 'logo' | 'wordmark';
   title: string;
   campaignName?: string;
   url: string;
@@ -336,20 +337,31 @@ export const brandingApi = {
   saveLogoUrl: (payload: { url: string; altText?: string; title?: string }) =>
     api.post('/branding/logo', payload),
   deleteLogo: () => api.delete('/branding/logo'),
+  uploadWordmark: (formData: FormData) =>
+    api.post('/branding/wordmark', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  saveWordmarkUrl: (payload: { url: string; altText?: string; title?: string }) =>
+    api.post('/branding/wordmark', payload),
+  deleteWordmark: () => api.delete('/branding/wordmark'),
   getSchedules: () =>
     api.get<{
       success: boolean;
       nowIso: string;
       activeLogo: any;
       baseLogo: any;
+      activeWordmark?: any;
+      baseWordmark?: any;
       defaultFallback: any;
       schedules: ScheduledLogoItem[];
+      wordmarkSchedules?: ScheduledLogoItem[];
     }>('/branding/schedules'),
   createSchedule: (formData: FormData) =>
     api.post('/branding/schedules', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     }),
   createScheduleUrl: (payload: {
+    slot?: 'logo' | 'wordmark';
     url: string;
     title: string;
     altText?: string;
