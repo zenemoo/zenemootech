@@ -430,15 +430,20 @@ export function normalizeEmailBody(bodyText?: string, bodyHtml?: string): Normal
           return false;
         };
 
-        // Keep dark/brand text colors intact on the light reading sheet, while rescuing
-        // accidental white/near-white text that lacks a dark background container.
+        // Strip any selection-blocking styles & rescue accidental white-on-white text
         const allElements = doc.querySelectorAll('*');
         allElements.forEach((el) => {
           const htmlEl = el as HTMLElement;
-          if (htmlEl.style && htmlEl.style.color) {
-            const lum = parseColorLuminance(htmlEl.style.color);
-            if (lum !== null && lum >= 225 && !hasDarkBackgroundAncestor(el)) {
-              htmlEl.style.color = '#1e293b';
+          if (htmlEl.style) {
+            htmlEl.style.removeProperty('user-select');
+            htmlEl.style.removeProperty('-webkit-user-select');
+            htmlEl.style.removeProperty('-moz-user-select');
+            htmlEl.style.removeProperty('-ms-user-select');
+            if (htmlEl.style.color) {
+              const lum = parseColorLuminance(htmlEl.style.color);
+              if (lum !== null && lum >= 225 && !hasDarkBackgroundAncestor(el)) {
+                htmlEl.style.color = '#1e293b';
+              }
             }
           }
           if (el.hasAttribute('color')) {

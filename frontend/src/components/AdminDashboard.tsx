@@ -8560,8 +8560,9 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                 {/* Render Decrypted HTML Body */}
                 <div className="space-y-2">
                   <div className="text-xs font-mono text-slate-400 font-bold">Decrypted Body Content:</div>
-                  <div className="p-6 rounded-2xl bg-white/[0.03] border border-white/10 text-slate-200 font-sans text-sm leading-relaxed whitespace-pre-wrap max-h-80 overflow-y-auto">
+                  <div className="p-6 rounded-2xl bg-white/[0.03] border border-white/10 text-slate-200 font-sans text-sm leading-relaxed whitespace-pre-wrap max-h-80 overflow-y-auto select-text cursor-text selection:bg-cyan-500/30 selection:text-white">
                     <div
+                      className="select-text cursor-text"
                       dangerouslySetInnerHTML={{
                         __html: DOMPurify.sanitize(selectedEmailDetail.html || '', {
                           USE_PROFILES: { html: true },

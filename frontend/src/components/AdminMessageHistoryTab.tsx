@@ -1565,10 +1565,10 @@ export const AdminMessageHistoryTab: React.FC<AdminMessageHistoryTabProps> = ({
                   </pre>
                 ) : (
                   /* Sanitized Rendered HTML Block */
-                  <div className="p-5 sm:p-6 rounded-2xl bg-[#0c0e17] border border-white/10 text-slate-200 font-sans text-sm leading-relaxed max-h-96 overflow-y-auto shadow-inner">
+                  <div className="p-5 sm:p-6 rounded-2xl bg-[#0c0e17] border border-white/10 text-slate-200 font-sans text-sm leading-relaxed max-h-96 overflow-y-auto shadow-inner select-text cursor-text selection:bg-cyan-500/30 selection:text-white">
                     {selectedDetail?.html ? (
                       <div
-                        className="email-render-container prose prose-invert max-w-none text-slate-200 break-words"
+                        className="email-render-container prose prose-invert max-w-none text-slate-200 break-words select-text cursor-text"
                         dangerouslySetInnerHTML={{
                           __html: DOMPurify.sanitize(selectedDetail.html, {
                             USE_PROFILES: { html: true },

@@ -110,18 +110,30 @@ export interface EmailMessageRecord {
 }
 
 const EMAIL_RENDERER_STYLES = `
+  .zenemoo-email-renderer,
+  .zenemoo-email-renderer * {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+  }
   .zenemoo-email-renderer {
     color: #1e293b;
     background-color: #ffffff;
     overflow-wrap: anywhere;
     word-break: break-word;
     max-width: 100%;
+    cursor: text;
+  }
+  .zenemoo-email-renderer::selection,
+  .zenemoo-email-renderer *::selection {
+    background-color: #bae6fd !important;
+    color: #0f172a !important;
   }
   .zenemoo-email-renderer a {
     color: #0284c7;
     text-decoration: underline;
     overflow-wrap: anywhere;
     word-break: break-all;
+    cursor: pointer;
   }
   .zenemoo-email-renderer blockquote {
     border-left: 3px solid #0891b2;
@@ -1023,6 +1035,20 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2000);
     addToast('Copied', 'Email text copied to clipboard', 'success');
+  };
+
+  const handleEmailBodyKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Scope Ctrl+A / Cmd+A to the email content box rather than selecting the entire Admin dashboard
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      const selection = window.getSelection();
+      if (selection) {
+        const range = document.createRange();
+        range.selectNodeContents(e.currentTarget);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    }
   };
 
   const handlePrintEmail = () => {
@@ -2027,14 +2053,18 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
                       <p>Loading complete email content...</p>
                     </div>
                   ) : (
-                    <div className="rounded-xl sm:rounded-2xl bg-white text-slate-800 border border-slate-200/80 shadow-md p-4 sm:p-6 min-h-[260px]">
+                    <div
+                      tabIndex={0}
+                      onKeyDown={handleEmailBodyKeyDown}
+                      className="rounded-xl sm:rounded-2xl bg-white text-slate-800 border border-slate-200/80 shadow-md p-4 sm:p-6 min-h-[260px] select-text cursor-text selection:bg-sky-200 selection:text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                    >
                       {normalizedEmailData?.isHtml && normalizedEmailData.sanitizedHtml ? (
                         <div
-                          className="zenemoo-email-renderer max-w-full overflow-x-auto text-sm leading-relaxed"
+                          className="zenemoo-email-renderer max-w-full overflow-x-auto text-sm leading-relaxed select-text cursor-text"
                           dangerouslySetInnerHTML={{ __html: normalizedEmailData.sanitizedHtml }}
                         />
                       ) : (
-                        <div className="whitespace-pre-wrap font-sans text-slate-800 text-sm leading-relaxed [overflow-wrap:anywhere] [word-break:break-word]">
+                        <div className="whitespace-pre-wrap font-sans text-slate-800 text-sm leading-relaxed [overflow-wrap:anywhere] [word-break:break-word] select-text cursor-text selection:bg-sky-200 selection:text-slate-900">
                           {normalizedEmailData?.plainText || selectedEmailDetail.snippet}
                         </div>
                       )}
@@ -2244,14 +2274,18 @@ export const AdminEmailInboxTab: React.FC<AdminEmailInboxTabProps> = ({
             {/* FULL EMAIL SCROLLABLE BODY */}
             <div className="flex-1 p-4 sm:p-8 overflow-y-auto bg-[#080c16]/40 font-sans leading-relaxed">
               <style>{EMAIL_RENDERER_STYLES}</style>
-              <div className="max-w-4xl mx-auto w-full rounded-2xl bg-white text-slate-800 border border-slate-200/80 shadow-xl p-5 sm:p-8">
+              <div
+                tabIndex={0}
+                onKeyDown={handleEmailBodyKeyDown}
+                className="max-w-4xl mx-auto w-full rounded-2xl bg-white text-slate-800 border border-slate-200/80 shadow-xl p-5 sm:p-8 select-text cursor-text selection:bg-sky-200 selection:text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+              >
                 {normalizedEmailData?.isHtml && normalizedEmailData.sanitizedHtml ? (
                   <div
-                    className="zenemoo-email-renderer w-full overflow-x-auto text-sm sm:text-base leading-relaxed"
+                    className="zenemoo-email-renderer w-full overflow-x-auto text-sm sm:text-base leading-relaxed select-text cursor-text"
                     dangerouslySetInnerHTML={{ __html: normalizedEmailData.sanitizedHtml }}
                   />
                 ) : (
-                  <div className="w-full whitespace-pre-wrap font-sans text-slate-800 text-sm sm:text-base leading-relaxed [overflow-wrap:anywhere] [word-break:break-word]">
+                  <div className="w-full whitespace-pre-wrap font-sans text-slate-800 text-sm sm:text-base leading-relaxed [overflow-wrap:anywhere] [word-break:break-word] select-text cursor-text selection:bg-sky-200 selection:text-slate-900">
                     {normalizedEmailData?.plainText || selectedEmailDetail.snippet}
                   </div>
                 )}
