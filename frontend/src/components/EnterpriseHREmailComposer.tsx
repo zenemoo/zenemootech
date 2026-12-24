@@ -353,9 +353,9 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
 
-  // 5. Signature State
+  // 5. Signature State (off by default — user can toggle Auto or click + Insert Signature manually)
   const [selectedSignatureId, setSelectedSignatureId] = useState<string>('support');
-  const [autoAttachSignature, setAutoAttachSignature] = useState<boolean>(true);
+  const [autoAttachSignature, setAutoAttachSignature] = useState<boolean>(false);
   const [templateCompanyName, setTemplateCompanyName] = useState<string>('');
 
   // 6. UI Modals

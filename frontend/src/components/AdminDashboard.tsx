@@ -1144,7 +1144,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const [opportunitiesList, setOpportunitiesList] = useState<OpportunityProgram[]>([]);
   const [oppPageItems, setOppPageItems] = useState<OpportunityProgram[]>([]);
   const [oppCurrentPage, setOppCurrentPage] = useState(1);
-  const [oppPageSize, setOppPageSize] = useState(3);
+  const [oppPageSize, setOppPageSize] = useState(6);
   const [oppTotalCount, setOppTotalCount] = useState(0);
   const [oppActiveCount, setOppActiveCount] = useState(0);
   const [oppPosterCount, setOppPosterCount] = useState(0);
@@ -6952,7 +6952,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
               </div>
             )}
 
-            {/* Server-Side Low-Egress Pagination Bar (Default 3 / page) */}
+            {/* Server-Side Low-Egress Pagination Bar (Default 6 / page) */}
             {oppFilteredTotal > 0 && (
               <div className="glass-panel p-4 sm:p-5 rounded-2xl border border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 font-mono text-xs">
                 <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 w-full md:w-auto">

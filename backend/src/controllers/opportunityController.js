@@ -165,7 +165,7 @@ export const getAdminOpportunities = async (req, res) => {
 
     if (isPaginated) {
       const pageNum = Math.max(1, parseInt(page, 10) || 1);
-      const limitNum = Math.max(1, Math.min(50, parseInt(pageSize || limit, 10) || 3));
+      const limitNum = Math.max(1, Math.min(50, parseInt(pageSize || limit, 10) || 6));
       const from = (pageNum - 1) * limitNum;
       const to = from + limitNum - 1;
 

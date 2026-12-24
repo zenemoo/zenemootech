@@ -378,7 +378,7 @@ export const getPaginatedOpportunitiesForAdmin = async (params: {
   status?: string;
 } = {}): Promise<PaginatedAdminOpportunitiesResult> => {
   const page = Math.max(1, params.page || 1);
-  const pageSize = Math.max(1, params.pageSize || 3);
+  const pageSize = Math.max(1, params.pageSize || 6);
 
   try {
     const res = await opportunityApi.getAllAdmin({
