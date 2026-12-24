@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 dotenv.config();
 
@@ -106,7 +107,7 @@ export const addEmailAddress = async (req, res, next) => {
     const domain = cleanEmail.split('@')[1] || 'zenemoo.in';
 
     const newRecord = {
-      id: `addr_${Date.now()}`,
+      id: crypto.randomUUID(),
       display_name: String(display_name).trim(),
       email: cleanEmail,
       domain,
@@ -160,17 +161,32 @@ export const deleteEmailAddress = async (req, res, next) => {
       });
     }
 
-    const target = String(req.params.id || '').trim().toLowerCase();
+    const rawTarget = String(req.params.id || '').trim();
+    const target = rawTarget.toLowerCase();
     if (!target) {
       return res.status(400).json({ success: false, message: 'Address identifier is required.' });
     }
 
     if (supabase) {
       const isEmailTarget = target.includes('@');
-      const query = supabase.from('zenemoo_email_addresses').delete();
-      const { error } = isEmailTarget ? await query.eq('email', target) : await query.eq('id', req.params.id);
-      if (error) {
-        return res.status(500).json({ success: false, message: error.message || 'Failed to delete sender email.' });
+      const isUuidTarget = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawTarget);
+      if (isEmailTarget || isUuidTarget) {
+        const query = supabase.from('zenemoo_email_addresses').delete();
+        const { error } = isEmailTarget ? await query.eq('email', target) : await query.eq('id', rawTarget);
+        if (error) {
+          return res.status(500).json({ success: false, message: error.message || 'Failed to delete sender email.' });
+        }
+      } else {
+        const matchedMem = inMemoryAddresses.find((a) => String(a.id).toLowerCase() === target);
+        if (matchedMem?.email) {
+          const { error } = await supabase
+            .from('zenemoo_email_addresses')
+            .delete()
+            .eq('email', String(matchedMem.email).toLowerCase());
+          if (error) {
+            return res.status(500).json({ success: false, message: error.message || 'Failed to delete sender email.' });
+          }
+        }
       }
     }
 
