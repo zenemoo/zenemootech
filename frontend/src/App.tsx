@@ -470,9 +470,28 @@ function AppInner() {
           : hash.replace('#team/', '').replace(/^\//, '');
         setSelectedTeamSlug(slug || '');
         matchedRoute = 'team-profile';
-      } else if (path === '/privacy' || hash === '#privacy' || hash === '#privacy-policy') {
+      } else if (
+        path === '/privacy' ||
+        path === '/privacy/' ||
+        hash === '#privacy' ||
+        hash === '#/privacy' ||
+        hash === '#privacy-policy'
+      ) {
+        if (path !== '/privacy' || hash) {
+          window.history.replaceState(null, '', '/privacy');
+        }
         matchedRoute = 'privacy';
-      } else if (path === '/terms' || hash === '#terms' || hash === '#terms-and-conditions' || hash === '#terms-conditions') {
+      } else if (
+        path === '/terms' ||
+        path === '/terms/' ||
+        hash === '#terms' ||
+        hash === '#/terms' ||
+        hash === '#terms-and-conditions' ||
+        hash === '#terms-conditions'
+      ) {
+        if (path !== '/terms' || hash) {
+          window.history.replaceState(null, '', '/terms');
+        }
         matchedRoute = 'terms';
       } else if (path === '/unsubscribe' || path === '/unsubscribe/' || hash === '#unsubscribe' || hash === '#/unsubscribe') {
         matchedRoute = 'unsubscribe';

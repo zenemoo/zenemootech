@@ -6,8 +6,8 @@
 
 const LOGO_URL = 'https://www.zenemoo.in/assets/logo.png';
 const WEBSITE_URL = 'https://www.zenemoo.in';
-const PRIVACY_URL = 'https://www.zenemoo.in/#privacy';
-const TERMS_URL = 'https://www.zenemoo.in/#terms';
+const PRIVACY_URL = 'https://www.zenemoo.in/privacy';
+const TERMS_URL = 'https://www.zenemoo.in/terms';
 const CONTACT_EMAIL = 'contact@zenemoo.in';
 
 // Official Zenemoo Social Media Profile Links

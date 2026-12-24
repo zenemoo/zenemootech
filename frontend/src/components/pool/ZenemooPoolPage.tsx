@@ -1860,10 +1860,10 @@ export const ZenemooPoolPage: React.FC<ZenemooPoolPageProps> = ({
               <a href="/#contact" className="hover:text-cyan-400 transition-colors">
                 Contact
               </a>
-              <a href="/#terms" className="hover:text-cyan-400 transition-colors">
+              <a href="/terms" className="hover:text-cyan-400 transition-colors">
                 Terms &amp; Conditions
               </a>
-              <a href="/#privacy" className="hover:text-cyan-400 transition-colors">
+              <a href="/privacy" className="hover:text-cyan-400 transition-colors">
                 Privacy Policy
               </a>
             </div>

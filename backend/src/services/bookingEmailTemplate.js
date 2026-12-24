@@ -6,8 +6,8 @@
 const LOGO_URL = 'https://www.zenemoo.in/assets/logo.png';
 const ADMIN_DASHBOARD_URL = 'https://www.zenemoo.in/#portal/9KqvA2Nz8';
 const WEBSITE_URL = 'https://www.zenemoo.in';
-const PRIVACY_URL = 'https://www.zenemoo.in/#privacy';
-const TERMS_URL = 'https://www.zenemoo.in/#terms';
+const PRIVACY_URL = 'https://www.zenemoo.in/privacy';
+const TERMS_URL = 'https://www.zenemoo.in/terms';
 
 // Official Zenemoo Social Media Profile Links
 const SOCIAL_LINKEDIN = 'https://www.linkedin.com/company/zenemoo/';

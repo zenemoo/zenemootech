@@ -39,7 +39,7 @@ export const buildImageObjectSchema = (options: ImageObjectSchemaOptions) => {
       'name': options.creator || 'Zenemoo',
     },
     'copyrightNotice': options.copyrightNotice || '© Zenemoo',
-    'license': options.license || 'https://www.zenemoo.in/#terms',
+    'license': options.license || 'https://www.zenemoo.in/terms',
     'acquireLicensePage': options.acquireLicensePage || 'https://www.zenemoo.in/#contact',
     'representativeOfPage': options.representativeOfPage ?? false,
   };

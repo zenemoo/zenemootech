@@ -452,8 +452,8 @@ export const generateApplicationConfirmationHtml = (appData = {}) => {
 
               <!-- Links -->
               <div style="font-size:11px; font-family:monospace; color:#64748b; margin-bottom:10px;">
-                <a href="https://www.zenemoo.in/#privacy" target="_blank" style="color:#0284c7; text-decoration:none;">Privacy Policy</a> &bull; 
-                <a href="https://www.zenemoo.in/#terms" target="_blank" style="color:#0284c7; text-decoration:none;">Terms &amp; Conditions</a> &bull; 
+                <a href="https://www.zenemoo.in/privacy" target="_blank" style="color:#0284c7; text-decoration:none;">Privacy Policy</a> &bull; 
+                <a href="https://www.zenemoo.in/terms" target="_blank" style="color:#0284c7; text-decoration:none;">Terms &amp; Conditions</a> &bull; 
                 <a href="https://www.zenemoo.in" target="_blank" style="color:#0284c7; text-decoration:none;">Official Site</a>
               </div>
 

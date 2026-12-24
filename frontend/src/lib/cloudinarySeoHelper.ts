@@ -74,7 +74,7 @@ export const generateImageSeoMetadata = (
     'caption': caption,
     'creditText': 'Zenemoo Data Solutions',
     'copyrightNotice': '© Zenemoo',
-    'license': 'https://www.zenemoo.in/#terms',
+    'license': 'https://www.zenemoo.in/terms',
     'acquireLicensePage': 'https://www.zenemoo.in/#contact',
   };
 

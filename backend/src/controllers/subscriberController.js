@@ -1,5 +1,130 @@
 import { supabase } from '../config/supabase.js';
 import { supabaseService } from '../services/supabaseService.js';
+import { googleAppsScriptService } from '../services/googleAppsScriptService.js';
+import { invalidatePeopleDirectoryCache } from './peopleDirectoryController.js';
+
+const GOOGLE_GROUP_CACHE_TTL_MS = 5 * 60 * 1000;
+let googleGroupMemberCache = {
+  fetchedAt: 0,
+  emailSet: new Set(),
+};
+
+const sanitizePostgrestExact = (val) => String(val || '').replace(/[,()]/g, '').trim();
+
+const headExistsInTable = async (queryBuilder) => {
+  try {
+    const res = await queryBuilder;
+    if (res?.error) return false;
+    return Number(res?.count || 0) > 0;
+  } catch (_) {
+    return false;
+  }
+};
+
+/**
+ * Low-egress Google Group membership lookup using 5-minute in-memory Set cache + 3.5s timeout
+ */
+const isEmailInGoogleGroupCached = async (cleanEmail) => {
+  const hasGroupUrl = Boolean(process.env.GOOGLE_GROUP_APPS_SCRIPT_URL || googleAppsScriptService.isConfigured());
+  if (!hasGroupUrl) return false;
+
+  const now = Date.now();
+  if (googleGroupMemberCache.emailSet.size > 0 && now - googleGroupMemberCache.fetchedAt < GOOGLE_GROUP_CACHE_TTL_MS) {
+    return googleGroupMemberCache.emailSet.has(cleanEmail);
+  }
+
+  try {
+    const targetGroupEmail = process.env.GOOGLE_GROUP_EMAIL || 'zenemoocommunity@googlegroups.com';
+    const result = await Promise.race([
+      googleAppsScriptService.getGoogleGroupMembers(targetGroupEmail, false),
+      new Promise((resolve) => setTimeout(() => resolve(null), 3500)),
+    ]);
+
+    if (result?.success && Array.isArray(result.members)) {
+      const nextSet = new Set(
+        result.members
+          .map((m) => String(typeof m === 'string' ? m : m?.email || '').trim().toLowerCase())
+          .filter(Boolean)
+      );
+      googleGroupMemberCache = { fetchedAt: now, emailSet: nextSet };
+      return nextSet.has(cleanEmail);
+    }
+  } catch (err) {
+    console.warn('Google Group unsubscribe lookup note:', err?.message || err);
+  }
+
+  return googleGroupMemberCache.emailSet.has(cleanEmail);
+};
+
+/**
+ * Zero-row-egress existence check across approved People Directory tables & Google Group
+ */
+const findEmailInApprovedDirectorySources = async (cleanEmail) => {
+  if (!supabase) return [];
+
+  const safeExact = sanitizePostgrestExact(cleanEmail);
+  const [inTalentNetwork, inTalentTeam, inOpportunityApps, inContacts] = await Promise.all([
+    headExistsInTable(
+      supabase.from('talent_registrations').select('id', { count: 'exact', head: true }).ilike('email', cleanEmail).limit(1)
+    ),
+    headExistsInTable(
+      supabase
+        .from('talent_team_members')
+        .select('id', { count: 'exact', head: true })
+        .is('deleted_at', null)
+        .ilike('email', cleanEmail)
+        .limit(1)
+    ),
+    headExistsInTable(
+      supabase
+        .from('opportunity_applications')
+        .select('id', { count: 'exact', head: true })
+        .or(`applicant_email.ilike.${safeExact},referrer_email.ilike.${safeExact}`)
+        .limit(1)
+    ),
+    headExistsInTable(
+      supabase.from('contacts').select('id', { count: 'exact', head: true }).ilike('email', cleanEmail).limit(1)
+    ),
+  ]);
+
+  const matchedSources = [];
+  if (inTalentNetwork) matchedSources.push('talent_network');
+  if (inTalentTeam) matchedSources.push('talent_team');
+  if (inOpportunityApps) matchedSources.push('opportunity_applications');
+  if (inContacts) matchedSources.push('contacts');
+
+  // Only hit Google Apps Script if none of the 4 Supabase tables matched
+  if (matchedSources.length === 0) {
+    const inGoogleGroup = await isEmailInGoogleGroupCached(cleanEmail);
+    if (inGoogleGroup) matchedSources.push('google_group');
+  }
+
+  return matchedSources;
+};
+
+/**
+ * Non-fatal upsert into contact_suppressions so People Directory also reflects Do Not Contact status
+ */
+const recordUnsubscribeSuppression = async (cleanEmail, matchedSources) => {
+  if (!supabase || !cleanEmail) return;
+  try {
+    await supabase.from('contact_suppressions').upsert(
+      [
+        {
+          email: cleanEmail,
+          reason: 'Unsubscribed via /unsubscribe portal',
+          removed_sources: matchedSources,
+          suppressed_by: 'public_unsubscribe',
+          updated_at: new Date().toISOString(),
+        },
+      ],
+      { onConflict: 'email' }
+    );
+    invalidatePeopleDirectoryCache();
+  } catch (_) {
+    // Non-fatal if contact_suppressions table is not created yet
+  }
+};
 
 export const subscribeNewsletter = async (req, res, next) => {
   try {
@@ -187,13 +312,13 @@ export const unsubscribeNewsletter = async (req, res) => {
       });
     }
 
-    // Step 2 — Targeted single lookup in public.subscribers table (Zero full-table scan)
+    // Step 2 — Targeted single lookup in public.subscribers table (minimal columns, zero full-table scan)
     let existingRecord = null;
     if (supabase) {
       try {
         const { data: matched } = await supabase
           .from('subscribers')
-          .select('*')
+          .select('id, email, status, subscribed_at, unsubscribed_at')
           .ilike('email', cleanEmail)
           .maybeSingle();
         existingRecord = matched;
@@ -202,16 +327,65 @@ export const unsubscribeNewsletter = async (req, res) => {
       }
     }
 
-    // Step 5 — If email does NOT exist in subscribers
+    const nowIso = new Date().toISOString();
+
+    // Step 3 — If email is NOT in subscribers, check approved People Directory sources (head:true / zero row egress)
     if (!existingRecord) {
-      return res.status(404).json({
-        success: false,
-        code: 'NOT_SUBSCRIBED',
-        message: "You're not subscribed to Zenemoo Dispatch.",
+      const matchedSources = await findEmailInApprovedDirectorySources(cleanEmail);
+
+      if (matchedSources.length === 0) {
+        return res.status(404).json({
+          success: false,
+          code: 'NOT_SUBSCRIBED',
+          message: "You're not subscribed to Zenemoo Dispatch.",
+        });
+      }
+
+      // Found in People Directory / Google Group -> insert labeled as unsubscribed in subscribers + mark suppressed
+      let createdRecord = null;
+      try {
+        createdRecord = await supabaseService.insert('subscribers', {
+          email: cleanEmail,
+          status: 'unsubscribed',
+          subscribed_at: nowIso,
+          unsubscribed_at: nowIso,
+        });
+      } catch (insertErr) {
+        if (
+          insertErr.message?.includes('duplicate key') ||
+          insertErr.code === '23505' ||
+          insertErr.message?.includes('subscribers_email_key')
+        ) {
+          const { data: raceRow } = await supabase
+            .from('subscribers')
+            .select('id, email, status, subscribed_at, unsubscribed_at')
+            .ilike('email', cleanEmail)
+            .maybeSingle();
+          if (raceRow) {
+            createdRecord = await supabaseService.update('subscribers', raceRow.id, {
+              status: 'unsubscribed',
+              unsubscribed_at: nowIso,
+            });
+          }
+        } else {
+          throw insertErr;
+        }
+      }
+
+      await recordUnsubscribeSuppression(cleanEmail, matchedSources);
+      console.log(`🔕 [UNSUBSCRIBE - DIRECTORY] ${cleanEmail} found in [${matchedSources.join(', ')}] -> labeled unsubscribed at ${nowIso}`);
+
+      return res.status(200).json({
+        success: true,
+        code: 'UNSUBSCRIBE_SUCCESS',
+        message: 'Successfully unsubscribed',
+        email: cleanEmail,
+        matchedSources,
+        data: createdRecord || { email: cleanEmail, status: 'unsubscribed', unsubscribed_at: nowIso },
       });
     }
 
-    // Step 6 — If email exists but is ALREADY unsubscribed
+    // Step 4 — If email exists in subscribers and is ALREADY unsubscribed
     if (existingRecord.status === 'unsubscribed') {
       return res.status(200).json({
         success: true,
@@ -222,13 +396,12 @@ export const unsubscribeNewsletter = async (req, res) => {
       });
     }
 
-    // Step 4 — If email EXISTS and is Active (status !== 'unsubscribed')
-    // DO NOT INSERT A NEW ROW. Update existing row: status = 'unsubscribed', unsubscribed_at = current timestamp
-    const nowIso = new Date().toISOString();
+    // Step 5 — If email EXISTS in subscribers and is Active: update existing row + sync suppression
     const updatedRecord = await supabaseService.update('subscribers', existingRecord.id, {
       status: 'unsubscribed',
       unsubscribed_at: nowIso,
     });
+    await recordUnsubscribeSuppression(cleanEmail, ['subscriber']);
 
     console.log(`🔕 [UNSUBSCRIBE] ${cleanEmail} unsubscribed from Zenemoo Dispatch at ${nowIso}`);
 
