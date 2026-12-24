@@ -98,6 +98,13 @@ const LARGE_PAYLOAD_ROUTES = [
   '/api/emails/send',
   '/api/emails/reply',
   '/api/emails/forward',
+  '/api/emails/scheduled',
+  '/email/send',
+  '/email/drafts',
+  '/emails/send',
+  '/emails/reply',
+  '/emails/forward',
+  '/emails/scheduled',
 ];
 
 app.use(

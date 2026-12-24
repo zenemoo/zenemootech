@@ -370,6 +370,19 @@ export const extractAttachmentMetadata = (attachments = []) => {
 };
 
 /**
+ * Extract raw base64 payload from any Data URL (handles blank MIME types and parameters like ;charset=utf-8;)
+ */
+const extractCleanBase64 = (raw) => {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  const base64DataUrlMatch = trimmed.match(/^data:[^,]*;base64,([\s\S]*)$/i);
+  if (base64DataUrlMatch) {
+    return base64DataUrlMatch[1].replace(/\s+/g, '');
+  }
+  return trimmed.replace(/^data:[^,]*,/i, '').trim();
+};
+
+/**
  * Normalize attachments for Nodemailer & Brevo REST API
  */
 export const normalizeAttachments = (attachments = []) => {
@@ -383,7 +396,7 @@ export const normalizeAttachments = (attachments = []) => {
     let content = attachment.content;
 
     if (typeof content === 'string') {
-      const base64Clean = content.replace(/^data:[^;]+;base64,/, '');
+      const base64Clean = extractCleanBase64(content);
       content = Buffer.from(base64Clean, 'base64');
     }
 
@@ -481,7 +494,7 @@ const sendViaBrevoRestApi = async ({ requestId, sender, recipients, cc, bcc, sub
     payload.attachment = attachments.map((att) => {
       let contentBase64 = '';
       if (typeof att.content === 'string') {
-        contentBase64 = att.content.replace(/^data:[^;]+;base64,/, '');
+        contentBase64 = extractCleanBase64(att.content);
       } else if (Buffer.isBuffer(att.content)) {
         contentBase64 = att.content.toString('base64');
       }
@@ -504,7 +517,13 @@ const sendViaBrevoRestApi = async ({ requestId, sender, recipients, cc, bcc, sub
   });
 
   const elapsedTimeMs = Date.now() - startTime;
-  const resData = await response.json();
+  const rawResponseText = await response.text();
+  let resData = {};
+  try {
+    resData = rawResponseText ? JSON.parse(rawResponseText) : {};
+  } catch {
+    resData = { message: rawResponseText ? rawResponseText.slice(0, 300) : `HTTP ${response.status}` };
+  }
   const brevoRequestId = response.headers.get('x-request-id') || response.headers.get('request-id') || null;
 
   if (!response.ok) {

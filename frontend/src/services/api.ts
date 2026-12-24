@@ -577,7 +577,7 @@ export const adminHrAiApi = {
 
 // Zenemoo Brevo Email Engine APIs
 export const emailApi = {
-  send: (data: any) => api.post('/email/send', data, { timeout: 30000 }),
+  send: (data: any) => api.post('/email/send', data, { timeout: 90000 }),
   getHistory: (
     params?: {
       page?: number;
@@ -871,10 +871,10 @@ export const emailInboxApi = {
       to: payload.to || payload.recipients,
     };
     try {
-      return await api.post('/emails/send', requestData);
+      return await api.post('/emails/send', requestData, { timeout: 90000 });
     } catch (err: any) {
       if (err.response && (err.response.status === 404 || err.response.status === 405)) {
-        return await api.post('/email/send', requestData);
+        return await api.post('/email/send', requestData, { timeout: 90000 });
       }
       throw err;
     }
@@ -1013,8 +1013,8 @@ export const talentRegistrationApi = {
 export const scheduledEmailApi = {
   getScheduled: (params?: { status?: string; page?: number; pageSize?: number; limit?: number }) => api.get('/emails/scheduled', { params }),
   getScheduledById: (id: string) => api.get(`/emails/scheduled/${id}`),
-  createScheduled: (data: any) => api.post('/emails/scheduled', data),
-  updateScheduled: (id: string, data: any) => api.patch(`/emails/scheduled/${id}`, data),
+  createScheduled: (data: any) => api.post('/emails/scheduled', data, { timeout: 90000 }),
+  updateScheduled: (id: string, data: any) => api.patch(`/emails/scheduled/${id}`, data, { timeout: 90000 }),
   cancelScheduled: (id: string) => api.post(`/emails/scheduled/${id}/cancel`),
   retryScheduled: (id: string, data?: any) => api.post(`/emails/scheduled/${id}/retry`, data),
 };

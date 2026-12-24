@@ -34,6 +34,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { emailApi, emailInboxApi, scheduledEmailApi } from '../services/api';
+import { UndoSendCountdownModal, UndoSendExecuteResult } from './UndoSendCountdownModal';
 import {
   CompanySenderRecord,
   FALLBACK_COMPANY_SENDERS,
@@ -476,6 +477,17 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
   const [forwardOriginalAttachments, setForwardOriginalAttachmentsState] = useState<boolean>(true);
   const [isSending, setIsSending] = useState<boolean>(false);
   const [errorMsg, setErrorMsgState] = useState<string | null>(null);
+  const [pendingUndoSend, setPendingUndoSend] = useState<{
+    prepared: {
+      cleanTo: string[];
+      cleanCc: string[];
+      cleanBcc: string[];
+      userPlainText: string;
+      fullHtml: string;
+      readablePlainText: string;
+      finalAttachments: AttachmentFileItem[];
+    };
+  } | null>(null);
 
   // Schedule Send / Reply State
   const [isScheduleOpen, setIsScheduleOpen] = useState<boolean>(false);
@@ -1246,9 +1258,24 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
     }
   };
 
-  const handleSend = async () => {
+  const handleSend = () => {
     const prepared = validateAndBuildMessage();
     if (!prepared) return;
+
+    const isStillUploading = prepared.finalAttachments.some((att) => att.status === 'uploading');
+    if (isStillUploading) {
+      setErrorMsg('Please wait for all attachments to finish loading before sending.');
+      return;
+    }
+
+    setPendingUndoSend({ prepared });
+  };
+
+  const executePendingInboxSend = async (): Promise<UndoSendExecuteResult> => {
+    const prepared = pendingUndoSend?.prepared;
+    if (!prepared) {
+      return { success: false, errorMessage: 'Missing prepared email message.' };
+    }
 
     setIsSending(true);
 
@@ -1348,13 +1375,6 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
       }
 
       if (response.data?.success) {
-        const modeLabel = effectiveMode === 'forward' ? 'forward' : effectiveMode === 'replyAll' ? 'reply all' : 'reply';
-        addToast(
-          'Email Sent',
-          `✓ Email ${modeLabel} sent successfully via Brevo.`,
-          'success'
-        );
-
         const createdRecord: EmailMessageRecord = {
           id: String(response.data.entry?.id || response.data.messageId || `sent_${Date.now()}`),
           message_id: response.data.messageId || `msg_sent_${Date.now()}`,
@@ -1393,13 +1413,20 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
         } catch (_) {}
 
         onSendSuccess(createdRecord);
-        onClose();
+        return { success: true };
       } else {
-        setErrorMsg(response.data?.message || '✕ Failed to send email via Brevo.');
+        const errMessage = response.data?.message || response.data?.error || '✕ Failed to send email via Brevo.';
+        setErrorMsg(errMessage);
+        return { success: false, errorMessage: errMessage };
       }
     } catch (err: any) {
-      const serverMsg = err.response?.data?.message || err.message || '✕ Network error while sending email.';
+      const serverMsg =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        err.message ||
+        '✕ Network error while sending email.';
       setErrorMsg(serverMsg);
+      return { success: false, errorMessage: serverMsg };
     } finally {
       setIsSending(false);
     }
@@ -2096,6 +2123,48 @@ export const EmailComposeModal: React.FC<EmailComposeModalProps> = ({
           </div>
         </div>
       )}
+
+      {/* 3-SECOND UNDO SEND COUNTDOWN POPUP */}
+      <UndoSendCountdownModal
+        isOpen={Boolean(pendingUndoSend)}
+        durationSeconds={3}
+        recipientSummary={
+          pendingUndoSend
+            ? pendingUndoSend.prepared.cleanTo.length > 1
+              ? `${pendingUndoSend.prepared.cleanTo[0]} (+${pendingUndoSend.prepared.cleanTo.length - 1})`
+              : pendingUndoSend.prepared.cleanTo[0] || ''
+            : ''
+        }
+        subject={subject}
+        attachmentCount={pendingUndoSend?.prepared.finalAttachments.length || 0}
+        actionLabel={
+          effectiveMode === 'forward'
+            ? 'Sending Forward...'
+            : effectiveMode === 'replyAll'
+            ? 'Sending Reply All...'
+            : effectiveMode === 'reply'
+            ? 'Sending Reply...'
+            : 'Sending Message...'
+        }
+        onExecuteSend={executePendingInboxSend}
+        onUndo={() => {
+          setPendingUndoSend(null);
+          addToast('Send Cancelled', '↩ Email send cancelled — back to editing.', 'info');
+        }}
+        onComplete={() => {
+          const modeLabel =
+            effectiveMode === 'forward'
+              ? 'forward'
+              : effectiveMode === 'replyAll'
+              ? 'reply all'
+              : effectiveMode === 'reply'
+              ? 'reply'
+              : 'message';
+          setPendingUndoSend(null);
+          addToast('Email Sent', `✓ Email ${modeLabel} sent successfully via Brevo.`, 'success');
+          onClose();
+        }}
+      />
     </div>
   );
 };

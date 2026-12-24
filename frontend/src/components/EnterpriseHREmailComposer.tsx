@@ -63,6 +63,7 @@ import {
 } from '../utils/timezoneUtils';
 import DOMPurify from 'dompurify';
 import { HtmlEmailBuilderModal } from './HtmlEmailBuilderModal';
+import { UndoSendCountdownModal, UndoSendExecuteResult } from './UndoSendCountdownModal';
 import {
   buildZenemooDesign1SignatureHtml,
   getSignatureForSender as resolveSharedSignaturePreset,
@@ -375,6 +376,21 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
   // 8. Auto-Save Draft State
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
+  const [pendingUndoSend, setPendingUndoSend] = useState<{
+    toList: string[];
+    ccList: string[];
+    bccList: string[];
+    sender: string;
+    subject: string;
+    html: string;
+    attachments: Array<{
+      name: string;
+      filename: string;
+      contentType: string;
+      size: number;
+      content: string;
+    }>;
+  } | null>(null);
 
   // 9. History Log State
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
@@ -585,7 +601,7 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
       setIsScheduleModalOpen(false);
       loadScheduledLogs(1);
     } catch (err: any) {
-      showToast(err.response?.data?.message || err.message || 'Failed to schedule email.', 'error');
+      showToast(err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to schedule email.', 'error');
     } finally {
       setIsSchedulingSubmit(false);
     }
@@ -800,8 +816,10 @@ export const EnterpriseHREmailComposer: React.FC<EnterpriseHREmailComposerProps>
           htmlContent,
           updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         };
-        localStorage.setItem(draftKey, JSON.stringify(draftData));
-        setLastSavedTime(draftData.updatedAt);
+        try {
+          localStorage.setItem(draftKey, JSON.stringify(draftData));
+          setLastSavedTime(draftData.updatedAt);
+        } catch (_) {}
       }
     }, 5000);
     return () => clearTimeout(timer);
@@ -1347,6 +1365,12 @@ ${customPara}
     let currentTotalSize = attachments.reduce((sum, item) => sum + item.size, 0);
 
     for (const file of files) {
+      if (/\.(html?|shtml)$/i.test(file.name)) {
+        showToast(
+          `Note: Brevo blocks raw .html/.htm attachments. Use "HTML Builder" to insert HTML as the email body, or ZIP the file to attach.`,
+          'error'
+        );
+      }
       // Rule 1: Max 10 MB per individual file
       if (file.size > 10 * 1024 * 1024) {
         showToast(`File "${file.name}" (${(file.size / (1024 * 1024)).toFixed(1)} MB) exceeds the maximum 10 MB per file limit.`, 'error');
@@ -1434,7 +1458,7 @@ ${customPara}
     }
   };
 
-  // Send Email Final Submission
+  // Send Email Final Submission (opens 3-second Undo Protection Countdown)
   const handleSendEmail = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -1477,37 +1501,50 @@ ${customPara}
       return;
     }
 
+    const formattedAttachments = attachments
+      .filter((att) => att.status === 'ready' && att.content)
+      .map((att) => ({
+        name: att.name,
+        filename: att.name,
+        contentType: att.type,
+        size: att.size,
+        content: att.content,
+      }));
+
+    setPendingUndoSend({
+      toList: currentTo,
+      ccList: [...ccChips],
+      bccList: [...bccChips],
+      sender: selectedSender,
+      subject,
+      html: currentContent,
+      attachments: formattedAttachments,
+    });
+  };
+
+  const executePendingHrSend = async (): Promise<UndoSendExecuteResult> => {
+    if (!pendingUndoSend) {
+      return { success: false, errorMessage: 'Missing pending email payload.' };
+    }
+
     setIsSending(true);
     try {
-      const formattedAttachments = attachments
-        .filter((att) => att.status === 'ready' && att.content)
-        .map((att) => ({
-          name: att.name,
-          filename: att.name,
-          contentType: att.type,
-          size: att.size,
-          content: att.content,
-        }));
-
       const payload = {
-        sender: selectedSender,
-        recipients: currentTo.join(', '),
-        cc: ccChips.join(', '),
-        bcc: bccChips.join(', '),
-        subject,
-        html: currentContent,
-        attachments: formattedAttachments,
+        sender: pendingUndoSend.sender,
+        recipients: pendingUndoSend.toList.join(', '),
+        cc: pendingUndoSend.ccList.join(', '),
+        bcc: pendingUndoSend.bccList.join(', '),
+        subject: pendingUndoSend.subject,
+        html: pendingUndoSend.html,
+        attachments: pendingUndoSend.attachments,
       };
 
       const res = await emailApi.send(payload);
       if (res.data && res.data.success) {
-        showToast('🚀 Email dispatched successfully with all attachments!', 'success');
-
-        // Record recipients in client-side recent contacts store
         try {
-          currentTo.forEach((em) => recordRecentRecipient(em));
-          ccChips.forEach((em) => recordRecentRecipient(em));
-          bccChips.forEach((em) => recordRecentRecipient(em));
+          pendingUndoSend.toList.forEach((em) => recordRecentRecipient(em));
+          pendingUndoSend.ccList.forEach((em) => recordRecentRecipient(em));
+          pendingUndoSend.bccList.forEach((em) => recordRecentRecipient(em));
         } catch (_) {}
 
         setToChips([]);
@@ -1521,11 +1558,17 @@ ${customPara}
         localStorage.removeItem('zenemoo_hr_email_draft');
         setLastSavedTime(null);
         onEmailSentSuccess();
-      } else {
-        showToast(res.data?.message || 'Email delivery failed.', 'error');
+        return { success: true };
       }
+      return {
+        success: false,
+        errorMessage: res.data?.message || res.data?.error || 'Email delivery failed.',
+      };
     } catch (err: any) {
-      showToast(err.response?.data?.message || err.message || 'Email delivery failed.', 'error');
+      return {
+        success: false,
+        errorMessage: err.response?.data?.message || err.response?.data?.error || err.message || 'Email delivery failed.',
+      };
     } finally {
       setIsSending(false);
     }
@@ -3327,7 +3370,32 @@ ${customPara}
         )}
       />
 
-      {/* 8. PROFESSIONAL FOOTER */}
+      {/* 8. 3-SECOND UNDO SEND COUNTDOWN POPUP */}
+      <UndoSendCountdownModal
+        isOpen={Boolean(pendingUndoSend)}
+        durationSeconds={3}
+        recipientSummary={
+          pendingUndoSend
+            ? pendingUndoSend.toList.length > 1
+              ? `${pendingUndoSend.toList[0]} (+${pendingUndoSend.toList.length - 1})`
+              : pendingUndoSend.toList[0] || ''
+            : ''
+        }
+        subject={pendingUndoSend?.subject || ''}
+        attachmentCount={pendingUndoSend?.attachments.length || 0}
+        actionLabel="Sending Email..."
+        onExecuteSend={executePendingHrSend}
+        onUndo={() => {
+          setPendingUndoSend(null);
+          showToast('↩ Email send cancelled — back to editing.', 'success');
+        }}
+        onComplete={() => {
+          setPendingUndoSend(null);
+          showToast('🚀 Email dispatched successfully!', 'success');
+        }}
+      />
+
+      {/* 9. PROFESSIONAL FOOTER */}
       <div className="border-t border-white/10 pt-4 flex flex-col sm:flex-row items-center justify-between text-[10px] text-slate-500 font-mono gap-2">
         <div>© 2026 Zenemoo Enterprise Email System. All Rights Reserved.</div>
         <div className="flex items-center gap-3">

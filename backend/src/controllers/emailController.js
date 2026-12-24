@@ -289,6 +289,7 @@ export const sendEmail = async (req, res, next) => {
         success: false,
         stage: sendErr.stage || 'SMTP Delivery',
         code: sendErr.code || 'ESMTPFAILED',
+        message: sendErr.message || sendErr.error || 'Brevo SMTP delivery failed',
         error: sendErr.error || sendErr.message || 'Brevo SMTP delivery failed',
         response: sendErr.response,
         responseCode: sendErr.responseCode,
