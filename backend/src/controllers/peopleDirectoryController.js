@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase.js';
+import { queryAllBatched } from '../services/supabaseService.js';
 import { googleAppsScriptService } from '../services/googleAppsScriptService.js';
 import { invoiceD1Service } from '../services/invoiceD1Service.js';
 
@@ -491,8 +492,14 @@ const aggregateTouchpoints = (touchpoints, suppressedEmailSet = new Set()) => {
 
 const fetchSuppressedEmailsSet = async () => {
   if (!supabase) return new Set();
-  const rows = await safeQuery(supabase.from('contact_suppressions').select('email'));
-  return new Set(rows.map((r) => normalizeEmail(r.email)).filter(Boolean));
+  try {
+    const rows = await queryAllBatched((from, to) =>
+      supabase.from('contact_suppressions').select('email').range(from, to)
+    );
+    return new Set(rows.map((r) => normalizeEmail(r.email)).filter(Boolean));
+  } catch (_) {
+    return new Set();
+  }
 };
 
 const fetchFallbackTouchpoints = async ({ searchQuery = '', sourceFilter = 'all' } = {}) => {
@@ -507,36 +514,42 @@ const fetchFallbackTouchpoints = async ({ searchQuery = '', sourceFilter = 'all'
   });
 
   const queries = selectedSources.map((src) => {
-    let q = supabase.from(src.table).select(src.columns);
-    if (src.extraFilter) q = src.extraFilter(q);
+    return queryAllBatched(
+      (from, to) => {
+        let q = supabase.from(src.table).select(src.columns).range(from, to);
+        if (src.extraFilter) q = src.extraFilter(q);
 
-    if (searchActive) {
-      const terms = [];
-      const textTerm = cleanQ;
-      const phoneNeedle = digitsQ.length >= 4 ? digitsQ.slice(-10) : '';
-      for (const col of src.searchCols) {
-        if (textTerm) terms.push(`${col}.ilike.%${textTerm}%`);
-        if (phoneNeedle && col.includes('phone') && phoneNeedle !== textTerm) {
-          terms.push(`${col}.ilike.%${phoneNeedle}%`);
-        }
-      }
-      if (terms.length > 0) q = q.or(terms.join(','));
-    }
-
-    return safeQuery(q).then((rows) => {
-      const mapped = [];
-      for (const row of rows) {
-        if (src.mapRows) {
-          for (const sub of src.mapRows(row)) {
-            if (sub) mapped.push(sub);
+        if (searchActive) {
+          const terms = [];
+          const textTerm = cleanQ;
+          const phoneNeedle = digitsQ.length >= 4 ? digitsQ.slice(-10) : '';
+          for (const col of src.searchCols) {
+            if (textTerm) terms.push(`${col}.ilike.%${textTerm}%`);
+            if (phoneNeedle && col.includes('phone') && phoneNeedle !== textTerm) {
+              terms.push(`${col}.ilike.%${phoneNeedle}%`);
+            }
           }
-        } else if (src.mapRow) {
-          const single = src.mapRow(row);
-          if (single) mapped.push({ sourceTag: src.sourceTag, ...single });
+          if (terms.length > 0) q = q.or(terms.join(','));
         }
-      }
-      return mapped;
-    });
+        return q;
+      },
+      { batchSize: 1000, maxRows: 25000 }
+    )
+      .catch(() => [])
+      .then((rows) => {
+        const mapped = [];
+        for (const row of rows) {
+          if (src.mapRows) {
+            for (const sub of src.mapRows(row)) {
+              if (sub) mapped.push(sub);
+            }
+          } else if (src.mapRow) {
+            const single = src.mapRow(row);
+            if (single) mapped.push({ sourceTag: src.sourceTag, ...single });
+          }
+        }
+        return mapped;
+      });
   });
 
   const chunks = await Promise.all(queries);

@@ -1,5 +1,17 @@
 import { supabase } from '../config/supabase.js';
+import { queryAllBatched } from '../services/supabaseService.js';
 import { googleAppsScriptService } from '../services/googleAppsScriptService.js';
+
+// Short-lived in-memory cache (2 min) for aggregated eligible community emails (low egress on Free Tier)
+let eligibleEmailsCache = {
+  fetchedAt: 0,
+  result: null,
+};
+const ELIGIBLE_EMAILS_CACHE_TTL_MS = 2 * 60 * 1000;
+
+export const invalidateEligibleCommunityEmailsCache = () => {
+  eligibleEmailsCache = { fetchedAt: 0, result: null };
+};
 
 /**
  * Standard RFC-compliant email validation regex
@@ -60,7 +72,12 @@ const addEmailToSet = (emailSet, emailValue, sourceName, breakdownCounts) => {
  * 2. talent_registrations (email)
  * 3. opportunity_applications (applicant_email, referrer_email)
  */
-export const fetchEligibleEmailsFromSupabase = async () => {
+export const fetchEligibleEmailsFromSupabase = async (forceRefresh = false) => {
+  const now = Date.now();
+  if (!forceRefresh && eligibleEmailsCache.result && now - eligibleEmailsCache.fetchedAt < ELIGIBLE_EMAILS_CACHE_TTL_MS) {
+    return eligibleEmailsCache.result;
+  }
+
   const emailSet = new Set();
   const emailSourcesMap = new Map(); // normalized email -> Set<string>
   const sourceBreakdown = {
@@ -78,9 +95,25 @@ export const fetchEligibleEmailsFromSupabase = async () => {
     talentRes,
     applicationsRes,
   ] = await Promise.allSettled([
-    supabase.from('subscribers').select('email').neq('status', 'unsubscribed'),
-    supabase.from('talent_registrations').select('email').eq('is_archived', false).neq('status', 'banned').neq('status', 'rejected'),
-    supabase.from('opportunity_applications').select('applicant_email, referrer_email, referrer_name, referred_by_id, referral_code').neq('status', 'rejected'),
+    queryAllBatched((from, to) =>
+      supabase.from('subscribers').select('email').neq('status', 'unsubscribed').range(from, to)
+    ),
+    queryAllBatched((from, to) =>
+      supabase
+        .from('talent_registrations')
+        .select('email')
+        .eq('is_archived', false)
+        .neq('status', 'banned')
+        .neq('status', 'rejected')
+        .range(from, to)
+    ),
+    queryAllBatched((from, to) =>
+      supabase
+        .from('opportunity_applications')
+        .select('applicant_email, referrer_email, referrer_name, referred_by_id, referral_code')
+        .neq('status', 'rejected')
+        .range(from, to)
+    ),
   ]);
 
   const addEmailWithSource = (emailValue, sourceKey, detailedLabel, meta = {}) => {
@@ -108,18 +141,18 @@ export const fetchEligibleEmailsFromSupabase = async () => {
     }
   };
 
-  if (subscribersRes.status === 'fulfilled' && subscribersRes.value?.data) {
-    for (const row of subscribersRes.value.data) {
+  if (subscribersRes.status === 'fulfilled' && Array.isArray(subscribersRes.value)) {
+    for (const row of subscribersRes.value) {
       addEmailWithSource(row.email, 'subscribers', 'Subscribers', { type: 'subscriber' });
     }
   }
-  if (talentRes.status === 'fulfilled' && talentRes.value?.data) {
-    for (const row of talentRes.value.data) {
+  if (talentRes.status === 'fulfilled' && Array.isArray(talentRes.value)) {
+    for (const row of talentRes.value) {
       addEmailWithSource(row.email, 'talent_registrations', 'Talent Network', { type: 'talent' });
     }
   }
-  if (applicationsRes.status === 'fulfilled' && applicationsRes.value?.data) {
-    for (const row of applicationsRes.value.data) {
+  if (applicationsRes.status === 'fulfilled' && Array.isArray(applicationsRes.value)) {
+    for (const row of applicationsRes.value) {
       const refName = (row.referrer_name || '').trim();
       const isVendor = Boolean(
         (refName && refName.toLowerCase() !== 'direct' && refName.toLowerCase() !== 'none') ||
@@ -156,7 +189,9 @@ export const fetchEligibleEmailsFromSupabase = async () => {
     }
   }
 
-  return { emailSet, emailSourcesMap, sourceBreakdown };
+  const resolved = { emailSet, emailSourcesMap, sourceBreakdown };
+  eligibleEmailsCache = { fetchedAt: Date.now(), result: resolved };
+  return resolved;
 };
 
 

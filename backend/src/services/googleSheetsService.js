@@ -1,5 +1,6 @@
 import { google } from 'googleapis';
 import { supabase } from '../config/supabase.js';
+import { queryAllBatched } from './supabaseService.js';
 
 // Default Spreadsheet ID provided by user
 const DEFAULT_SPREADSHEET_ID = '1TRWH_zKjTtEiUAmQSS0XsA6_OtKc57FtMaDMeoIfjMs';
@@ -537,18 +538,25 @@ export const syncOpportunityApplicationsBulkToGoogleSheet = async (opportunityId
     } catch (_) {}
   }
 
-  // 2. Fetch all applications for this opportunity ordered chronologically by created_at ASC (matching Applicant ID order)
-  let query = supabase
-    .from('opportunity_applications')
-    .select('*')
-    .order('created_at', { ascending: true });
+  // 2. Fetch all applications for this opportunity ordered chronologically by created_at ASC (batched past 1,000-row cap)
+  let records = [];
+  try {
+    records = await queryAllBatched(
+      (from, to) => {
+        let query = supabase
+          .from('opportunity_applications')
+          .select('*')
+          .order('created_at', { ascending: true })
+          .range(from, to);
 
-  if (opportunityId && opportunityId !== 'all') {
-    query = query.eq('opportunity_id', opportunityId);
-  }
-
-  const { data: records, error: fetchErr } = await query;
-  if (fetchErr) {
+        if (opportunityId && opportunityId !== 'all') {
+          query = query.eq('opportunity_id', opportunityId);
+        }
+        return query;
+      },
+      { batchSize: 1000, maxRows: 25000 }
+    );
+  } catch (fetchErr) {
     return { success: false, message: fetchErr.message };
   }
 
@@ -556,7 +564,7 @@ export const syncOpportunityApplicationsBulkToGoogleSheet = async (opportunityId
     return { success: true, total: 0, synced: 0, message: 'No applications found to synchronize.' };
   }
 
-  // 3. Collect unique missing referral codes and do a single batch query against talent_registrations
+  // 3. Collect unique missing referral codes and query talent_registrations in safe 200-item chunks
   const missingRefCodes = [
     ...new Set(
       records
@@ -568,17 +576,20 @@ export const syncOpportunityApplicationsBulkToGoogleSheet = async (opportunityId
   const talentNameMap = new Map();
   if (missingRefCodes.length > 0) {
     try {
-      const { data: talents } = await supabase
-        .from('talent_registrations')
-        .select('registration_code, full_name, id')
-        .in('registration_code', missingRefCodes);
+      for (let i = 0; i < missingRefCodes.length; i += 200) {
+        const chunk = missingRefCodes.slice(i, i + 200);
+        const { data: talents } = await supabase
+          .from('talent_registrations')
+          .select('registration_code, full_name, id')
+          .in('registration_code', chunk);
 
-      if (talents) {
-        talents.forEach((t) => {
-          if (t.registration_code && t.full_name) {
-            talentNameMap.set(t.registration_code.toUpperCase(), t.full_name.trim());
-          }
-        });
+        if (talents) {
+          talents.forEach((t) => {
+            if (t.registration_code && t.full_name) {
+              talentNameMap.set(t.registration_code.toUpperCase(), t.full_name.trim());
+            }
+          });
+        }
       }
     } catch (_) {}
   }

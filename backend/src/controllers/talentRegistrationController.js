@@ -3,7 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { supabase } from '../config/supabase.js';
-import { supabaseService } from '../services/supabaseService.js';
+import { supabaseService, queryAllBatched } from '../services/supabaseService.js';
 import { sendMailViaBrevo } from '../services/emailService.js';
 import { normalizeLanguageKey, formatLanguageDisplayName, isSameLanguage } from '../utils/languageUtils.js';
 import { sanitizePostgrestFilter, sanitizePostgrestExact } from '../utils/postgrestSanitizer.js';
@@ -29,6 +29,16 @@ const formatIstDateTime = (isoDateString) => {
   } catch (_) {
     return isoDateString;
   }
+};
+
+const ANALYTICS_CACHE_TTL_MS = 2 * 60 * 1000;
+let networkAnalyticsCache = {
+  data: null,
+  timestamp: 0,
+};
+
+export const invalidateNetworkAnalyticsCache = () => {
+  networkAnalyticsCache = { data: null, timestamp: 0 };
 };
 
 // Local disk fallback helpers
@@ -658,18 +668,22 @@ export const getRegistrationsAdmin = async (req, res) => {
 
     if (supabase) {
       try {
-        // Pre-resolve language filter IDs once so fallback queries never re-scan talent_languages
+        // Pre-resolve language filter IDs once (batched past 1,000-row cap)
         let matchedLangIds = null;
         if (language && language.trim().length > 0 && language.toLowerCase() !== 'all' && language.toLowerCase() !== 'all languages') {
           const targetLang = sanitizePostgrestFilter(language.trim());
           const canonicalLang = sanitizePostgrestFilter(formatLanguageDisplayName(targetLang));
-          const { data: matchedLangRows } = await supabase
-            .from('talent_languages')
-            .select('registration_id')
-            .or(`language.ilike.%${targetLang}%,language.ilike.%${canonicalLang}%`)
-            .limit(1000);
+          const matchedLangRows = await queryAllBatched((bFrom, bTo) =>
+            supabase
+              .from('talent_languages')
+              .select('registration_id')
+              .or(`language.ilike.%${targetLang}%,language.ilike.%${canonicalLang}%`)
+              .range(bFrom, bTo)
+          );
 
-          matchedLangIds = (matchedLangRows || []).map((r) => r.registration_id).filter(Boolean);
+          matchedLangIds = Array.from(
+            new Set((matchedLangRows || []).map((r) => r.registration_id).filter(Boolean))
+          );
           if (matchedLangIds.length === 0) {
             return res.status(200).json({
               success: true,
@@ -693,7 +707,7 @@ export const getRegistrationsAdmin = async (req, res) => {
           }
         }
 
-        const runPaginatedQuery = async (selectCols) => {
+        const buildFilteredQuery = (selectCols) => {
           let qBuilder = supabase.from('talent_registrations').select(selectCols, { count: 'exact' });
 
           if (isArchived === 'true') {
@@ -742,13 +756,41 @@ export const getRegistrationsAdmin = async (req, res) => {
             }
           }
 
+          return qBuilder;
+        };
+
+        const validSortFields = ['created_at', 'full_name', 'status', 'primary_role', 'state', 'availability'];
+        const sortColumn = validSortFields.includes(sortField) ? sortField : 'created_at';
+        const isAscending = String(sortOrder).toLowerCase() === 'asc';
+
+        const runPaginatedQuery = async (selectCols) => {
+          // If language filter matched <= 250 IDs, run single fast DB-paginated query; if > 250 IDs, chunk .in() safely to avoid PostgREST URL limits
+          if (Array.isArray(matchedLangIds) && matchedLangIds.length > 250) {
+            const chunkResults = [];
+            for (let cIdx = 0; cIdx < matchedLangIds.length; cIdx += 250) {
+              const idSlice = matchedLangIds.slice(cIdx, cIdx + 250);
+              const resChunk = await queryAllBatched((bFrom, bTo) =>
+                buildFilteredQuery(selectCols).in('id', idSlice).order(sortColumn, { ascending: isAscending }).range(bFrom, bTo)
+              );
+              chunkResults.push(...resChunk);
+            }
+            chunkResults.sort((a, b) => {
+              const va = a?.[sortColumn] ?? '';
+              const vb = b?.[sortColumn] ?? '';
+              const cmp = String(va).localeCompare(String(vb));
+              return isAscending ? cmp : -cmp;
+            });
+            return {
+              data: chunkResults.slice(from, to + 1),
+              count: chunkResults.length,
+              error: null,
+            };
+          }
+
+          let qBuilder = buildFilteredQuery(selectCols);
           if (Array.isArray(matchedLangIds) && matchedLangIds.length > 0) {
             qBuilder = qBuilder.in('id', matchedLangIds);
           }
-
-          const validSortFields = ['created_at', 'full_name', 'status', 'primary_role', 'state', 'availability'];
-          const sortColumn = validSortFields.includes(sortField) ? sortField : 'created_at';
-          const isAscending = String(sortOrder).toLowerCase() === 'asc';
           return qBuilder.order(sortColumn, { ascending: isAscending }).range(from, to);
         };
 
@@ -870,40 +912,28 @@ export const getRegistrationsAdmin = async (req, res) => {
 
       if (supabase) {
         try {
-          const [verCountRes, pendCountRes, totalAllRes, rolesRes, langsRes] = await Promise.all([
+          const [verCountRes, pendCountRes, totalAllRes, coordCountRes, vendorCountRes, singerCountRes, recTeamCountRes, langRows] = await Promise.all([
             supabase.from('talent_registrations').select('id', { count: 'exact', head: true }).eq('status', 'verified').eq('is_archived', false),
             supabase.from('talent_registrations').select('id', { count: 'exact', head: true }).eq('status', 'pending').eq('is_archived', false),
             supabase.from('talent_registrations').select('id', { count: 'exact', head: true }).eq('is_archived', false),
-            supabase.from('talent_registrations').select('primary_role').eq('is_archived', false),
-            supabase.from('talent_languages').select('language'),
+            supabase.from('talent_registrations').select('id', { count: 'exact', head: true }).eq('is_archived', false).ilike('primary_role', '%coordinator%'),
+            supabase.from('talent_registrations').select('id', { count: 'exact', head: true }).eq('is_archived', false).or('primary_role.ilike.%vendor%,primary_role.ilike.%agency%'),
+            supabase.from('talent_registrations').select('id', { count: 'exact', head: true }).eq('is_archived', false).or('primary_role.ilike.%singer%,primary_role.ilike.%vocal%'),
+            supabase.from('talent_registrations').select('id', { count: 'exact', head: true }).eq('is_archived', false).or('primary_role.ilike.%recording team%,primary_role.ilike.%recording_team%'),
+            queryAllBatched((bFrom, bTo) => supabase.from('talent_languages').select('language').range(bFrom, bTo)),
           ]);
 
           stats.verified = verCountRes.count || 0;
           stats.pending = pendCountRes.count || 0;
           stats.total = totalAllRes.count || (stats.verified + stats.pending);
+          stats.coordinators = coordCountRes.count || 0;
+          stats.vendors = vendorCountRes.count || 0;
+          stats.singers = singerCountRes.count || 0;
+          stats.recordingTeams = recTeamCountRes.count || 0;
 
-          if (Array.isArray(rolesRes.data)) {
-            let coordCount = 0;
-            let vendorCount = 0;
-            let singerCount = 0;
-            let recTeamCount = 0;
-
-            for (const r of rolesRes.data) {
-              const roleStr = (r.primary_role || '').toLowerCase().trim();
-              if (roleStr.includes('coordinator')) coordCount++;
-              if (roleStr.includes('vendor') || roleStr.includes('agency')) vendorCount++;
-              if (roleStr.includes('singer') || roleStr.includes('vocal')) singerCount++;
-              if (roleStr.includes('recording team') || roleStr.includes('recording_team')) recTeamCount++;
-            }
-            stats.coordinators = coordCount;
-            stats.vendors = vendorCount;
-            stats.singers = singerCount;
-            stats.recordingTeams = recTeamCount;
-          }
-
-          if (Array.isArray(langsRes.data)) {
+          if (Array.isArray(langRows)) {
             const uniqueLangs = new Set();
-            for (const l of langsRes.data) {
+            for (const l of langRows) {
               const rawName = (l.language || '').trim();
               if (rawName && rawName.toLowerCase() !== 'other') {
                 const canonical = formatLanguageDisplayName(rawName);
@@ -913,6 +943,8 @@ export const getRegistrationsAdmin = async (req, res) => {
             stats.languageCoverageCount = uniqueLangs.size;
             stats.activeLanguages = Array.from(uniqueLangs).sort();
           }
+
+          adminRegistrationsStatsCache = { stats, timestamp: Date.now() };
         } catch (statsErr) {
           console.warn('Error calculating talent network stats:', statsErr.message);
         }
@@ -1429,25 +1461,42 @@ const saveDiskSupportedLanguages = (list) => {
  */
 export const getNetworkAnalyticsAdmin = async (req, res) => {
   try {
+    const now = Date.now();
+    if (networkAnalyticsCache.data && now - networkAnalyticsCache.timestamp < ANALYTICS_CACHE_TTL_MS) {
+      return res.status(200).json({
+        success: true,
+        total: networkAnalyticsCache.data.length,
+        data: networkAnalyticsCache.data,
+        cached: true,
+      });
+    }
+
     const EXPLICIT_ANALYTICS_COLUMNS = 'id, registration_code, full_name, gender, country, country_code, state, city_district, primary_role, availability, working_preference, status, is_archived, created_at, work_capabilities';
 
     let registrations = [];
 
     if (supabase) {
       try {
-        const { data: records, error: regError } = await supabase
-          .from('talent_registrations')
-          .select(EXPLICIT_ANALYTICS_COLUMNS)
-          .eq('is_archived', false)
-          .order('created_at', { ascending: false });
+        const [records, allLanguages] = await Promise.all([
+          queryAllBatched((bFrom, bTo) =>
+            supabase
+              .from('talent_registrations')
+              .select(EXPLICIT_ANALYTICS_COLUMNS)
+              .eq('is_archived', false)
+              .order('created_at', { ascending: false })
+              .range(bFrom, bTo)
+          ),
+          queryAllBatched((bFrom, bTo) =>
+            supabase
+              .from('talent_languages')
+              .select('id, registration_id, language, proficiency, speaker_availability, capacity')
+              .range(bFrom, bTo)
+          ).catch(() => []),
+        ]);
 
-        if (!regError && Array.isArray(records)) {
-          const { data: allLanguages, error: langError } = await supabase
-            .from('talent_languages')
-            .select('id, registration_id, language, proficiency, speaker_availability, capacity');
-
+        if (Array.isArray(records)) {
           const langMap = new Map();
-          if (!langError && Array.isArray(allLanguages)) {
+          if (Array.isArray(allLanguages)) {
             for (const l of allLanguages) {
               const regId = String(l.registration_id);
               if (!langMap.has(regId)) langMap.set(regId, []);
@@ -1491,6 +1540,8 @@ export const getNetworkAnalyticsAdmin = async (req, res) => {
           languages: Array.isArray(r.languages) ? r.languages : [],
         }));
     }
+
+    networkAnalyticsCache = { data: registrations, timestamp: Date.now() };
 
     return res.status(200).json({
       success: true,

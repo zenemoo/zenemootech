@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { TeamMember, getStoredTeamMembers, saveTeamMemberToApi, deleteTeamMemberFromApi, reorderTeamMemberInApi } from '../lib/teamStore';
 import { PartnerCompany, getStoredPartners, savePartnerToApi, deletePartnerFromApi, reorderPartnerInApi } from '../lib/partnerStore';
 import { OpportunityProgram, CustomQuestion, getStoredOpportunities, getAllOpportunitiesForAdmin, getPaginatedOpportunitiesForAdmin, getAdminOpportunityById, saveOpportunityToApi, deleteOpportunityFromApi, reorderOpportunityInApi, isTempId } from '../lib/opportunityStore';
-import { CandidateApplication, getStoredCandidateApplications, updateCandidateApplicationStatus, deleteCandidateApplication, resyncSingleCandidateApplication, resyncOpportunityApplicationsBulk, resendCandidateAcceptanceEmail } from '../lib/opportunityApplicationStore';
+import { CandidateApplication, getStoredCandidateApplications, getRecentCandidateApplications, updateCandidateApplicationStatus, deleteCandidateApplication, resyncSingleCandidateApplication, resyncOpportunityApplicationsBulk, resendCandidateAcceptanceEmail } from '../lib/opportunityApplicationStore';
 import { SiteConfig, TelemetryConfig, ContactInquiry, AuthorizedEmailAccount, MessageHistoryRecord, getSiteConfig, saveSiteConfig, getTelemetryConfig, saveTelemetryConfig, uploadImageToCloudinary, getContactInquiries, updateContactInquiry, getStoredAuthorizedEmails, saveAuthorizedEmailToSupabase, updateAuthorizedEmailInSupabase, deleteAuthorizedEmailFromSupabase, getStoredMessageHistoryRecords, getStoredAdminPhoto } from '../lib/adminStore';
 import { api, clearInFlightGetCache, contactApi, subscriberApi, authApi, emailApi, scheduledEmailApi, userManagementApi, notificationApi, pendingProfileUpdatesApi, supportApi, bookingApi } from '../services/api';
 import { sanitizeZenemooUrl, isValidZenemooUrlInput } from '../services/notificationService';
@@ -1334,7 +1334,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       const ops = await getAllOpportunitiesForAdmin(true);
       setOpportunitiesList(ops);
     }
-    const apps = await getStoredCandidateApplications();
+    const apps = await getRecentCandidateApplications(25);
     setAllCandidateApps(apps);
   };
 
@@ -1971,7 +1971,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       try {
         const [contactData, appsData, resLogs, resB, resSched] = await Promise.all([
           getContactInquiries(),
-          getStoredCandidateApplications(),
+          getRecentCandidateApplications(25),
           authApi.getAuditLogs().catch(() => null),
           bookingApi.getAdminBookings().catch(() => null),
           scheduledEmailApi.getScheduled({ pageSize: 1, status: 'scheduled' }).catch(() => null),
@@ -2016,7 +2016,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'opportunity_applications' }, () => {
         debounceTrigger('opportunity_applications', async () => {
-          const apps = await getStoredCandidateApplications();
+          const apps = await getRecentCandidateApplications(25);
           if (isMounted) setAllCandidateApps(apps);
         });
       })

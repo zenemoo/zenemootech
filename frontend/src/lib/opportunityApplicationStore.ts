@@ -203,6 +203,23 @@ const saveLocalApplications = (list: CandidateApplication[]): CandidateApplicati
 // In-flight request deduplication map to prevent multiple parallel network cycles
 const inFlightFetches: Map<string, Promise<CandidateApplication[]>> = new Map();
 
+// Fetch lightweight recent applications for Admin Dashboard Recent Activity (saves ~97% egress)
+export const getRecentCandidateApplications = async (limit = 25): Promise<CandidateApplication[]> => {
+  try {
+    const res = await opportunityApplicationApi.getAll({
+      page: 1,
+      pageSize: Math.max(1, Math.min(100, limit)),
+      include_answers: false,
+    });
+    if (res.data && Array.isArray(res.data.data)) {
+      return res.data.data as CandidateApplication[];
+    }
+  } catch (err: any) {
+    console.warn('Recent candidate applications fetch note:', err.message);
+  }
+  return getLocalApplications().slice(0, limit);
+};
+
 // Fetch candidate applications via backend API first with explicit columns (and local fallback)
 export const getStoredCandidateApplications = async (opportunity_id?: string, forceRefresh = false): Promise<CandidateApplication[]> => {
   const cacheKey = opportunity_id || 'all';

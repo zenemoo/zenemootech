@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase.js';
+import { queryAllBatched } from './supabaseService.js';
 import { sendMailViaBrevo } from './emailService.js';
 import { isMissingDateOfBirthColumnError } from '../utils/dateOfBirthUtils.js';
 
@@ -335,14 +336,17 @@ export const fetchSuppressedEmailSetForList = async (emails = []) => {
   if (!supabase || cleanEmails.length === 0) return suppressedSet;
 
   try {
-    const { data, error } = await supabase
-      .from('contact_suppressions')
-      .select('email')
-      .in('email', cleanEmails);
+    for (let i = 0; i < cleanEmails.length; i += 200) {
+      const chunk = cleanEmails.slice(i, i + 200);
+      const { data, error } = await supabase
+        .from('contact_suppressions')
+        .select('email')
+        .in('email', chunk);
 
-    if (!error && Array.isArray(data)) {
-      for (const row of data) {
-        if (row.email) suppressedSet.add(String(row.email).trim().toLowerCase());
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          if (row.email) suppressedSet.add(String(row.email).trim().toLowerCase());
+        }
       }
     }
   } catch (_) {
@@ -394,15 +398,19 @@ export const getTodaysBirthdayCandidates = async (istCtx = getIstDateContext(), 
       throw error;
     }
   } catch (rpcErr) {
-    // Attempt 2: Minimal projection fallback if SQL migration RPC is pending
+    // Attempt 2: Minimal projection batched fallback if SQL migration RPC is pending
     try {
-      const { data: fallbackRegs, error: regErr } = await supabase
-        .from('talent_registrations')
-        .select('id, full_name, email, date_of_birth, status')
-        .eq('is_archived', false)
-        .not('date_of_birth', 'is', null);
-
-      if (regErr) {
+      let fallbackRegs = [];
+      try {
+        fallbackRegs = await queryAllBatched((from, to) =>
+          supabase
+            .from('talent_registrations')
+            .select('id, full_name, email, date_of_birth, status')
+            .eq('is_archived', false)
+            .not('date_of_birth', 'is', null)
+            .range(from, to)
+        );
+      } catch (regErr) {
         if (isMissingDateOfBirthColumnError(regErr)) return [];
         throw regErr;
       }
@@ -420,17 +428,18 @@ export const getTodaysBirthdayCandidates = async (istCtx = getIstDateContext(), 
 
       let logMap = new Map();
       if (matched.length > 0) {
-        const { data: logsData } = await supabase
-          .from('birthday_email_logs')
-          .select('registration_id, status, sent_at, error_message')
-          .eq('sent_year', istCtx.year)
-          .in(
-            'registration_id',
-            matched.map((r) => String(r.id))
-          );
+        const matchedIds = matched.map((r) => String(r.id));
+        for (let i = 0; i < matchedIds.length; i += 200) {
+          const idSlice = matchedIds.slice(i, i + 200);
+          const { data: logsData } = await supabase
+            .from('birthday_email_logs')
+            .select('registration_id, status, sent_at, error_message')
+            .eq('sent_year', istCtx.year)
+            .in('registration_id', idSlice);
 
-        if (Array.isArray(logsData)) {
-          logsData.forEach((l) => logMap.set(String(l.registration_id), l));
+          if (Array.isArray(logsData)) {
+            logsData.forEach((l) => logMap.set(String(l.registration_id), l));
+          }
         }
       }
 

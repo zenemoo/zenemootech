@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { supabase } from '../config/supabase.js';
+import { queryAllBatched } from '../services/supabaseService.js';
 import { sendApplicationNotification } from '../services/telegramNotificationService.js';
 import { syncApplicationToGoogleSheet, syncOpportunityApplicationsBulkToGoogleSheet, getGoogleSheetsClient, SPREADSHEET_ID } from '../services/googleSheetsService.js';
 import { sendMailViaBrevo } from '../services/emailService.js';
@@ -549,22 +550,21 @@ export const getApplications = async (req, res) => {
       });
     }
 
-    // When a specific opportunity_id is requested without page params, batch past PostgREST's 1,000-row cap safely
-    if (opportunity_id && opportunity_id !== 'all') {
-      const BATCH_SIZE = 1000;
-      const MAX_BATCH_ROWS = 25000;
-      let allRows = [];
-      let totalCount = null;
-      let offset = 0;
-
-      while (offset < MAX_BATCH_ROWS) {
+    // Unpaginated request (e.g. CandidateApplicationsModal or AdminReferralsTab): batch past PostgREST's 1,000-row cap safely
+    const MAX_BATCH_ROWS = 25000;
+    const allRows = await queryAllBatched(
+      (from, to) => {
         let batchQuery = supabase
           .from('opportunity_applications')
-          .select(selectColumns, { count: offset === 0 ? 'exact' : undefined })
-          .eq('opportunity_id', opportunity_id)
+          .select(selectColumns)
           .order('created_at', { ascending: false })
-          .range(offset, offset + BATCH_SIZE - 1);
+          .range(from, to);
 
+        if (opportunity_id && opportunity_id !== 'all') {
+          batchQuery = batchQuery.eq('opportunity_id', opportunity_id);
+        } else if (!isAdmin && Array.isArray(assignedIds)) {
+          batchQuery = batchQuery.in('opportunity_id', assignedIds);
+        }
         if (status && status !== 'all') {
           batchQuery = batchQuery.ilike('status', status.trim());
         }
@@ -574,37 +574,12 @@ export const getApplications = async (req, res) => {
             batchQuery = batchQuery.or(`applicant_name.ilike.%${q}%,applicant_email.ilike.%${q}%,applicant_phone.ilike.%${q}%,applicant_id.ilike.%${q}%`);
           }
         }
+        return batchQuery;
+      },
+      { batchSize: 1000, maxRows: MAX_BATCH_ROWS }
+    );
 
-        const { data: chunk, count: chunkCount, error: chunkErr } = await batchQuery;
-        if (chunkErr) {
-          console.error('Supabase fetch applications error:', chunkErr.message);
-          return res.status(500).json({ error: chunkErr.message });
-        }
-
-        if (offset === 0 && typeof chunkCount === 'number') {
-          totalCount = chunkCount;
-        }
-
-        const rows = Array.isArray(chunk) ? chunk : [];
-        allRows = allRows.concat(rows);
-        if (rows.length < BATCH_SIZE) break;
-        offset += BATCH_SIZE;
-      }
-
-      return res.json({
-        status: 'success',
-        data: allRows,
-        total: totalCount !== null ? totalCount : allRows.length,
-      });
-    }
-
-    const { data, count, error } = await query;
-    if (error) {
-      console.error('Supabase fetch applications error:', error.message);
-      return res.status(500).json({ error: error.message });
-    }
-
-    return res.json({ status: 'success', data: data || [], total: typeof count === 'number' ? count : (data || []).length });
+    return res.json({ status: 'success', data: allRows, total: allRows.length });
   } catch (err) {
     console.error('getApplications controller exception:', err.message);
     return res.status(500).json({ error: err.message });

@@ -2,6 +2,7 @@ import webpush from 'web-push';
 import { initializeApp, cert, applicationDefault, getApps } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { supabase } from '../config/supabase.js';
+import { queryAllBatched } from './supabaseService.js';
 
 // VAPID Keys Setup for Web Push
 const vapidPublicKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
@@ -197,34 +198,33 @@ export const sendZenemooNotification = async ({
     };
   }
 
-  // 2. Resolve Active Subscriptions from single table
+  // 2. Resolve Active Subscriptions from single table (batched past 1,000-row cap)
   let activeSubscriptions = [];
   if (supabase) {
     try {
-      let query = supabase
-        .from('zenemoo_notifications')
-        .select('*')
-        .eq('record_type', 'subscription')
-        .eq('is_active', true);
+      activeSubscriptions = await queryAllBatched((from, to) => {
+        let query = supabase
+          .from('zenemoo_notifications')
+          .select('id, platform, subscription, token, app_type, user_role, installation_id')
+          .eq('record_type', 'subscription')
+          .eq('is_active', true)
+          .range(from, to);
 
-      if (resolvedTargetType === 'app_users') {
-        query = query.eq('platform', 'android');
-      } else if (resolvedTargetType === 'web_users') {
-        query = query.eq('platform', 'web');
-      } else if (resolvedTargetType === 'team') {
-        query = query.eq('user_role', 'team_member');
-      } else if (resolvedTargetType === 'hr') {
-        query = query.eq('user_role', 'hr');
-      } else if (resolvedTargetType === 'admin') {
-        query = query.or('user_role.eq.admin,user_role.eq.super_admin,user_role.eq.administrator,app_type.eq.zenemoo_admin');
-      } else if (resolvedTargetType === 'individual' && target_id) {
-        query = query.or(`user_id.eq.${target_id},installation_id.eq.${target_id}`);
-      }
-
-      const { data, error } = await query;
-      if (!error && Array.isArray(data)) {
-        activeSubscriptions = data;
-      }
+        if (resolvedTargetType === 'app_users') {
+          query = query.eq('platform', 'android');
+        } else if (resolvedTargetType === 'web_users') {
+          query = query.eq('platform', 'web');
+        } else if (resolvedTargetType === 'team') {
+          query = query.eq('user_role', 'team_member');
+        } else if (resolvedTargetType === 'hr') {
+          query = query.eq('user_role', 'hr');
+        } else if (resolvedTargetType === 'admin') {
+          query = query.or('user_role.eq.admin,user_role.eq.super_admin,user_role.eq.administrator,app_type.eq.zenemoo_admin');
+        } else if (resolvedTargetType === 'individual' && target_id) {
+          query = query.or(`user_id.eq.${target_id},installation_id.eq.${target_id}`);
+        }
+        return query;
+      });
     } catch (e) {
       console.error('[Notification Engine Fetch Subs Error]:', e.message);
     }

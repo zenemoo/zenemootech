@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase.js';
+import { queryAllBatched } from '../services/supabaseService.js';
 import { googleAppsScriptService } from '../services/googleAppsScriptService.js';
 import { sanitizePostgrestFilter } from '../utils/postgrestSanitizer.js';
 
@@ -207,22 +208,27 @@ export const getDatasetBySlugOrId = async (req, res) => {
 
         if (dsData) {
           dataset = dsData;
-          const filesPromise = supabase
-            .from('dataset_files')
-            .select(DATASET_FILE_PUBLIC_COLUMNS)
-            .eq('dataset_id', dataset.id)
-            .order('created_at', { ascending: false });
+          const filesPromise = queryAllBatched((from, to) =>
+            supabase
+              .from('dataset_files')
+              .select(DATASET_FILE_PUBLIC_COLUMNS)
+              .eq('dataset_id', dataset.id)
+              .order('created_at', { ascending: false })
+              .range(from, to)
+          );
 
           if (includeFolders) {
-            const [filesRes, foldersRes] = await Promise.all([
+            const [filesData, foldersRes] = await Promise.all([
               filesPromise,
-              supabase.from('dataset_folders').select(DATASET_FOLDER_COLUMNS).eq('dataset_id', dataset.id),
+              queryAllBatched((from, to) =>
+                supabase.from('dataset_folders').select(DATASET_FOLDER_COLUMNS).eq('dataset_id', dataset.id).range(from, to)
+              ),
             ]);
-            files = filesRes.data || [];
-            folders = foldersRes.data || [];
+            files = filesData || [];
+            folders = foldersRes || [];
           } else {
-            const filesRes = await filesPromise;
-            files = filesRes.data || [];
+            const filesData = await filesPromise;
+            files = filesData || [];
           }
         }
       } catch (dbErr) {
@@ -968,8 +974,10 @@ export const deleteDataset = async (req, res) => {
         const { data: ds } = await supabase.from('datasets').select('drive_folder_id').eq('id', id).maybeSingle();
         if (ds?.drive_folder_id) targetFolderId = ds.drive_folder_id;
 
-        // Delete all files in Google Drive associated with this dataset
-        const { data: files } = await supabase.from('dataset_files').select('drive_file_id').eq('dataset_id', id);
+        // Delete all files in Google Drive associated with this dataset (batched past 1,000-row cap)
+        const files = await queryAllBatched((from, to) =>
+          supabase.from('dataset_files').select('drive_file_id').eq('dataset_id', id).range(from, to)
+        );
         if (files) {
           for (const f of files) {
             if (f.drive_file_id && !f.drive_file_id.startsWith('drive_')) {

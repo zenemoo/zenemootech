@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase.js';
+import { queryAllBatched } from '../services/supabaseService.js';
 import crypto from 'crypto';
 
 /**
@@ -120,16 +121,9 @@ export const submitReview = async (req, res, next) => {
  */
 export const getAdminReviews = async (req, res, next) => {
   try {
-    const { data, error } = await supabase
-      .from('reviews')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      return res.status(500).json({ error: error.message });
-    }
-
-    const items = data || [];
+    const items = await queryAllBatched((from, to) =>
+      supabase.from('reviews').select('*').order('created_at', { ascending: false }).range(from, to)
+    );
 
     // Duplicate detection for admin visibility
     const fingerprintCounts = {};

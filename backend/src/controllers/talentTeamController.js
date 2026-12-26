@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { supabase } from '../config/supabase.js';
+import { queryAllBatched } from '../services/supabaseService.js';
 import { sanitizePostgrestFilter } from '../utils/postgrestSanitizer.js';
 
 /**
@@ -512,16 +513,15 @@ export const getVendorTeamExportData = async (req, res) => {
 
     const { vendor } = authResult;
 
-    const { data: members, error } = await supabase
-      .from('talent_team_members')
-      .select('*')
-      .eq('vendor_registration_id', vendor.id)
-      .is('deleted_at', null)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      return res.status(500).json({ success: false, message: 'Failed to export team members' });
-    }
+    const members = await queryAllBatched((from, to) =>
+      supabase
+        .from('talent_team_members')
+        .select('*')
+        .eq('vendor_registration_id', vendor.id)
+        .is('deleted_at', null)
+        .order('created_at', { ascending: false })
+        .range(from, to)
+    );
 
     return res.json({
       success: true,
@@ -840,21 +840,29 @@ export const getAdminTalentTeamsOverview = async (req, res) => {
       });
     }
 
-    // Query team member counts for matching vendors only (only ID, vendor_id, status)
-    const matchingVendorIds = vendorList.map((v) => v.id);
-    const { data: memberSummaries } = await supabase
-      .from('talent_team_members')
-      .select('id, vendor_registration_id, status')
-      .in('vendor_registration_id', matchingVendorIds)
-      .is('deleted_at', null);
-
+    // Query exact team member counts per vendor using head:true (0 row bytes, no 1,000-row cap)
     const countMap = new Map();
-    (memberSummaries || []).forEach((m) => {
-      const entry = countMap.get(m.vendor_registration_id) || { total: 0, active: 0 };
-      entry.total += 1;
-      if (m.status === 'active') entry.active += 1;
-      countMap.set(m.vendor_registration_id, entry);
-    });
+    await Promise.all(
+      vendorList.map(async (v) => {
+        const [totalRes, activeRes] = await Promise.all([
+          supabase
+            .from('talent_team_members')
+            .select('id', { count: 'exact', head: true })
+            .eq('vendor_registration_id', v.id)
+            .is('deleted_at', null),
+          supabase
+            .from('talent_team_members')
+            .select('id', { count: 'exact', head: true })
+            .eq('vendor_registration_id', v.id)
+            .eq('status', 'active')
+            .is('deleted_at', null),
+        ]);
+        countMap.set(v.id, {
+          total: totalRes?.count ?? 0,
+          active: activeRes?.count ?? 0,
+        });
+      })
+    );
 
     const enrichedVendors = vendorList.map((v) => {
       const counts = countMap.get(v.id) || { total: 0, active: 0 };
@@ -961,36 +969,37 @@ export const getAdminAllTeamMembersExport = async (req, res) => {
   try {
     const { vendorId } = req.query;
 
-    let vendorQuery = supabase
-      .from('talent_registrations')
-      .select('id, full_name, email, registration_code, primary_role')
-      .neq('primary_role', 'Individual Participant');
+    const vendors = await queryAllBatched((from, to) => {
+      let vendorQuery = supabase
+        .from('talent_registrations')
+        .select('id, full_name, email, registration_code, primary_role')
+        .neq('primary_role', 'Individual Participant')
+        .range(from, to);
 
-    if (vendorId) {
-      vendorQuery = vendorQuery.eq('id', vendorId);
-    }
+      if (vendorId) {
+        vendorQuery = vendorQuery.eq('id', vendorId);
+      }
+      return vendorQuery;
+    });
 
-    const { data: vendors } = await vendorQuery;
     const vendorMap = {};
     (vendors || []).forEach((v) => {
       vendorMap[v.id] = v;
     });
 
-    let memberQuery = supabase
-      .from('talent_team_members')
-      .select('*')
-      .is('deleted_at', null)
-      .order('created_at', { ascending: false });
+    const members = await queryAllBatched((from, to) => {
+      let memberQuery = supabase
+        .from('talent_team_members')
+        .select('*')
+        .is('deleted_at', null)
+        .order('created_at', { ascending: false })
+        .range(from, to);
 
-    if (vendorId) {
-      memberQuery = memberQuery.eq('vendor_registration_id', vendorId);
-    }
-
-    const { data: members, error } = await memberQuery;
-
-    if (error) {
-      return res.status(500).json({ success: false, message: 'Failed to retrieve team members for export' });
-    }
+      if (vendorId) {
+        memberQuery = memberQuery.eq('vendor_registration_id', vendorId);
+      }
+      return memberQuery;
+    });
 
     const enrichedMembers = (members || []).map((m) => {
       const v = vendorMap[m.vendor_registration_id] || {};

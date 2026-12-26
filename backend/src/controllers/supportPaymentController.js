@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { cashfreeService } from '../services/cashfreeService.js';
 import { supabase } from '../config/supabase.js';
-import { supabaseService } from '../services/supabaseService.js';
+import { supabaseService, queryAllBatched } from '../services/supabaseService.js';
 import { sendMailViaBrevo } from '../services/emailService.js';
 import { sanitizePostgrestExact, sanitizePostgrestFilter } from '../utils/postgrestSanitizer.js';
 import { invoiceD1Service } from '../services/invoiceD1Service.js';
@@ -660,24 +660,27 @@ export const getMyContributions = async (req, res) => {
 
     const recordMap = new Map();
 
-    // 1. Fetch from Supabase with case-insensitive email query
+    // 1. Fetch from Supabase with case-insensitive email query (batched past 1,000-row cap)
     if (supabase) {
       try {
-        let query = supabase
-          .from('support_payments')
-          .select(REQUIRED_CONTRIBUTION_COLUMNS)
-          .order('created_at', { ascending: false });
+        const data = await queryAllBatched((from, to) => {
+          let query = supabase
+            .from('support_payments')
+            .select(REQUIRED_CONTRIBUTION_COLUMNS)
+            .order('created_at', { ascending: false })
+            .range(from, to);
 
-        if (userId && userEmail) {
-          query = query.or(`user_id.eq.${userId},customer_email.ilike.${userEmail}`);
-        } else if (userId) {
-          query = query.eq('user_id', userId);
-        } else {
-          query = query.ilike('customer_email', userEmail);
-        }
+          if (userId && userEmail) {
+            query = query.or(`user_id.eq.${userId},customer_email.ilike.${userEmail}`);
+          } else if (userId) {
+            query = query.eq('user_id', userId);
+          } else {
+            query = query.ilike('customer_email', userEmail);
+          }
+          return query;
+        });
 
-        const { data, error } = await query;
-        if (!error && Array.isArray(data)) {
+        if (Array.isArray(data)) {
           for (const r of data) {
             if (r.order_id) recordMap.set(r.order_id, r);
           }
@@ -837,15 +840,18 @@ export const getAdminContributions = async (req, res) => {
 
     let records = [];
 
-    // 2. Fetch from Supabase with selective columns only (never select '*')
+    // 2. Fetch from Supabase with selective columns only (batched past 1,000-row cap)
     if (supabase) {
       try {
-        const { data, error } = await supabase
-          .from('support_payments')
-          .select(REQUIRED_CONTRIBUTION_COLUMNS)
-          .order('created_at', { ascending: false });
+        const data = await queryAllBatched((from, to) =>
+          supabase
+            .from('support_payments')
+            .select(REQUIRED_CONTRIBUTION_COLUMNS)
+            .order('created_at', { ascending: false })
+            .range(from, to)
+        );
 
-        if (!error && Array.isArray(data)) {
+        if (Array.isArray(data)) {
           records = data;
         }
       } catch (err) {
@@ -1476,15 +1482,18 @@ export const getAdminPaymentLinks = async (req, res) => {
       recordMap.set(k, v);
     }
 
-    // Query support_payments from Supabase (the single unified database)
+    // Query support_payments from Supabase (batched past 1,000-row cap)
     if (supabase) {
       try {
-        const { data, error } = await supabase
-          .from('support_payments')
-          .select(REQUIRED_CONTRIBUTION_COLUMNS)
-          .order('created_at', { ascending: false });
+        const data = await queryAllBatched((from, to) =>
+          supabase
+            .from('support_payments')
+            .select(REQUIRED_CONTRIBUTION_COLUMNS)
+            .order('created_at', { ascending: false })
+            .range(from, to)
+        );
 
-        if (!error && Array.isArray(data)) {
+        if (Array.isArray(data)) {
           // Index any completed payments by their associated link_id or order_id
           const paidLinkDetails = new Map();
           for (const item of data) {

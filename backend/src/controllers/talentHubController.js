@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { supabase } from '../config/supabase.js';
-import { supabaseService } from '../services/supabaseService.js';
+import { supabaseService, queryAllBatched } from '../services/supabaseService.js';
 import { sendApplicationNotification } from '../services/telegramNotificationService.js';
 import { syncApplicationToGoogleSheet } from '../services/googleSheetsService.js';
 import { sendApplicationConfirmationEmail, resolveWhatsappGroupForApplication } from './opportunityApplicationController.js';
@@ -723,19 +723,26 @@ export const getTalentReferrals = async (req, res) => {
 
     // 2. Query all applications referred by this talent (by referred_by_id OR referral_code)
     const isTalentUuid = talentRecord.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(talentRecord.id).trim());
-    let query = supabase
-      .from('opportunity_applications')
-      .select('id, applicant_id, applicant_name, applicant_email, applicant_phone, opportunity_id, opportunity_title, status, created_at, referral_code, referred_by_id, referral_source');
+    let referredApps = [];
+    let appError = null;
+    try {
+      referredApps = await queryAllBatched((from, to) => {
+        let query = supabase
+          .from('opportunity_applications')
+          .select('id, applicant_id, applicant_name, applicant_email, applicant_phone, opportunity_id, opportunity_title, status, created_at, referral_code, referred_by_id, referral_source')
+          .order('created_at', { ascending: false })
+          .range(from, to);
 
-    if (isTalentUuid) {
-      query = query.or(`referred_by_id.eq.${talentRecord.id},referral_code.ilike.${talentCode}`);
-    } else {
-      query = query.ilike('referral_code', talentCode);
+        if (isTalentUuid) {
+          query = query.or(`referred_by_id.eq.${talentRecord.id},referral_code.ilike.${talentCode}`);
+        } else {
+          query = query.ilike('referral_code', talentCode);
+        }
+        return query;
+      });
+    } catch (err) {
+      appError = err;
     }
-
-    query = query.order('created_at', { ascending: false });
-
-    const { data: referredApps, error: appError } = await query;
 
     if (appError) {
       console.warn('[TalentHub Referrals Fetch Note]:', appError.message);
