@@ -21,6 +21,7 @@ import { FaWhatsapp } from 'react-icons/fa6';
 import { useTalentHubAuth, ApplicationItem } from './TalentHubAuthContext';
 import { downloadApplicationPdf } from '../../services/applicationPdfService';
 import { getWorkGuideShareUrl } from '../WorkGuideRenderer';
+import { emitAdminToast } from '../../lib/adminToastBus';
 
 interface TalentHubApplicationsProps {
   onNavigateOpportunities?: () => void;
@@ -55,8 +56,10 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
         terms_accepted: app.terms_accepted,
         terms_accepted_at: app.terms_accepted_at,
       });
+      emitAdminToast('PDF Downloaded', `Application PDF for ${app.opportunity_title || 'program'} downloaded.`, 'success');
     } catch (err) {
       console.error('Failed to generate application PDF:', err);
+      emitAdminToast('Download Failed', 'Failed to generate application PDF. Please try again.', 'error');
     } finally {
       setIsDownloadingPdf(null);
     }
@@ -470,6 +473,7 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
                             onClick={() => {
                               navigator.clipboard.writeText(guideUrl);
                               setCopiedGuideId(selectedApplication.id);
+                              emitAdminToast('Guide Link Copied', 'Work guide link copied to clipboard.', 'info');
                               setTimeout(() => setCopiedGuideId(null), 1800);
                             }}
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-mono font-bold text-white cursor-pointer"

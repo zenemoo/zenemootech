@@ -41,6 +41,7 @@ import {
   exportTeamToXLSX,
   exportTeamToPDF,
 } from '../../utils/teamExportUtils';
+import { emitAdminToast, classifyStatusToast } from '../../lib/adminToastBus';
 
 // Standard Indian states list for clean auto-suggestions
 const INDIAN_STATES = [
@@ -150,13 +151,20 @@ export const TalentHubTeam: React.FC = () => {
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Toast / Copy notification
+  // Toast / Copy notification (Unified Design 1 Obsidian Glass & Neon Bar)
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
-  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
-    setToastMessage({ text, type });
-    setTimeout(() => setToastMessage(null), 3500);
+  const showToast = (text: string, type?: 'success' | 'error') => {
+    if (type) {
+      emitAdminToast(
+        type === 'error' ? 'Team Action Failed' : 'Team Updated',
+        text,
+        type
+      );
+    } else {
+      const classified = classifyStatusToast(text);
+      emitAdminToast(classified.title, classified.message, classified.type);
+    }
   };
 
   const handleCopy = (text: string, key: string) => {
@@ -552,29 +560,6 @@ export const TalentHubTeam: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Toast Notification */}
-      <AnimatePresence>
-        {toastMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className={`fixed top-6 right-6 z-50 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm font-medium border ${
-              toastMessage.type === 'success'
-                ? 'bg-emerald-950/90 text-emerald-200 border-emerald-500/30'
-                : 'bg-rose-950/90 text-rose-200 border-rose-500/30'
-            }`}
-          >
-            {toastMessage.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-400" />
-            )}
-            {toastMessage.text}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* ── HEADER & VENDOR IDENTITY ── */}
       <div data-tour-id="th-team-header" className="bg-gradient-to-r from-slate-900/90 via-slate-900/60 to-slate-950 border border-slate-800/80 rounded-2xl p-6 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-sky-500/5 rounded-full blur-3xl pointer-events-none" />

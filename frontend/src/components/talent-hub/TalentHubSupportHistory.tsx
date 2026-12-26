@@ -22,6 +22,7 @@ import { useTalentHubAuth } from './TalentHubAuthContext';
 import { api, supportApi } from '../../services/api';
 import { downloadPaymentReceiptPdf, PaymentReceiptData } from '../../services/receiptService';
 import { SupportContributionSection } from '../SupportContributionSection';
+import { emitAdminToast } from '../../lib/adminToastBus';
 
 interface ContributionItem {
   id?: string;
@@ -85,12 +86,19 @@ export const TalentHubSupportHistory: React.FC<TalentHubSupportHistoryProps> = (
         setTotalSupported(data.totalSupported || 0);
         setSuccessfulCount(data.successfulCount || 0);
         setTotalCount(data.totalCount || (data.contributions?.length || 0));
+        if (isManualRefresh) {
+          emitAdminToast('History Updated', 'Support contribution history refreshed.', 'success');
+        }
       } else {
         throw new Error(data?.message || 'Failed to load support payment history.');
       }
     } catch (err: any) {
       console.error('Failed to load contributions:', err);
-      setError(err?.response?.data?.message || err?.message || 'Unable to load your payment history. Please try again.');
+      const errMsg = err?.response?.data?.message || err?.message || 'Unable to load your payment history. Please try again.';
+      setError(errMsg);
+      if (isManualRefresh) {
+        emitAdminToast('Refresh Failed', errMsg, 'error');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -159,9 +167,10 @@ export const TalentHubSupportHistory: React.FC<TalentHubSupportHistoryProps> = (
       }
 
       await downloadPaymentReceiptPdf(receiptData);
+      emitAdminToast('Receipt Downloaded', `Saved receipt PDF (${receiptData.receiptNo || item.orderId}).`, 'success');
     } catch (downloadErr: any) {
       console.error('Receipt download error:', downloadErr);
-      alert('Could not download receipt. Please try again or contact support@zenemoo.in.');
+      emitAdminToast('Download Failed', 'Could not download receipt. Please try again or contact support@zenemoo.in.', 'error');
     } finally {
       setDownloadingId(null);
     }

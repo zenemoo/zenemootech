@@ -44,6 +44,7 @@ import { SeoImage } from '../../seo/components/SeoImage';
 import { ZENEMOO_SOCIAL_LINKS } from '../SocialData';
 import { paymentWorkerApi } from '../../services/paymentWorkerApi';
 import { useActiveLogo } from '../../lib/useActiveLogo';
+import { emitAdminToast } from '../../lib/adminToastBus';
 
 export type TalentHubTab = 'dashboard' | 'profile' | 'opportunities' | 'applications' | 'referrals' | 'team' | 'payments' | 'pools' | 'support-zenemooindia' | 'support-history';
 
@@ -88,7 +89,7 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
   const [isDobModalOpen, setIsDobModalOpen] = useState(false);
   const [isSavingDob, setIsSavingDob] = useState(false);
   const [dobErrorMsg, setDobErrorMsg] = useState<string | null>(null);
-  const [dobSavedToast, setDobSavedToast] = useState(false);
+  const [dobSavedToast, setDobSavedToast] = useState(false); // kept unused check clean
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [tourStartAtSpotlight, setTourStartAtSpotlight] = useState(false);
 
@@ -202,6 +203,7 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
     if (!text) return;
     navigator.clipboard.writeText(text);
     setCopiedField(fieldName);
+    emitAdminToast('Copied to Clipboard', `${fieldName} copied.`, 'info');
     setTimeout(() => setCopiedField(null), 2000);
   };
 
@@ -256,7 +258,14 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
 
   const handleManualRefresh = async () => {
     if (isRefreshing) return;
-    await refreshTalentHubData(true, currentTab);
+    const status = await refreshTalentHubData(true, currentTab);
+    if (status === 'cooldown') {
+      emitAdminToast('Already Up to Date', 'Please wait a moment before refreshing again.', 'info');
+      return;
+    }
+    if (status === 'refreshed') {
+      emitAdminToast('Talent Hub Updated', 'Your active view is refreshed; background data syncing smoothly.', 'success');
+    }
     setShowRefreshFeedback(true);
     setTimeout(() => setShowRefreshFeedback(false), 2000);
   };
@@ -954,13 +963,6 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
           </div>
         )}
 
-        {dobSavedToast && (
-          <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-[175] px-4 py-3 rounded-2xl bg-[#09151f] border border-emerald-500/40 text-emerald-300 flex items-center gap-2.5 shadow-2xl animate-in slide-in-from-bottom-4">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="text-xs font-bold font-mono">Date of birth saved to your profile!</span>
-          </div>
-        )}
-
         <BirthdayWheelModal
           isOpen={isDobModalOpen}
           initialValue={talentProfile?.date_of_birth || null}
@@ -979,10 +981,11 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
             setIsSavingDob(false);
             if (res.success) {
               setIsDobModalOpen(false);
-              setDobSavedToast(true);
-              window.setTimeout(() => setDobSavedToast(false), 4000);
+              emitAdminToast('Date of Birth Updated', 'Date of birth saved to your profile.', 'success');
             } else {
-              setDobErrorMsg(res.error || 'Failed to save date of birth.');
+              const msg = res.error || 'Failed to save date of birth.';
+              setDobErrorMsg(msg);
+              emitAdminToast('Update Failed', msg, 'error');
             }
           }}
         />

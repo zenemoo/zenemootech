@@ -6,6 +6,7 @@ import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { setAuthReturnDestination } from '../../lib/authReturnRouting';
+import { emitAdminToast } from '../../lib/adminToastBus';
 
 export interface TalentProfile {
   id: string;
@@ -169,7 +170,7 @@ interface TalentHubAuthContextType {
   sendEmailOtp: (email: string) => Promise<{ success: boolean; error?: string }>;
   verifyEmailOtp: (email: string, token: string) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
-  refreshTalentHubData: (isManual?: boolean, activeTab?: string) => Promise<void>;
+  refreshTalentHubData: (isManual?: boolean, activeTab?: string) => Promise<'refreshed' | 'cooldown' | 'skipped'>;
   registerTabRefresher: (tabKey: string, handler: () => Promise<void>) => () => void;
   mutateApplications: (newOrUpdatedApp: ApplicationItem) => void;
   updateProfile: (payload: Record<string, any>) => Promise<{ success: boolean; message?: string; error?: string }>;
@@ -337,9 +338,9 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
    * free-tier server & DB load flat.
    */
   const refreshTalentHubData = useCallback(
-    async (isManual = false, activeTab?: string) => {
+    async (isManual = false, activeTab?: string): Promise<'refreshed' | 'cooldown' | 'skipped'> => {
       const currentToken = session?.access_token;
-      if (!currentToken || isRefreshingRef.current) return;
+      if (!currentToken || isRefreshingRef.current) return 'skipped';
 
       // Cooldown guard against rapid repeated clicks on the same tab (4s)
       const now = Date.now();
@@ -348,7 +349,7 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
         lastManualRefreshRef.current.tab === activeTab &&
         now - lastManualRefreshRef.current.at < 4000
       ) {
-        return;
+        return 'cooldown';
       }
 
       if (isManual) {
@@ -432,7 +433,7 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       }
 
-      // Stage 2 (Background Staggered Queue): Refresh remaining shared data 1-by-1 with ~300ms spacing
+      // Stage 2 (Background Staggered Queue): Refresh remaining shared data 1-by-1 without blocking Stage 1 return
       const basePriorityOrder: Array<'profile' | 'applications' | 'opportunities' | 'paymentSummary'> =
         activeTab === 'opportunities'
           ? ['applications', 'profile', 'paymentSummary']
@@ -440,17 +441,21 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       const remainingQueue = basePriorityOrder.filter((item) => !doneCore.has(item));
 
-      for (const item of remainingQueue) {
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        if (refreshSequenceRef.current !== seqId || !sessionTokenRef.current) {
-          return;
+      void (async () => {
+        for (const item of remainingQueue) {
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          if (refreshSequenceRef.current !== seqId || !sessionTokenRef.current) {
+            return;
+          }
+          await fetchCoreResource(item);
         }
-        await fetchCoreResource(item);
-      }
 
-      if (refreshSequenceRef.current === seqId && sessionTokenRef.current) {
-        setLastRefreshedAt(new Date());
-      }
+        if (refreshSequenceRef.current === seqId && sessionTokenRef.current) {
+          setLastRefreshedAt(new Date());
+        }
+      })();
+
+      return 'refreshed';
     },
     [session?.access_token]
   );
@@ -922,6 +927,7 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
       refreshSequenceRef.current += 1;
       lastManualRefreshRef.current = { at: 0 };
       await supabase.auth.signOut();
+      emitAdminToast('Signed Out', 'You have been signed out of Talent Hub.', 'info');
       setSession(null);
       setUser(null);
       setTalentProfile(null);

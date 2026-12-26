@@ -40,6 +40,7 @@ import {
 import confetti from 'canvas-confetti';
 import { useTalentHubAuth, OpportunityItem } from './TalentHubAuthContext';
 import { talentHubApi } from '../../services/talentHubApi';
+import { emitAdminToast } from '../../lib/adminToastBus';
 import {
   generateReferralCSV,
   generateReferralXLSX,
@@ -332,8 +333,14 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
         token,
         timestamp: Date.now(),
       };
+      if (isManual) {
+        emitAdminToast('Referrals Synced', 'Latest referral counts and groups loaded.', 'success');
+      }
     } catch (err) {
       console.warn('[TalentHub Referrals Fetch Error]:', err);
+      if (isManual) {
+        emitAdminToast('Sync Failed', 'Unable to refresh referral data right now.', 'error');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -381,6 +388,7 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
         document.body.removeChild(el);
       }
       setCopiedCode(true);
+      emitAdminToast('Referral Code Copied', `${referralCode} copied to clipboard.`, 'info');
       try {
         confetti({
           particleCount: 25,
@@ -407,6 +415,7 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
         document.body.removeChild(el);
       }
       setCopiedAppId(appId);
+      emitAdminToast('Application ID Copied', `${appId} copied to clipboard.`, 'info');
       setTimeout(() => setCopiedAppId(null), 2000);
     } catch (_) {}
   };
@@ -430,6 +439,9 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
           if (referralSessionCache.customWhatsappGroups) {
             referralSessionCache.customWhatsappGroups[oppId] = nextEntry;
           }
+          emitAdminToast('WhatsApp Group Off', 'Group link hidden for future referrals on this project.', 'info');
+        } else {
+          emitAdminToast('Update Failed', res?.message || 'Unable to turn off WhatsApp group.', 'error');
         }
       } else {
         // Turn WhatsApp Group ON (restore saved custom link if one exists, else restore Official Default)
@@ -447,6 +459,9 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
             if (referralSessionCache.customWhatsappGroups) {
               referralSessionCache.customWhatsappGroups[oppId] = nextEntry;
             }
+            emitAdminToast('Custom Group Restored', 'Your WhatsApp group link is active again.', 'success');
+          } else {
+            emitAdminToast('Update Failed', res?.message || 'Unable to enable WhatsApp group.', 'error');
           }
         } else {
           const res = await talentHubApi.deleteOpportunityWhatsappGroup(oppId, token);
@@ -461,11 +476,15 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
             if (referralSessionCache.customWhatsappGroups) {
               referralSessionCache.customWhatsappGroups[oppId] = nextEntry;
             }
+            emitAdminToast('Default Group Active', 'Official Zenemoo WhatsApp group is now active.', 'success');
+          } else {
+            emitAdminToast('Update Failed', res?.message || 'Unable to enable default group.', 'error');
           }
         }
       }
     } catch (err) {
       console.error('[Toggle WhatsApp Group Error]:', err);
+      emitAdminToast('Network Error', 'Failed to update WhatsApp group setting.', 'error');
     } finally {
       setTogglingWhatsappOppId(null);
     }
@@ -514,6 +533,7 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
         document.body.removeChild(el);
       }
       setCopiedOppId(oppId);
+      emitAdminToast('Referral Link Copied', 'Project referral link copied to clipboard.', 'success');
       try {
         confetti({
           particleCount: 20,
@@ -772,8 +792,10 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
         const pdfBuffer = await generateReferralPDF(exportSummary, exportApplicants, false);
         downloadFile(pdfBuffer, `Zenemoo_Referral_Report_${safeProjectName}_${dateSlug}.pdf`, 'application/pdf');
       }
+      emitAdminToast('Report Exported', `${format.toUpperCase()} report downloaded successfully.`, 'success');
     } catch (err) {
       console.error('[Export Error]:', err);
+      emitAdminToast('Export Failed', `Could not generate ${format.toUpperCase()} report.`, 'error');
     } finally {
       setIsExporting(false);
     }
@@ -1849,9 +1871,12 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
                               if (referralSessionCache.customWhatsappGroups) {
                                 referralSessionCache.customWhatsappGroups[firstTimePrompt.oppId] = nextEntry;
                               }
+                              emitAdminToast('WhatsApp Group Off', 'Group link hidden for your referrals on this project.', 'info');
                               const pending = firstTimePrompt.pendingAction;
                               setFirstTimePrompt(null);
                               if (pending) pending();
+                            } else {
+                              emitAdminToast('Update Failed', res?.message || 'Unable to turn off WhatsApp group.', 'error');
                             }
                           } finally {
                             setIsSavingCustomGroup(false);
@@ -1999,16 +2024,21 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
                               if (referralSessionCache.customWhatsappGroups) {
                                 referralSessionCache.customWhatsappGroups[firstTimePrompt.oppId] = updatedGroup;
                               }
+                              emitAdminToast('WhatsApp Group Saved', 'Custom WhatsApp group is now active for this project.', 'success');
                               const pending = firstTimePrompt.pendingAction;
                               setFirstTimePrompt(null);
                               if (pending) {
                                 pending();
                               }
                             } else {
-                              setFirstTimeError(res?.error || 'Failed to save WhatsApp group. Please try again.');
+                              const errMsg = res?.error || 'Failed to save WhatsApp group. Please try again.';
+                              setFirstTimeError(errMsg);
+                              emitAdminToast('Save Failed', errMsg, 'error');
                             }
                           } catch (err: any) {
-                            setFirstTimeError(err?.message || 'Network error saving WhatsApp group.');
+                            const errMsg = err?.message || 'Network error saving WhatsApp group.';
+                            setFirstTimeError(errMsg);
+                            emitAdminToast('Network Error', errMsg, 'error');
                           } finally {
                             setIsSavingCustomGroup(false);
                           }
@@ -2157,12 +2187,17 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
                               if (referralSessionCache.customWhatsappGroups) {
                                 referralSessionCache.customWhatsappGroups[manageModal.oppId] = nextEntry;
                               }
+                              emitAdminToast('WhatsApp Group Off', 'Group link hidden for future referrals.', 'info');
                               setManageModal(null);
                             } else {
-                              setManageError(res?.error || 'Failed to turn off WhatsApp group.');
+                              const errMsg = res?.error || 'Failed to turn off WhatsApp group.';
+                              setManageError(errMsg);
+                              emitAdminToast('Update Failed', errMsg, 'error');
                             }
                           } catch (err: any) {
-                            setManageError(err?.message || 'Network error.');
+                            const errMsg = err?.message || 'Network error.';
+                            setManageError(errMsg);
+                            emitAdminToast('Network Error', errMsg, 'error');
                           } finally {
                             setIsManagingGroup(false);
                           }
@@ -2306,12 +2341,17 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
                               if (referralSessionCache.customWhatsappGroups) {
                                 referralSessionCache.customWhatsappGroups[manageModal.oppId] = updatedGroup;
                               }
+                              emitAdminToast('WhatsApp Group Updated', 'Updated WhatsApp group link saved.', 'success');
                               setManageModal(null);
                             } else {
-                              setManageError(res?.error || 'Failed to update WhatsApp group.');
+                              const errMsg = res?.error || 'Failed to update WhatsApp group.';
+                              setManageError(errMsg);
+                              emitAdminToast('Update Failed', errMsg, 'error');
                             }
                           } catch (err: any) {
-                            setManageError(err?.message || 'Network error updating WhatsApp group.');
+                            const errMsg = err?.message || 'Network error updating WhatsApp group.';
+                            setManageError(errMsg);
+                            emitAdminToast('Network Error', errMsg, 'error');
                           } finally {
                             setIsManagingGroup(false);
                           }
@@ -2394,12 +2434,17 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
                               if (referralSessionCache.customWhatsappGroups) {
                                 referralSessionCache.customWhatsappGroups[manageModal.oppId] = removedGroup;
                               }
+                              emitAdminToast('Reset to Default Group', 'Official company WhatsApp group restored.', 'info');
                               setManageModal(null);
                             } else {
-                              setManageError(res?.error || 'Failed to remove WhatsApp group.');
+                              const errMsg = res?.error || 'Failed to remove WhatsApp group.';
+                              setManageError(errMsg);
+                              emitAdminToast('Reset Failed', errMsg, 'error');
                             }
                           } catch (err: any) {
-                            setManageError(err?.message || 'Network error removing WhatsApp group.');
+                            const errMsg = err?.message || 'Network error removing WhatsApp group.';
+                            setManageError(errMsg);
+                            emitAdminToast('Network Error', errMsg, 'error');
                           } finally {
                             setIsManagingGroup(false);
                           }

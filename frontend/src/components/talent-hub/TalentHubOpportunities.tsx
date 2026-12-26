@@ -45,6 +45,7 @@ import { downloadApplicationPdf } from '../../services/applicationPdfService';
 import { parseQuestionOptions } from '../../lib/opportunityStore';
 import { invalidateReferralSessionCache } from './TalentHubReferrals';
 import { getWorkGuideShareUrl } from '../WorkGuideRenderer';
+import { emitAdminToast } from '../../lib/adminToastBus';
 
 export const TalentHubOpportunities: React.FC = () => {
   const { talentProfile, token, opportunities, applications, isDataLoading, mutateApplications } = useTalentHubAuth();
@@ -100,8 +101,10 @@ export const TalentHubOpportunities: React.FC = () => {
         custom_questions: opp.custom_questions,
         terms_accepted: true,
       });
+      emitAdminToast('PDF Downloaded', `Application PDF for ${opp.title} is ready.`, 'success');
     } catch (err) {
       console.error('[PDF Download Error]:', err);
+      emitAdminToast('Download Failed', 'Unable to generate application PDF. Please try again.', 'error');
     } finally {
       setDownloadingPdfId(null);
     }
@@ -260,6 +263,7 @@ export const TalentHubOpportunities: React.FC = () => {
         }
         invalidateReferralSessionCache();
         clearActiveReferralCode(selectedOppForApply.id);
+        emitAdminToast('Application Submitted', `Submitted for ${selectedOppForApply.title}.`, 'success');
 
         try {
           confetti({
@@ -269,7 +273,9 @@ export const TalentHubOpportunities: React.FC = () => {
           });
         } catch (_) {}
       } else {
-        setSubmitError(res?.message || 'Failed to submit application. Please try again.');
+        const msg = res?.message || 'Failed to submit application. Please try again.';
+        setSubmitError(msg);
+        emitAdminToast('Submission Failed', msg, 'error');
       }
     } catch (err: any) {
       console.error('[Application Submission Error]:', err?.response?.data || err.message);
@@ -279,6 +285,7 @@ export const TalentHubOpportunities: React.FC = () => {
           ? 'You have already applied for this opportunity.'
           : 'We could not submit your application. Please try again.');
       setSubmitError(errMsg);
+      emitAdminToast('Submission Failed', errMsg, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -820,6 +827,7 @@ export const TalentHubOpportunities: React.FC = () => {
                                   onClick={() => {
                                     navigator.clipboard.writeText(guideUrl);
                                     setCopiedGuideUrl(true);
+                                    emitAdminToast('Guide Link Copied', 'Work guide link copied to clipboard.', 'info');
                                     setTimeout(() => setCopiedGuideUrl(false), 2000);
                                   }}
                                   className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 font-mono font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -1195,6 +1203,7 @@ export const TalentHubOpportunities: React.FC = () => {
                           if (submitSuccess.applicant_id) {
                             navigator.clipboard.writeText(submitSuccess.applicant_id);
                             setCopiedAppId(true);
+                            emitAdminToast('Application ID Copied', `${submitSuccess.applicant_id} copied to clipboard.`, 'info');
                             setTimeout(() => setCopiedAppId(false), 2000);
                           }
                         }}
@@ -1289,6 +1298,7 @@ export const TalentHubOpportunities: React.FC = () => {
                             onClick={() => {
                               navigator.clipboard.writeText(guideUrl);
                               setCopiedGuideUrl(true);
+                              emitAdminToast('Guide Link Copied', 'Work guide link copied to clipboard.', 'info');
                               setTimeout(() => setCopiedGuideUrl(false), 2000);
                             }}
                             className="py-3 px-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs font-mono flex items-center justify-center gap-1.5 cursor-pointer"
@@ -1673,11 +1683,14 @@ export const TalentHubOpportunities: React.FC = () => {
                                   await navigator.clipboard.writeText(referralUrl);
                                 }
                                 setCopiedRefLink(true);
+                                emitAdminToast('Referral Link Copied', 'Your project referral link has been copied.', 'success');
                                 try {
                                   confetti({ particleCount: 20, spread: 45, origin: { y: 0.8 }, colors: ['#06B6D4', '#3B82F6'] });
                                 } catch (_) {}
                                 setTimeout(() => setCopiedRefLink(false), 2000);
-                              } catch (_) {}
+                              } catch (_) {
+                                emitAdminToast('Copy Failed', 'Unable to copy referral link.', 'error');
+                              }
                             }}
                             className="flex-1 py-2.5 px-4 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 text-xs font-mono font-bold border border-cyan-500/40 flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95"
                           >

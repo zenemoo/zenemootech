@@ -29,6 +29,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../../lib/supabaseClient';
 import { useTalentHubAuth } from './TalentHubAuthContext';
 import { ContributorJourneyModal } from './ContributorJourneyModal';
+import { emitAdminToast } from '../../lib/adminToastBus';
 import {
   paymentWorkerApi,
   PaymentRecord,
@@ -567,9 +568,18 @@ export const TalentHubPayments: React.FC = () => {
 
         <div className="flex items-center justify-end px-2">
           <button
-            onClick={() => {
-              if (activeTab === 'history') loadTalentData(false);
-              else loadLeaderboardData(false);
+            onClick={async () => {
+              try {
+                if (activeTab === 'history') await loadTalentData(false);
+                else await loadLeaderboardData(false);
+                emitAdminToast(
+                  'Payments Updated',
+                  activeTab === 'history' ? 'Latest transaction history loaded.' : 'Contributor leaderboard updated.',
+                  'success'
+                );
+              } catch {
+                emitAdminToast('Refresh Failed', 'Unable to refresh payment records.', 'error');
+              }
             }}
             disabled={isRefreshing || isLeaderboardLoading}
             className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors"

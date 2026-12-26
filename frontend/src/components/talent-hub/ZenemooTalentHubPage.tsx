@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useContext } from 'react';
+import { AdminToastContainer } from '../AdminToastContainer';
 import { TalentHubAuthProvider, TalentHubAuthContext, useTalentHubAuth } from './TalentHubAuthContext';
 import { TalentHubLayout } from './TalentHubLayout';
 import { TalentHubLoginPage } from './TalentHubLoginPage';
@@ -125,12 +126,15 @@ export const ZenemooTalentHubPage: React.FC<ZenemooTalentHubPageProps> = ({
   const existingContext = useContext(TalentHubAuthContext);
 
   const content = (
-    <TalentHubContent
-      currentSubRoute={subRoute}
-      onChangeSubRoute={handleSubRouteChange}
-      onNavigateHome={onNavigateHome}
-      onNavigateRegister={onNavigateRegister}
-    />
+    <>
+      <AdminToastContainer />
+      <TalentHubContent
+        currentSubRoute={subRoute}
+        onChangeSubRoute={handleSubRouteChange}
+        onNavigateHome={onNavigateHome}
+        onNavigateRegister={onNavigateRegister}
+      />
+    </>
   );
 
   if (existingContext) {

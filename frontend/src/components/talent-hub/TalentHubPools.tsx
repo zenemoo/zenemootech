@@ -23,6 +23,7 @@ import {
 import { useTalentHubAuth } from './TalentHubAuthContext';
 import { poolApi, PoolItem, PoolHistoryItem } from '../../services/poolApi';
 import { PoolShareModal } from '../pool/PoolShareModal';
+import { emitAdminToast } from '../../lib/adminToastBus';
 
 export const TalentHubPools: React.FC = () => {
   const { session, user, talentProfile, registerTabRefresher } = useTalentHubAuth();
@@ -205,7 +206,9 @@ export const TalentHubPools: React.FC = () => {
   const handleSubmit = async (pool: PoolItem) => {
     const selectedIds = selectedOptionsMap[pool.id] || [];
     if (selectedIds.length === 0) {
-      setStatusFeedback({ poolId: pool.id, msg: 'Please select at least one option before saving.', isError: true });
+      const warnMsg = 'Please select at least one option before saving.';
+      setStatusFeedback({ poolId: pool.id, msg: warnMsg, isError: true });
+      emitAdminToast('Selection Required', warnMsg, 'warning');
       return;
     }
 
@@ -230,16 +233,20 @@ export const TalentHubPools: React.FC = () => {
       );
 
       if (res.success) {
-        setStatusFeedback({ poolId: pool.id, msg: res.message || 'Interest response recorded successfully!' });
+        const okMsg = res.message || 'Interest response recorded successfully!';
+        setStatusFeedback({ poolId: pool.id, msg: okMsg });
+        emitAdminToast('Response Saved', okMsg, 'success');
         setEditingPoolIds((prev) => ({ ...prev, [pool.id]: false }));
         await loadData();
       }
     } catch (err: any) {
+      const errMsg = err?.response?.data?.message || 'Failed to submit response. Please try again.';
       setStatusFeedback({
         poolId: pool.id,
-        msg: err?.response?.data?.message || 'Failed to submit response. Please try again.',
+        msg: errMsg,
         isError: true,
       });
+      emitAdminToast('Submission Failed', errMsg, 'error');
     } finally {
       setSubmittingPoolId(null);
     }

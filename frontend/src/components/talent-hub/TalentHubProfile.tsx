@@ -20,6 +20,7 @@ import {
 import { useTalentHubAuth } from './TalentHubAuthContext';
 import { TalentHubProfileEditModal } from './TalentHubProfileEditModal';
 import { BirthdayWheelModal, formatBirthdayDisplay, calculateAgeFromDob } from '../ui/BirthdayWheelPicker';
+import { emitAdminToast } from '../../lib/adminToastBus';
 
 export const TalentHubProfile: React.FC = () => {
   const { talentProfile, languages, experiences, isProfileLoading, reloadProfile, updateDateOfBirth } = useTalentHubAuth();
@@ -27,7 +28,6 @@ export const TalentHubProfile: React.FC = () => {
   const [isDobQuickModalOpen, setIsDobQuickModalOpen] = useState<boolean>(false);
   const [isSavingDob, setIsSavingDob] = useState<boolean>(false);
   const [dobError, setDobError] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string>('');
 
   if (isProfileLoading && !talentProfile) {
     return (
@@ -67,21 +67,12 @@ export const TalentHubProfile: React.FC = () => {
   const computedAge = calculateAgeFromDob(talentProfile.date_of_birth);
 
   const handleEditSuccess = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(''), 4500);
+    emitAdminToast('Profile Updated', msg || 'Your profile changes have been saved.', 'success');
     reloadProfile();
   };
 
   return (
     <div className="space-y-4 sm:space-y-6 lg:space-y-8 animate-in fade-in duration-300 w-full max-w-full min-w-0">
-      {/* ── Success Toast ── */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-[170] p-4 rounded-2xl bg-[#09151f] border border-cyan-500/40 text-cyan-300 flex items-center gap-3 shadow-2xl shadow-cyan-950/60 animate-in slide-in-from-bottom-5">
-          <CheckCircle2 className="w-5 h-5 text-cyan-400 shrink-0" />
-          <span className="text-xs font-bold font-mono">{toastMessage}</span>
-        </div>
-      )}
-
       {/* ── Page Header ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-white/10 pb-4 sm:pb-6">
         <div>
@@ -585,10 +576,11 @@ export const TalentHubProfile: React.FC = () => {
           setIsSavingDob(false);
           if (res.success) {
             setIsDobQuickModalOpen(false);
-            setToastMessage('Date of birth saved successfully!');
-            setTimeout(() => setToastMessage(''), 4000);
+            emitAdminToast('Date of Birth Saved', 'Your date of birth was saved successfully.', 'success');
           } else {
-            setDobError(res.error || 'Failed to save date of birth.');
+            const msg = res.error || 'Failed to save date of birth.';
+            setDobError(msg);
+            emitAdminToast('Save Failed', msg, 'error');
           }
         }}
       />
