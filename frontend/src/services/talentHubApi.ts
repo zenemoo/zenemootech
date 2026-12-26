@@ -185,16 +185,27 @@ export const talentHubApi = {
   },
 
   /**
-   * Create or update custom WhatsApp group for a specific opportunity.
+   * Create, update, or disable custom WhatsApp group for a specific opportunity.
    */
-  async setOpportunityWhatsappGroup(opportunityId: string, whatsappGroupUrl: string, token: string) {
+  async setOpportunityWhatsappGroup(
+    opportunityId: string,
+    whatsappGroupUrlOrOptions: string | { whatsappGroupUrl?: string; disabled?: boolean; clearCustom?: boolean },
+    token: string
+  ) {
     if (isInvalidToken(token)) {
       return { success: false, message: 'Missing auth token' };
     }
     const baseUrl = getApiBaseUrl();
+    const payload =
+      typeof whatsappGroupUrlOrOptions === 'string'
+        ? { whatsapp_group_url: whatsappGroupUrlOrOptions }
+        : whatsappGroupUrlOrOptions.disabled
+        ? { disabled: true, clear_custom: Boolean(whatsappGroupUrlOrOptions.clearCustom) }
+        : { whatsapp_group_url: whatsappGroupUrlOrOptions.whatsappGroupUrl || '' };
+
     const response = await axios.put(
       `${baseUrl}/talent-hub/opportunities/${opportunityId}/whatsapp-group`,
-      { whatsapp_group_url: whatsappGroupUrl },
+      payload,
       createAuthHeaders(token)
     );
     return response.data;

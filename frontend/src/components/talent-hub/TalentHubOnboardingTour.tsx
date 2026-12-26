@@ -94,22 +94,26 @@ export const TalentHubOnboardingTour: React.FC<TalentHubOnboardingTourProps> = (
             id: 'opps-search',
             title: 'Search Programs',
             description:
-              'Filter listed programs instantly by language name, task type, or project keyword.',
+              'Type a language name, task type, or project keyword to filter listed programs instantly.',
             targets: ['[data-tour-id="th-opps-search"]'],
           },
           {
             id: 'opps-filters',
-            title: 'Availability Status',
+            title: 'Filter by Status',
             description:
-              'Switch between Open programs accepting applications, Coming Soon previews, and Past / Closed listings.',
+              'Tap the Filter button next to the search bar to switch between All Opportunities, Open for Applications, Coming Soon, and Past / Closed.',
             targets: ['[data-tour-id="th-opps-filters"]'],
           },
           {
             id: 'opps-card',
             title: 'Apply or Share Referral Link',
             description:
-              'Open any card for full requirements and compensation details, submit a 1-click application, or share the link with your referral code.',
-            targets: ['[data-tour-id="th-opps-first-card"]', '[data-tour-id="th-opps-grid"]'],
+              'Use the 3 card actions: View Details for full requirements, pay rates & work guide; Refer to copy your referral link; or Apply Now to submit in one click.',
+            targets: [
+              '[data-tour-id="th-opps-first-actions"]',
+              '[data-tour-id="th-opps-first-card"]',
+              '[data-tour-id="th-opps-grid"]',
+            ],
           },
         ];
 
@@ -148,11 +152,48 @@ export const TalentHubOnboardingTour: React.FC<TalentHubOnboardingTourProps> = (
             targets: ['[data-tour-id="th-ref-stats"]'],
           },
           {
-            id: 'ref-projects',
-            title: 'Project Links & Exports',
+            id: 'ref-card-counts',
+            title: 'Project Referral Counts',
             description:
-              'Click any project card to copy its direct referral URL, inspect referred applicants, or export reports as CSV, Excel, or PDF.',
-            targets: ['[data-tour-id="th-ref-projects"]'],
+              'Each project card displays its live Referred, Applied, Selected, and Pending counts so you can track performance at a glance.',
+            targets: [
+              '[data-tour-id="th-ref-first-counts"]',
+              '[data-tour-id="th-ref-first-card"]',
+              '[data-tour-id="th-ref-projects"]',
+            ],
+          },
+          {
+            id: 'ref-card-group',
+            title: 'WhatsApp Group (On / Off & Custom)',
+            description:
+              'Company WhatsApp stays On by default. Use the ON/OFF toggle to hide WhatsApp links for your referrals (Work Guidelines still send), or click + Add Group / Manage to set your own group link.',
+            targets: [
+              '[data-tour-id="th-ref-first-group"]',
+              '[data-tour-id="th-ref-first-card"]',
+              '[data-tour-id="th-ref-projects"]',
+            ],
+          },
+          {
+            id: 'ref-card-share',
+            title: 'Share Project Link',
+            description:
+              'Copy your project referral link or share it directly via WhatsApp and native share when the opportunity is accepting applications.',
+            targets: [
+              '[data-tour-id="th-ref-first-share"]',
+              '[data-tour-id="th-ref-first-card"]',
+              '[data-tour-id="th-ref-projects"]',
+            ],
+          },
+          {
+            id: 'ref-card-view',
+            title: 'View Project Referrals',
+            description:
+              'Click View Project Referrals to inspect the referred candidate list, check application statuses, and export CSV, Excel, or PDF reports.',
+            targets: [
+              '[data-tour-id="th-ref-first-view"]',
+              '[data-tour-id="th-ref-first-card"]',
+              '[data-tour-id="th-ref-projects"]',
+            ],
           },
         ];
 

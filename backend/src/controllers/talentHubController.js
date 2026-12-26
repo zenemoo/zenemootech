@@ -3,7 +3,12 @@ import { supabase } from '../config/supabase.js';
 import { supabaseService, queryAllBatched } from '../services/supabaseService.js';
 import { sendApplicationNotification } from '../services/telegramNotificationService.js';
 import { syncApplicationToGoogleSheet } from '../services/googleSheetsService.js';
-import { sendApplicationConfirmationEmail, resolveWhatsappGroupForApplication } from './opportunityApplicationController.js';
+import {
+  sendApplicationConfirmationEmail,
+  resolveWhatsappGroupStateForApplication,
+  parseStoredWhatsappGroupSetting,
+  WHATSAPP_DISABLED_PREFIX,
+} from './opportunityApplicationController.js';
 import {
   loadDiskRegistrations,
   saveDiskRegistrations,
@@ -304,7 +309,7 @@ export const getTalentApplications = async (req, res) => {
 
     const { data, error } = await supabase
       .from('opportunity_applications')
-      .select('id, applicant_id, opportunity_id, opportunity_title, applicant_name, applicant_email, applicant_phone, answers, status, referral_code, referrer_name, referral_source, created_at, updated_at')
+      .select('id, applicant_id, opportunity_id, opportunity_title, applicant_name, applicant_email, applicant_phone, answers, status, referral_code, referrer_name, referral_source, referred_by_id, created_at, updated_at')
       .ilike('applicant_email', email)
       .order('created_at', { ascending: false });
 
@@ -315,7 +320,10 @@ export const getTalentApplications = async (req, res) => {
 
     // Build map of opportunity custom_questions to resolve any legacy q1, q2... answer keys
     const oppIds = [...new Set((data || []).map((a) => a.opportunity_id).filter(Boolean))];
+    const referrerIds = [...new Set((data || []).map((a) => a.referred_by_id).filter(Boolean))];
     const opportunitiesMap = {};
+    const disabledWaSet = new Set();
+
     if (oppIds.length > 0) {
       try {
         const { data: opps } = await supabase
@@ -326,9 +334,34 @@ export const getTalentApplications = async (req, res) => {
           opportunitiesMap[opp.id] = opp.custom_questions || [];
         });
       } catch (_) {}
+
+      if (referrerIds.length > 0) {
+        try {
+          const { data: waRows } = await supabase
+            .from('talent_opportunity_whatsapp_groups')
+            .select('talent_registration_id, opportunity_id, whatsapp_group_url')
+            .in('talent_registration_id', referrerIds)
+            .in('opportunity_id', oppIds)
+            .eq('is_active', true);
+          (waRows || []).forEach((row) => {
+            if (parseStoredWhatsappGroupSetting(row.whatsapp_group_url).isDisabled) {
+              disabledWaSet.add(`${row.talent_registration_id}:${row.opportunity_id}`);
+            }
+          });
+        } catch (_) {}
+      }
     }
 
-    const sanitizedList = (data || []).map((app) => sanitizeApplicationRecord(app, opportunitiesMap));
+    const sanitizedList = (data || []).map((app) => {
+      const refId = app.referred_by_id;
+      const oppId = app.opportunity_id;
+      const cleanApp = sanitizeApplicationRecord(app, opportunitiesMap);
+      delete cleanApp.referred_by_id;
+      if (refId && oppId && disabledWaSet.has(`${refId}:${oppId}`)) {
+        cleanApp.whatsapp_group_disabled = true;
+      }
+      return cleanApp;
+    });
 
     return res.json({
       success: true,
@@ -619,12 +652,14 @@ export const submitTalentOpportunityApplication = async (req, res) => {
     const savedApp = insertedData && insertedData[0] ? insertedData[0] : newRecord;
     invalidateTalentOpportunitiesCache();
 
-    // Resolve Authoritative WhatsApp Group URL (Custom Vendor Group vs Admin Opportunity Default)
-    const resolvedWhatsappGroupUrl = await resolveWhatsappGroupForApplication({
+    // Resolve Authoritative WhatsApp Group URL (Custom Vendor Group vs Admin Opportunity Default vs Off)
+    const waState = await resolveWhatsappGroupStateForApplication({
       ...savedApp,
       opportunity_id: oppRecord.id,
       default_whatsapp_group_url: oppRecord?.whatsapp_group_url,
     });
+    const resolvedWhatsappGroupUrl = waState.url;
+    const whatsappGroupDisabled = waState.disabled;
 
     // Resolve Work Guide URL ONLY when configured (hidden from emails if absent)
     const hasWorkGuide = Boolean(oppRecord?.has_work_guide || (oppRecord?.work_guide && String(oppRecord.work_guide).trim()));
@@ -639,6 +674,7 @@ export const submitTalentOpportunityApplication = async (req, res) => {
         project_code: oppRecord?.public_id || '',
         partner_name: oppRecord?.partner_name || 'Zenemoo',
         whatsapp_group_url: resolvedWhatsappGroupUrl,
+        whatsapp_group_disabled: whatsappGroupDisabled,
         work_guide_url: workGuideUrl,
       }).catch((err) => {
         console.warn('[TalentHub Email Confirmation Note]:', err.message);
@@ -667,10 +703,12 @@ export const submitTalentOpportunityApplication = async (req, res) => {
       data: {
         ...sanitizeApplicationRecord(savedApp),
         whatsapp_group_url: resolvedWhatsappGroupUrl,
+        whatsapp_group_disabled: whatsappGroupDisabled,
         has_work_guide: hasWorkGuide,
         work_guide_url: workGuideUrl,
       },
       whatsapp_group_url: resolvedWhatsappGroupUrl,
+      whatsapp_group_disabled: whatsappGroupDisabled,
       has_work_guide: hasWorkGuide,
       work_guide_url: workGuideUrl,
     });
@@ -1422,13 +1460,16 @@ export const getTalentOpportunityWhatsappGroup = async (req, res) => {
       .maybeSingle();
 
     if (error || !groupRecord || !groupRecord.whatsapp_group_url) {
-      return res.json({ success: true, hasCustomGroup: false });
+      return res.json({ success: true, hasCustomGroup: false, isWhatsappDisabled: false });
     }
 
+    const parsed = parseStoredWhatsappGroupSetting(groupRecord.whatsapp_group_url);
     return res.json({
       success: true,
-      hasCustomGroup: true,
-      whatsappGroupUrl: groupRecord.whatsapp_group_url,
+      hasCustomGroup: Boolean(parsed.customUrl),
+      isWhatsappDisabled: parsed.isDisabled,
+      whatsappGroupUrl: parsed.customUrl,
+      savedCustomUrl: parsed.savedPreviousUrl,
     });
   } catch (err) {
     console.warn('[TalentHub getTalentOpportunityWhatsappGroup Note]:', err.message);
@@ -1474,10 +1515,15 @@ export const getAllTalentOpportunityWhatsappGroups = async (req, res) => {
     const groupsMap = {};
     groupRecords.forEach((r) => {
       if (r.opportunity_id && r.whatsapp_group_url) {
-        groupsMap[r.opportunity_id] = {
-          hasCustomGroup: true,
-          whatsappGroupUrl: r.whatsapp_group_url,
-        };
+        const parsed = parseStoredWhatsappGroupSetting(r.whatsapp_group_url);
+        if (parsed.isDisabled || parsed.customUrl) {
+          groupsMap[r.opportunity_id] = {
+            hasCustomGroup: Boolean(parsed.customUrl),
+            isWhatsappDisabled: parsed.isDisabled,
+            whatsappGroupUrl: parsed.customUrl,
+            savedCustomUrl: parsed.savedPreviousUrl,
+          };
+        }
       }
     });
 
@@ -1499,13 +1545,14 @@ export const setTalentOpportunityWhatsappGroup = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Unauthenticated' });
     }
     const { opportunityId } = req.params;
-    const { whatsapp_group_url } = req.body;
+    const { whatsapp_group_url, disabled, clear_custom } = req.body;
+    const isDisableRequest = disabled === true;
 
     if (!opportunityId) {
       return res.status(400).json({ success: false, message: 'Opportunity ID is required' });
     }
 
-    if (!whatsapp_group_url || !isValidWhatsAppUrl(whatsapp_group_url)) {
+    if (!isDisableRequest && (!whatsapp_group_url || !isValidWhatsAppUrl(whatsapp_group_url))) {
       return res.status(400).json({
         success: false,
         message: 'Please provide a valid WhatsApp group link (e.g. https://chat.whatsapp.com/...)',
@@ -1538,17 +1585,43 @@ export const setTalentOpportunityWhatsappGroup = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Opportunity not found' });
     }
 
-    const cleanUrl = whatsapp_group_url.trim();
+    let storedValue = '';
+    let preservedCustomUrl = '';
+
+    if (isDisableRequest) {
+      if (!clear_custom) {
+        // Preserve any previously saved custom URL so toggling back ON restores it seamlessly
+        const { data: existingRow } = await supabase
+          .from('talent_opportunity_whatsapp_groups')
+          .select('whatsapp_group_url, is_active')
+          .eq('talent_registration_id', talentRecord.id)
+          .eq('opportunity_id', oppRecord.id)
+          .maybeSingle();
+
+        if (existingRow?.whatsapp_group_url) {
+          const parsedExisting = parseStoredWhatsappGroupSetting(existingRow.whatsapp_group_url);
+          if (existingRow.is_active && parsedExisting.savedPreviousUrl) {
+            preservedCustomUrl = parsedExisting.savedPreviousUrl;
+          }
+        }
+      }
+      storedValue = preservedCustomUrl
+        ? `${WHATSAPP_DISABLED_PREFIX}|${preservedCustomUrl}`
+        : WHATSAPP_DISABLED_PREFIX;
+    } else {
+      storedValue = whatsapp_group_url.trim();
+      preservedCustomUrl = storedValue;
+    }
 
     // 3. Upsert mapping record with onConflict on (talent_registration_id, opportunity_id)
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from('talent_opportunity_whatsapp_groups')
       .upsert(
         [
           {
             talent_registration_id: talentRecord.id,
             opportunity_id: oppRecord.id,
-            whatsapp_group_url: cleanUrl,
+            whatsapp_group_url: storedValue,
             is_active: true,
             updated_at: new Date().toISOString(),
           },
@@ -1567,11 +1640,24 @@ export const setTalentOpportunityWhatsappGroup = async (req, res) => {
       });
     }
 
+    if (isDisableRequest) {
+      return res.json({
+        success: true,
+        message: 'WhatsApp group turned off for your referrals on this project.',
+        hasCustomGroup: false,
+        isWhatsappDisabled: true,
+        whatsappGroupUrl: '',
+        savedCustomUrl: preservedCustomUrl,
+      });
+    }
+
     return res.json({
       success: true,
       message: 'Custom WhatsApp group saved successfully!',
       hasCustomGroup: true,
-      whatsappGroupUrl: cleanUrl,
+      isWhatsappDisabled: false,
+      whatsappGroupUrl: storedValue,
+      savedCustomUrl: storedValue,
     });
   } catch (err) {
     console.error('[TalentHub setTalentOpportunityWhatsappGroup Exception]:', err.message);
@@ -1626,6 +1712,8 @@ export const deleteTalentOpportunityWhatsappGroup = async (req, res) => {
       success: true,
       message: 'Custom WhatsApp group removed. Default admin group will be used for future applicants.',
       hasCustomGroup: false,
+      isWhatsappDisabled: false,
+      savedCustomUrl: '',
     });
   } catch (err) {
     console.error('[TalentHub deleteTalentOpportunityWhatsappGroup Exception]:', err.message);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users,
@@ -35,6 +35,7 @@ import {
   AlertCircle,
   Trash2,
   Edit3,
+  BookOpen,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useTalentHubAuth, OpportunityItem } from './TalentHubAuthContext';
@@ -83,12 +84,19 @@ interface ReferredApplicationItem {
   referral_source?: string;
 }
 
+interface CustomWhatsappGroupEntry {
+  hasCustomGroup: boolean;
+  isWhatsappDisabled?: boolean;
+  whatsappGroupUrl?: string;
+  savedCustomUrl?: string;
+}
+
 // Session-scoped cache to avoid refetches on route transitions
 interface ReferralCache {
   stats: ReferralSummaryStats | null;
   opportunityStats: OpportunityReferralStat[];
   referredApplications: ReferredApplicationItem[];
-  customWhatsappGroups: Record<string, { hasCustomGroup: boolean; whatsappGroupUrl?: string }>;
+  customWhatsappGroups: Record<string, CustomWhatsappGroupEntry>;
   token: string | null;
   timestamp: number;
 }
@@ -118,7 +126,9 @@ interface TalentHubReferralsProps {
 }
 
 export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNavigateTeam }) => {
-  const { talentProfile, token, opportunities } = useTalentHubAuth();
+  const { talentProfile, token, opportunities, manualRefreshAt, registerTabRefresher } = useTalentHubAuth();
+  const manualRefreshAtRef = useRef(manualRefreshAt);
+  manualRefreshAtRef.current = manualRefreshAt;
 
   const handleGoToTeam = () => {
     if (onNavigateTeam) {
@@ -165,9 +175,10 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
   const [projectStatusFilter, setProjectStatusFilter] = useState<'all' | 'open' | 'active_referrals' | 'closed'>('all');
 
   // ── Custom WhatsApp Group State ──
-  const [customWhatsappGroups, setCustomWhatsappGroups] = useState<Record<string, { hasCustomGroup: boolean; whatsappGroupUrl?: string }>>(
+  const [customWhatsappGroups, setCustomWhatsappGroups] = useState<Record<string, CustomWhatsappGroupEntry>>(
     referralSessionCache.customWhatsappGroups || {}
   );
+  const [togglingWhatsappOppId, setTogglingWhatsappOppId] = useState<string | null>(null);
   const [dismissedDefaultOpps, setDismissedDefaultOpps] = useState<Set<string>>(new Set());
 
   // First-time prompt state
@@ -193,6 +204,19 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
   const [manageInputUrl, setManageInputUrl] = useState('');
   const [manageError, setManageError] = useState<string | null>(null);
   const [isManagingGroup, setIsManagingGroup] = useState(false);
+
+  // In-page Referral & Team Step-by-Step Guide Modal State
+  const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
+  const [guideTab, setGuideTab] = useState<'refer' | 'activity' | 'team'>('refer');
+
+  useEffect(() => {
+    if (!isGuideModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsGuideModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isGuideModalOpen]);
 
   const referralCode = talentProfile?.registration_code || '';
 
@@ -227,7 +251,13 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
   const fetchReferralData = useCallback(async (isManual = false) => {
     if (!token) return;
     const now = Date.now();
-    if (!isManual && referralSessionCache.token === token && referralSessionCache.stats && now - referralSessionCache.timestamp < 3 * 60 * 1000) {
+    if (
+      !isManual &&
+      referralSessionCache.token === token &&
+      referralSessionCache.stats &&
+      referralSessionCache.timestamp > manualRefreshAtRef.current &&
+      now - referralSessionCache.timestamp < 3 * 60 * 1000
+    ) {
       setStats(referralSessionCache.stats);
       setOpportunityStats(referralSessionCache.opportunityStats);
       setReferredApplications(referralSessionCache.referredApplications);
@@ -258,17 +288,36 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
         setReferredApplications(fetchedReferredApps);
       }
 
-      const parsedGroups: Record<string, { hasCustomGroup: boolean; whatsappGroupUrl?: string }> = {};
+      const parsedGroups: Record<string, CustomWhatsappGroupEntry> = {};
       if (waGroupsRes.status === 'fulfilled' && waGroupsRes.value?.success && waGroupsRes.value.groups) {
         const raw = waGroupsRes.value.groups;
         Object.keys(raw).forEach((oppId) => {
           const val = raw[oppId];
           if (typeof val === 'string' && val.trim()) {
-            parsedGroups[oppId] = { hasCustomGroup: true, whatsappGroupUrl: val.trim() };
+            parsedGroups[oppId] = {
+              hasCustomGroup: true,
+              isWhatsappDisabled: false,
+              whatsappGroupUrl: val.trim(),
+              savedCustomUrl: val.trim(),
+            };
           } else if (val && typeof val === 'object') {
             const url = val.whatsappGroupUrl || val.whatsapp_group_url || '';
-            if (val.hasCustomGroup !== false && url) {
-              parsedGroups[oppId] = { hasCustomGroup: true, whatsappGroupUrl: url };
+            const disabled = Boolean(val.isWhatsappDisabled);
+            const savedUrl = val.savedCustomUrl || url || '';
+            if (disabled) {
+              parsedGroups[oppId] = {
+                hasCustomGroup: false,
+                isWhatsappDisabled: true,
+                whatsappGroupUrl: '',
+                savedCustomUrl: savedUrl,
+              };
+            } else if (val.hasCustomGroup !== false && url) {
+              parsedGroups[oppId] = {
+                hasCustomGroup: true,
+                isWhatsappDisabled: false,
+                whatsappGroupUrl: url,
+                savedCustomUrl: savedUrl,
+              };
             }
           }
         });
@@ -293,6 +342,16 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
   useEffect(() => {
     fetchReferralData(false);
   }, [fetchReferralData]);
+
+  const refreshReferralsRef = useRef<() => Promise<void>>(async () => {});
+  refreshReferralsRef.current = async () => {
+    invalidateReferralSessionCache();
+    await fetchReferralData(true);
+  };
+
+  useEffect(() => {
+    return registerTabRefresher('referrals', () => refreshReferralsRef.current());
+  }, [registerTabRefresher]);
 
   // Construct absolute referral URL for an opportunity
   const getOpportunityReferralUrl = useCallback((oppId: string) => {
@@ -352,14 +411,75 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
     } catch (_) {}
   };
 
+  const handleToggleWhatsappGroup = async (oppId: string, currentlyDisabled: boolean) => {
+    if (!token || !oppId || togglingWhatsappOppId === oppId) return;
+    const currentEntry = customWhatsappGroups[oppId];
+    setTogglingWhatsappOppId(oppId);
+    try {
+      if (!currentlyDisabled) {
+        // Turn WhatsApp Group OFF (hides group on confirmation & email; guidelines still sent)
+        const res = await talentHubApi.setOpportunityWhatsappGroup(oppId, { disabled: true }, token);
+        if (res?.success) {
+          const nextEntry: CustomWhatsappGroupEntry = {
+            hasCustomGroup: false,
+            isWhatsappDisabled: true,
+            whatsappGroupUrl: '',
+            savedCustomUrl: res.savedCustomUrl || currentEntry?.savedCustomUrl || currentEntry?.whatsappGroupUrl || '',
+          };
+          setCustomWhatsappGroups((prev) => ({ ...prev, [oppId]: nextEntry }));
+          if (referralSessionCache.customWhatsappGroups) {
+            referralSessionCache.customWhatsappGroups[oppId] = nextEntry;
+          }
+        }
+      } else {
+        // Turn WhatsApp Group ON (restore saved custom link if one exists, else restore Official Default)
+        const savedUrl = (currentEntry?.savedCustomUrl || '').trim();
+        if (savedUrl) {
+          const res = await talentHubApi.setOpportunityWhatsappGroup(oppId, savedUrl, token);
+          if (res?.success) {
+            const nextEntry: CustomWhatsappGroupEntry = {
+              hasCustomGroup: true,
+              isWhatsappDisabled: false,
+              whatsappGroupUrl: savedUrl,
+              savedCustomUrl: savedUrl,
+            };
+            setCustomWhatsappGroups((prev) => ({ ...prev, [oppId]: nextEntry }));
+            if (referralSessionCache.customWhatsappGroups) {
+              referralSessionCache.customWhatsappGroups[oppId] = nextEntry;
+            }
+          }
+        } else {
+          const res = await talentHubApi.deleteOpportunityWhatsappGroup(oppId, token);
+          if (res?.success) {
+            const nextEntry: CustomWhatsappGroupEntry = {
+              hasCustomGroup: false,
+              isWhatsappDisabled: false,
+              whatsappGroupUrl: '',
+              savedCustomUrl: '',
+            };
+            setCustomWhatsappGroups((prev) => ({ ...prev, [oppId]: nextEntry }));
+            if (referralSessionCache.customWhatsappGroups) {
+              referralSessionCache.customWhatsappGroups[oppId] = nextEntry;
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[Toggle WhatsApp Group Error]:', err);
+    } finally {
+      setTogglingWhatsappOppId(null);
+    }
+  };
+
   const triggerOpportunityReferralAction = (
     oppId: string,
     oppTitle: string,
     defaultUrl: string,
     action: () => void
   ) => {
-    // If the talent already has a custom group configured for this exact opportunity, proceed immediately
-    if (customWhatsappGroups[oppId]?.hasCustomGroup) {
+    const waConfig = customWhatsappGroups[oppId];
+    // Proceed immediately if vendor already configured a custom group OR explicitly turned WhatsApp Off
+    if (waConfig?.hasCustomGroup || waConfig?.isWhatsappDisabled) {
       action();
       return;
     }
@@ -678,6 +798,19 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
               Share active AI opportunities with your network using your permanent referral link. When candidates apply through your link, submissions are automatically recorded under your dashboard.
             </p>
+            <div className="pt-1 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setGuideTab('refer');
+                  setIsGuideModalOpen(true);
+                }}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/15 hover:border-white/25 text-slate-200 hover:text-white text-xs font-medium transition-colors cursor-pointer"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-cyan-400" />
+                <span>How Referrals &amp; Team Work</span>
+              </button>
+            </div>
           </div>
 
           {/* Referral Code Card */}
@@ -873,14 +1006,19 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-            {filteredProjectCards.map((project) => {
+            {(() => {
+              const firstOpenIdx = filteredProjectCards.findIndex((p) => p.statusCategory === 'open');
+              const guideTargetIdx = firstOpenIdx >= 0 ? firstOpenIdx : 0;
+              return filteredProjectCards.map((project, idx) => {
               const isOpen = project.statusCategory === 'open';
               const isComingSoon = project.statusCategory === 'coming_soon';
+              const isGuideTargetCard = idx === guideTargetIdx;
               const referralUrl = getOpportunityReferralUrl(project.opportunity_id);
 
               return (
                 <div
                   key={project.opportunity_id}
+                  data-tour-id={isGuideTargetCard ? 'th-ref-first-card' : undefined}
                   className="rounded-2xl bg-[#080d19]/90 border border-white/10 hover:border-cyan-500/40 p-5 sm:p-6 transition-all duration-300 flex flex-col justify-between gap-5 group shadow-lg"
                 >
                   <div className="space-y-3">
@@ -913,7 +1051,10 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
                     </div>
 
                     {/* Project Referral Metrics */}
-                    <div className="grid grid-cols-4 gap-2 py-3 px-3.5 rounded-xl bg-white/[0.03] border border-white/5 text-center">
+                    <div
+                      data-tour-id={isGuideTargetCard ? 'th-ref-first-counts' : undefined}
+                      className="grid grid-cols-4 gap-2 py-3 px-3.5 rounded-xl bg-white/[0.03] border border-white/5 text-center"
+                    >
                       <div>
                         <span className="text-[10px] font-mono text-slate-400 block">Referred</span>
                         <span className="text-sm sm:text-base font-extrabold text-white font-mono">{project.total}</span>
@@ -935,61 +1076,123 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
 
                   {/* Actions Area */}
                   <div className="space-y-3 pt-2 border-t border-white/10">
-                    {/* WhatsApp Group Configuration Status / Quick Manage */}
-                    {isOpen && (
-                      <div className="pt-1">
-                        {customWhatsappGroups[project.opportunity_id]?.hasCustomGroup ? (
-                          <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-mono">
-                            <span className="flex items-center gap-1.5 text-emerald-300 font-semibold">
-                              <MessageCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                              <span>WhatsApp Group Added</span>
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setManageModal({
-                                  oppId: project.opportunity_id,
-                                  oppTitle: project.opportunity_title,
-                                  currentUrl: customWhatsappGroups[project.opportunity_id]?.whatsappGroupUrl || '',
-                                  defaultUrl: project.oppItem?.whatsapp_group_url || '',
-                                });
-                                setManageStep('view');
-                                setManageInputUrl(customWhatsappGroups[project.opportunity_id]?.whatsappGroupUrl || '');
-                                setManageError(null);
-                              }}
-                              className="text-cyan-400 hover:text-cyan-300 underline font-bold cursor-pointer text-[11px]"
-                            >
-                              Manage
-                            </button>
+                    {/* WhatsApp Group Configuration Status & On/Off Switch */}
+                    {isOpen && (() => {
+                      const waCfg = customWhatsappGroups[project.opportunity_id];
+                      const isDisabled = Boolean(waCfg?.isWhatsappDisabled);
+                      const hasCustom = Boolean(waCfg?.hasCustomGroup && waCfg?.whatsappGroupUrl);
+                      const isToggling = togglingWhatsappOppId === project.opportunity_id;
+
+                      return (
+                        <div
+                          data-tour-id={isGuideTargetCard ? 'th-ref-first-group' : undefined}
+                          className="pt-1"
+                        >
+                          <div
+                            className={`flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-mono transition-colors ${
+                              isDisabled
+                                ? 'bg-slate-900/70 border-white/10 text-slate-400'
+                                : hasCustom
+                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                                : 'bg-white/[0.02] border-white/10 text-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <MessageCircle
+                                className={`w-3.5 h-3.5 shrink-0 ${
+                                  isDisabled
+                                    ? 'text-slate-500'
+                                    : hasCustom
+                                    ? 'text-emerald-400'
+                                    : 'text-cyan-400'
+                                }`}
+                              />
+                              <span className="truncate font-medium">
+                                {isDisabled
+                                  ? 'WhatsApp Group: Off'
+                                  : hasCustom
+                                  ? 'Custom Group Active'
+                                  : 'Official WhatsApp (Default)'}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {hasCustom ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setManageModal({
+                                      oppId: project.opportunity_id,
+                                      oppTitle: project.opportunity_title,
+                                      currentUrl: waCfg?.whatsappGroupUrl || '',
+                                      defaultUrl: project.oppItem?.whatsapp_group_url || '',
+                                    });
+                                    setManageStep('view');
+                                    setManageInputUrl(waCfg?.whatsappGroupUrl || '');
+                                    setManageError(null);
+                                  }}
+                                  className="text-cyan-400 hover:text-cyan-300 font-semibold cursor-pointer text-[11px]"
+                                >
+                                  Manage
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFirstTimePrompt({
+                                      oppId: project.opportunity_id,
+                                      oppTitle: project.opportunity_title,
+                                      defaultUrl: project.oppItem?.whatsapp_group_url || '',
+                                      pendingAction: () => {},
+                                    });
+                                    setFirstTimeStep('input');
+                                    setFirstTimeInputUrl(waCfg?.savedCustomUrl || '');
+                                    setFirstTimeError(null);
+                                  }}
+                                  className="text-cyan-400 hover:text-cyan-300 font-semibold cursor-pointer text-[11px]"
+                                >
+                                  + Add Group
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={!isDisabled}
+                                aria-label={isDisabled ? 'Turn on WhatsApp group' : 'Turn off WhatsApp group'}
+                                title={
+                                  isDisabled
+                                    ? 'WhatsApp group hidden — click to turn ON'
+                                    : 'WhatsApp group active — click to turn OFF'
+                                }
+                                disabled={isToggling}
+                                onClick={() => handleToggleWhatsappGroup(project.opportunity_id, isDisabled)}
+                                className={`relative inline-flex h-5 w-9 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-50 ${
+                                  !isDisabled
+                                    ? 'bg-emerald-500/30 border-emerald-400/60'
+                                    : 'bg-white/10 border-white/15'
+                                }`}
+                              >
+                                <span
+                                  className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${
+                                    !isDisabled
+                                      ? 'translate-x-4 bg-emerald-400'
+                                      : 'translate-x-0.5 bg-slate-400'
+                                  }`}
+                                />
+                              </button>
+                            </div>
                           </div>
-                        ) : (
-                          <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-white/[0.02] border border-white/5 text-[11px] font-mono text-slate-400">
-                            <span className="truncate max-w-[170px] sm:max-w-none">Official WhatsApp (Default)</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setFirstTimePrompt({
-                                  oppId: project.opportunity_id,
-                                  oppTitle: project.opportunity_title,
-                                  defaultUrl: project.oppItem?.whatsapp_group_url || '',
-                                  pendingAction: () => {},
-                                });
-                                setFirstTimeStep('input');
-                                setFirstTimeInputUrl('');
-                                setFirstTimeError(null);
-                              }}
-                              className="text-cyan-400 hover:text-cyan-300 underline font-bold cursor-pointer shrink-0"
-                            >
-                              + Add My Group
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Sharing Actions: Enabled only when Open */}
                     {isOpen ? (
-                      <div className="space-y-2">
+                      <div
+                        data-tour-id={isGuideTargetCard ? 'th-ref-first-share' : undefined}
+                        className="space-y-2"
+                      >
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() =>
@@ -1059,6 +1262,7 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
 
                     {/* View Project Referrals Button */}
                     <button
+                      data-tour-id={isGuideTargetCard ? 'th-ref-first-view' : undefined}
                       onClick={() => {
                         setSelectedProjectForModal({
                           opportunity_id: project.opportunity_id,
@@ -1079,7 +1283,8 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
                   </div>
                 </div>
               );
-            })}
+            });
+            })()}
           </div>
         )}
       </div>
@@ -1591,29 +1796,70 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const pending = firstTimePrompt.pendingAction;
-                          setDismissedDefaultOpps((prev) => new Set(prev).add(firstTimePrompt.oppId));
-                          setFirstTimePrompt(null);
-                          if (pending) pending();
-                        }}
-                        className="py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-mono font-bold border border-white/10 transition-colors cursor-pointer text-center"
-                      >
-                        1. Use Default Group
-                      </button>
+                    <div className="space-y-2.5 pt-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const pending = firstTimePrompt.pendingAction;
+                            setDismissedDefaultOpps((prev) => new Set(prev).add(firstTimePrompt.oppId));
+                            setFirstTimePrompt(null);
+                            if (pending) pending();
+                          }}
+                          className="py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-mono font-bold border border-white/10 transition-colors cursor-pointer text-center"
+                        >
+                          1. Use Default Group (On)
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFirstTimeStep('input');
+                            setFirstTimeError(null);
+                          }}
+                          className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-mono font-bold shadow-lg shadow-cyan-500/20 transition-all cursor-pointer text-center"
+                        >
+                          2. Add My WhatsApp Group
+                        </button>
+                      </div>
 
                       <button
                         type="button"
-                        onClick={() => {
-                          setFirstTimeStep('input');
-                          setFirstTimeError(null);
+                        disabled={isSavingCustomGroup}
+                        onClick={async () => {
+                          if (!token || !firstTimePrompt.oppId) return;
+                          try {
+                            setIsSavingCustomGroup(true);
+                            const res = await talentHubApi.setOpportunityWhatsappGroup(
+                              firstTimePrompt.oppId,
+                              { disabled: true },
+                              token
+                            );
+                            if (res?.success) {
+                              const nextEntry: CustomWhatsappGroupEntry = {
+                                hasCustomGroup: false,
+                                isWhatsappDisabled: true,
+                                whatsappGroupUrl: '',
+                                savedCustomUrl: res.savedCustomUrl || '',
+                              };
+                              setCustomWhatsappGroups((prev) => ({
+                                ...prev,
+                                [firstTimePrompt.oppId]: nextEntry,
+                              }));
+                              if (referralSessionCache.customWhatsappGroups) {
+                                referralSessionCache.customWhatsappGroups[firstTimePrompt.oppId] = nextEntry;
+                              }
+                              const pending = firstTimePrompt.pendingAction;
+                              setFirstTimePrompt(null);
+                              if (pending) pending();
+                            }
+                          } finally {
+                            setIsSavingCustomGroup(false);
+                          }
                         }}
-                        className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-mono font-bold shadow-lg shadow-cyan-500/20 transition-all cursor-pointer text-center"
+                        className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white font-mono font-semibold border border-white/10 transition-colors cursor-pointer text-center disabled:opacity-50"
                       >
-                        2. Add My WhatsApp Group
+                        3. Turn Off WhatsApp Group (Hide link, still send Guidelines)
                       </button>
                     </div>
                   </div>
@@ -1740,9 +1986,11 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
                               token
                             );
                             if (res && res.success) {
-                              const updatedGroup = {
+                              const updatedGroup: CustomWhatsappGroupEntry = {
                                 hasCustomGroup: true,
+                                isWhatsappDisabled: false,
                                 whatsappGroupUrl: cleanUrl,
+                                savedCustomUrl: cleanUrl,
                               };
                               setCustomWhatsappGroups((prev) => ({
                                 ...prev,
@@ -1854,30 +2102,74 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
                       </div>
                     )}
 
-                    <div className="grid grid-cols-2 gap-3 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setManageStep('edit_input');
-                          setManageInputUrl(manageModal.currentUrl);
-                          setManageError(null);
-                        }}
-                        className="py-2.5 px-4 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-mono font-bold border border-cyan-500/30 flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Change Group</span>
-                      </button>
+                    <div className="space-y-2.5 pt-2">
+                      <div className="grid grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManageStep('edit_input');
+                            setManageInputUrl(manageModal.currentUrl);
+                            setManageError(null);
+                          }}
+                          className="py-2.5 px-4 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-mono font-bold border border-cyan-500/30 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Change Group</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManageStep('remove_confirm');
+                            setManageError(null);
+                          }}
+                          className="py-2.5 px-4 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-mono font-bold border border-rose-500/30 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Reset to Default</span>
+                        </button>
+                      </div>
 
                       <button
                         type="button"
-                        onClick={() => {
-                          setManageStep('remove_confirm');
-                          setManageError(null);
+                        disabled={isManagingGroup}
+                        onClick={async () => {
+                          if (!token || !manageModal.oppId) return;
+                          try {
+                            setIsManagingGroup(true);
+                            setManageError(null);
+                            const res = await talentHubApi.setOpportunityWhatsappGroup(
+                              manageModal.oppId,
+                              { disabled: true },
+                              token
+                            );
+                            if (res?.success) {
+                              const nextEntry: CustomWhatsappGroupEntry = {
+                                hasCustomGroup: false,
+                                isWhatsappDisabled: true,
+                                whatsappGroupUrl: '',
+                                savedCustomUrl: res.savedCustomUrl || manageModal.currentUrl || '',
+                              };
+                              setCustomWhatsappGroups((prev) => ({
+                                ...prev,
+                                [manageModal.oppId]: nextEntry,
+                              }));
+                              if (referralSessionCache.customWhatsappGroups) {
+                                referralSessionCache.customWhatsappGroups[manageModal.oppId] = nextEntry;
+                              }
+                              setManageModal(null);
+                            } else {
+                              setManageError(res?.error || 'Failed to turn off WhatsApp group.');
+                            }
+                          } catch (err: any) {
+                            setManageError(err?.message || 'Network error.');
+                          } finally {
+                            setIsManagingGroup(false);
+                          }
                         }}
-                        className="py-2.5 px-4 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-mono font-bold border border-rose-500/30 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white font-mono font-semibold border border-white/10 transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove Group</span>
+                        Turn Off WhatsApp Group (Hide from Confirmation &amp; Email)
                       </button>
                     </div>
                   </div>
@@ -2001,9 +2293,11 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
                               token
                             );
                             if (res && res.success) {
-                              const updatedGroup = {
+                              const updatedGroup: CustomWhatsappGroupEntry = {
                                 hasCustomGroup: true,
+                                isWhatsappDisabled: false,
                                 whatsappGroupUrl: cleanUrl,
+                                savedCustomUrl: cleanUrl,
                               };
                               setCustomWhatsappGroups((prev) => ({
                                 ...prev,
@@ -2087,7 +2381,12 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
                               token
                             );
                             if (res && res.success) {
-                              const removedGroup = { hasCustomGroup: false };
+                              const removedGroup: CustomWhatsappGroupEntry = {
+                                hasCustomGroup: false,
+                                isWhatsappDisabled: false,
+                                whatsappGroupUrl: '',
+                                savedCustomUrl: '',
+                              };
                               setCustomWhatsappGroups((prev) => ({
                                 ...prev,
                                 [manageModal.oppId]: removedGroup,
@@ -2123,6 +2422,226 @@ export const TalentHubReferrals: React.FC<TalentHubReferralsProps> = ({ onNaviga
             </motion.div>
           </div>
         )}
+      </AnimatePresence>
+
+      {/* ── Modal 5: Step-by-Step Referrals & Team Guide ── */}
+      <AnimatePresence>
+        {isGuideModalOpen && (() => {
+          const guideTabs = [
+            {
+              id: 'refer' as const,
+              label: 'Refer & WhatsApp Group',
+              steps: [
+                {
+                  title: 'Choose a project and check its status',
+                  detail:
+                    'Scroll to Project-Wise Referral Hub, find the program you want to promote, and confirm the status badge says Accepting Applications.',
+                },
+                {
+                  title: 'Add your own WhatsApp group link',
+                  detail:
+                    'Click + Add Group on the project card, paste your WhatsApp group invite link, click Next: Confirm Group, verify the URL, and click Confirm & Save. Your group link will be sent in applicant confirmation emails instead of Zenemoo’s default group.',
+                },
+                {
+                  title: 'Manage or turn off the group anytime',
+                  detail:
+                    'Click Manage anytime to edit or reset your group link. If you prefer no WhatsApp group, flip the ON / OFF toggle to OFF — guidelines still go by email, and you can call applicants directly using the phone numbers in your report.',
+                },
+                {
+                  title: 'Share your project referral link',
+                  detail:
+                    'Click Copy Link, WhatsApp, or Share on the card to send your tracked URL. Every submission made through that link is recorded under your account.',
+                },
+              ],
+            },
+            {
+              id: 'activity' as const,
+              label: 'Activity & PDF Reports',
+              steps: [
+                {
+                  title: 'Check live referral counts on the card',
+                  detail:
+                    'Each project card shows live totals for Referred, Applied, Selected, and Pending candidates so you can track progress at a glance.',
+                },
+                {
+                  title: 'Open View Project Referrals',
+                  detail:
+                    'Click View Project Referrals on any project card to see the full list of people who applied through your link, along with their contact numbers, emails, and review status.',
+                },
+                {
+                  title: 'Download the project PDF anytime',
+                  detail:
+                    'Inside the project referral window, click Export and choose PDF (or Excel / CSV) to download a clean report of your team for that project.',
+                },
+              ],
+            },
+            {
+              id: 'team' as const,
+              label: 'Manage My Team',
+              steps: [
+                {
+                  title: 'Open View My Team',
+                  detail:
+                    'Click View My Team in the My Team card to maintain your long-term contributor roster for Zenemoo and partner projects.',
+                },
+                {
+                  title: 'Generate & share a WhatsApp join link',
+                  detail:
+                    'Create your team invite link and share it on WhatsApp so members in your network can submit their details directly into your team list.',
+                },
+                {
+                  title: 'Add or update members manually',
+                  detail:
+                    'Add any member manually anytime, or edit, search, and manage existing contributor records as your vendor network grows.',
+                },
+              ],
+            },
+          ];
+
+          const activeTabIdx = Math.max(0, guideTabs.findIndex((t) => t.id === guideTab));
+          const currentTabData = guideTabs[activeTabIdx];
+          const prevTab = activeTabIdx > 0 ? guideTabs[activeTabIdx - 1] : null;
+          const nextTab = activeTabIdx < guideTabs.length - 1 ? guideTabs[activeTabIdx + 1] : null;
+
+          return (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="referral-guide-title"
+            >
+              <div
+                className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+                onClick={() => setIsGuideModalOpen(false)}
+              />
+
+              <motion.div
+                initial={{ opacity: 0, scale: 0.98, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.98, y: 8 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                className="relative w-full max-w-2xl bg-[#0d111a] border border-white/15 rounded-2xl shadow-2xl overflow-hidden z-10 my-4 flex flex-col max-h-[88vh] font-sans"
+              >
+                {/* Header */}
+                <div className="px-5 sm:px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0">
+                      <BookOpen className="w-4 h-4 text-cyan-400" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 id="referral-guide-title" className="text-sm sm:text-base font-semibold text-white truncate">
+                        Referrals &amp; Team Guide
+                      </h3>
+                      <p className="text-[11px] text-slate-400 truncate">
+                        Step-by-step instructions for sharing projects, tracking applicants, and managing your team
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsGuideModalOpen(false)}
+                    aria-label="Close guide"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Segmented Section Switcher */}
+                <div className="px-5 sm:px-6 pt-3 pb-2 border-b border-white/[0.07] bg-white/[0.01] shrink-0">
+                  <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
+                    {guideTabs.map((tab, idx) => {
+                      const isActive = tab.id === guideTab;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setGuideTab(tab.id)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer border ${
+                            isActive
+                              ? 'bg-white/[0.09] text-white border-white/15'
+                              : 'bg-transparent text-slate-400 border-transparent hover:text-slate-200 hover:bg-white/[0.04]'
+                          }`}
+                        >
+                          {idx + 1}. {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Scrollable Steps Body */}
+                <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-3">
+                  {currentTabData.steps.map((step, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-start gap-3.5 p-3.5 rounded-xl bg-white/[0.02] border border-white/[0.07]"
+                    >
+                      <span className="w-6 h-6 rounded-md bg-white/[0.07] border border-white/10 text-xs font-mono font-semibold text-cyan-300 flex items-center justify-center shrink-0 mt-0.5">
+                        {idx + 1}
+                      </span>
+                      <div className="space-y-1 min-w-0">
+                        <h4 className="text-xs sm:text-[13px] font-semibold text-white leading-snug">
+                          {step.title}
+                        </h4>
+                        <p className="text-xs text-slate-400 leading-relaxed">
+                          {step.detail}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Footer Navigation */}
+                <div className="px-5 sm:px-6 py-3.5 border-t border-white/10 bg-white/[0.015] flex items-center justify-between gap-3 shrink-0">
+                  <div className="flex items-center gap-2">
+                    {prevTab && (
+                      <button
+                        type="button"
+                        onClick={() => setGuideTab(prevTab.id)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition-colors cursor-pointer"
+                      >
+                        Back
+                      </button>
+                    )}
+                    {nextTab && (
+                      <button
+                        type="button"
+                        onClick={() => setGuideTab(nextTab.id)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium text-cyan-300 hover:text-cyan-200 bg-cyan-500/10 hover:bg-cyan-500/15 border border-cyan-500/25 transition-colors cursor-pointer"
+                      >
+                        Next: {nextTab.label}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {guideTab === 'team' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsGuideModalOpen(false);
+                          handleGoToTeam();
+                        }}
+                        className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:text-white bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <span>Open My Team</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsGuideModalOpen(false)}
+                      className="px-4 py-1.5 rounded-lg bg-white hover:bg-slate-200 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          );
+        })()}
       </AnimatePresence>
     </div>
   );

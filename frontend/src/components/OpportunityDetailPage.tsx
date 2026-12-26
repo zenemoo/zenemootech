@@ -76,6 +76,7 @@ export const OpportunityDetailPage: React.FC<OpportunityDetailPageProps> = ({ op
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedAppId, setSubmittedAppId] = useState<string | null>(null);
   const [resolvedWhatsappGroupUrl, setResolvedWhatsappGroupUrl] = useState<string | null>(null);
+  const [resolvedWhatsappDisabled, setResolvedWhatsappDisabled] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
   const [sharedCopied, setSharedCopied] = useState(false);
   const [isDuplicate, setIsDuplicate] = useState(false);
@@ -224,6 +225,7 @@ ${opportunity.payment_info ? `💰 Compensation: ${opportunity.payment_info}\n` 
     setExistingApp(null);
     setSubmittedAppId(null);
     setResolvedWhatsappGroupUrl(null);
+    setResolvedWhatsappDisabled(false);
     setCopiedId(false);
 
     const activeRef = extractAndStoreReferralCode(opportunity.id);
@@ -337,9 +339,11 @@ ${opportunity.payment_info ? `💰 Compensation: ${opportunity.payment_info}\n` 
       });
 
       const generatedId = result.applicant_id || result.id;
-      const backendWaUrl = (result as any).whatsapp_group_url || (result as any).data?.whatsapp_group_url;
-      if (backendWaUrl) {
-        setResolvedWhatsappGroupUrl(backendWaUrl);
+      const waDisabled = Boolean((result as any).whatsapp_group_disabled || (result as any).data?.whatsapp_group_disabled);
+      const backendWaUrl = (result as any).whatsapp_group_url ?? (result as any).data?.whatsapp_group_url;
+      setResolvedWhatsappDisabled(waDisabled);
+      if (backendWaUrl !== undefined) {
+        setResolvedWhatsappGroupUrl(waDisabled ? '' : backendWaUrl || '');
       }
       setSubmittedAppId(generatedId);
       localStorage.setItem(`zenemoo_applicant_email_${opportunity.id}`, applicantEmail.trim().toLowerCase());
@@ -1318,7 +1322,12 @@ ${opportunity.payment_info ? `💰 Compensation: ${opportunity.payment_info}\n` 
 
                     {/* CONDITIONAL WHATSAPP GROUP LINK SECTION */}
                     {(() => {
-                      const finalWaUrl = (resolvedWhatsappGroupUrl || opportunity.whatsapp_group_url || '').trim();
+                      if (resolvedWhatsappDisabled) return null;
+                      const finalWaUrl = (
+                        resolvedWhatsappGroupUrl !== null
+                          ? resolvedWhatsappGroupUrl
+                          : opportunity.whatsapp_group_url || ''
+                      ).trim();
                       if (!finalWaUrl) return null;
 
                       return (
@@ -1348,6 +1357,7 @@ ${opportunity.payment_info ? `💰 Compensation: ${opportunity.payment_info}\n` 
                         setIsApplyModalOpen(false);
                         setSubmittedAppId(null);
                         setResolvedWhatsappGroupUrl(null);
+                        setResolvedWhatsappDisabled(false);
                         setIsDuplicate(false);
                       }}
                       className="w-full py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 border border-white/20 font-extrabold text-xs font-mono cursor-pointer transition-all"

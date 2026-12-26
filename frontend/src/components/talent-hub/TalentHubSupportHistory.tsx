@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Heart,
@@ -49,7 +49,7 @@ export const TalentHubSupportHistory: React.FC<TalentHubSupportHistoryProps> = (
   onNavigateBack,
   onOpenSupportModal,
 }) => {
-  const { user, talentProfile } = useTalentHubAuth();
+  const { user, talentProfile, registerTabRefresher } = useTalentHubAuth();
 
   const [contributions, setContributions] = useState<ContributionItem[]>([]);
   const [totalSupported, setTotalSupported] = useState<number>(0);
@@ -97,9 +97,13 @@ export const TalentHubSupportHistory: React.FC<TalentHubSupportHistoryProps> = (
     }
   };
 
+  const fetchContributionsRef = useRef(fetchContributions);
+  fetchContributionsRef.current = fetchContributions;
+
   useEffect(() => {
     fetchContributions();
-  }, [user?.id, user?.email]);
+    return registerTabRefresher('support-history', () => fetchContributionsRef.current(true));
+  }, [user?.id, user?.email, registerTabRefresher]);
 
   const handleDownloadReceipt = async (item: ContributionItem) => {
     if (downloadingId) return;

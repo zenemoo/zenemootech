@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Vote,
@@ -25,7 +25,7 @@ import { poolApi, PoolItem, PoolHistoryItem } from '../../services/poolApi';
 import { PoolShareModal } from '../pool/PoolShareModal';
 
 export const TalentHubPools: React.FC = () => {
-  const { session, user, talentProfile } = useTalentHubAuth();
+  const { session, user, talentProfile, registerTabRefresher } = useTalentHubAuth();
   const token = session?.access_token || '';
 
   const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
@@ -108,9 +108,13 @@ export const TalentHubPools: React.FC = () => {
     }
   };
 
+  const loadDataRef = useRef(loadData);
+  loadDataRef.current = loadData;
+
   useEffect(() => {
     loadData();
-  }, [token]);
+    return registerTabRefresher('pools', () => loadDataRef.current());
+  }, [token, registerTabRefresher]);
 
   // Map history quick lookup
   const historyLookup = useMemo(() => {

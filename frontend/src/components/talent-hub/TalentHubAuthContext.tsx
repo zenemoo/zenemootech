@@ -120,6 +120,7 @@ export interface ApplicationItem {
   referral_code?: string | null;
   referrer_name?: string | null;
   referral_source?: string | null;
+  whatsapp_group_disabled?: boolean;
   terms_accepted?: boolean;
   terms_accepted_at?: string;
   created_at: string;
@@ -155,6 +156,7 @@ interface TalentHubAuthContextType {
   isDataLoading: boolean;
   isRefreshing: boolean;
   lastRefreshedAt: Date | null;
+  manualRefreshAt: number;
 
   // Real Dashboard Statistics
   totalApplications: number;
@@ -167,7 +169,8 @@ interface TalentHubAuthContextType {
   sendEmailOtp: (email: string) => Promise<{ success: boolean; error?: string }>;
   verifyEmailOtp: (email: string, token: string) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
-  refreshTalentHubData: (isManual?: boolean) => Promise<void>;
+  refreshTalentHubData: (isManual?: boolean, activeTab?: string) => Promise<void>;
+  registerTabRefresher: (tabKey: string, handler: () => Promise<void>) => () => void;
   mutateApplications: (newOrUpdatedApp: ApplicationItem) => void;
   updateProfile: (payload: Record<string, any>) => Promise<{ success: boolean; message?: string; error?: string }>;
   updateDateOfBirth: (dateOfBirth: string) => Promise<{ success: boolean; date_of_birth?: string; message?: string; error?: string }>;
@@ -195,12 +198,28 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isDataLoading, setIsDataLoading] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null);
+  const [manualRefreshAt, setManualRefreshAt] = useState<number>(0);
 
   const inFlightProfileTokenRef = useRef<string | null>(null);
   const lastLoadedTokenRef = useRef<string | null>(null);
   const lastLoadedUserIdRef = useRef<string | null>(null);
   const isRefreshingRef = useRef<boolean>(false);
   const processedCallbackUrlRef = useRef<string | null>(null);
+  const tabRefreshersRef = useRef<Map<string, () => Promise<void>>>(new Map());
+  const refreshSequenceRef = useRef<number>(0);
+  const lastManualRefreshRef = useRef<{ tab?: string; at: number }>({ at: 0 });
+  const sessionTokenRef = useRef<string | null>(null);
+  sessionTokenRef.current = session?.access_token || null;
+
+  const registerTabRefresher = useCallback((tabKey: string, handler: () => Promise<void>) => {
+    tabRefreshersRef.current.set(tabKey, handler);
+    return () => {
+      // Only remove if it still points to this exact registered handler
+      if (tabRefreshersRef.current.get(tabKey) === handler) {
+        tabRefreshersRef.current.delete(tabKey);
+      }
+    };
+  }, []);
 
   /**
    * Loads both opportunities and applications data for the authenticated session.
@@ -312,50 +331,125 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   /**
-   * Manual or program-level full refresh.
-   * Fetches latest profile, opportunities, applications, and dashboard statistics in parallel.
+   * Active-first priority refresh with staggered sequential background queue.
+   * Refreshes the currently visible tab immediately first, then steps through
+   * remaining shared portal data one request at a time (~300ms spacing) to keep
+   * free-tier server & DB load flat.
    */
   const refreshTalentHubData = useCallback(
-    async (isManual = false) => {
+    async (isManual = false, activeTab?: string) => {
       const currentToken = session?.access_token;
       if (!currentToken || isRefreshingRef.current) return;
 
+      // Cooldown guard against rapid repeated clicks on the same tab (4s)
+      const now = Date.now();
+      if (
+        isManual &&
+        lastManualRefreshRef.current.tab === activeTab &&
+        now - lastManualRefreshRef.current.at < 4000
+      ) {
+        return;
+      }
+
+      if (isManual) {
+        lastManualRefreshRef.current = { tab: activeTab, at: now };
+        setManualRefreshAt(now);
+      }
+
+      const seqId = ++refreshSequenceRef.current;
       isRefreshingRef.current = true;
       if (isManual) setIsRefreshing(true);
 
-      try {
-        const [profileRes, oppRes, appRes] = await Promise.allSettled([
-          talentHubApi.getProfile(currentToken),
-          talentHubApi.getOpportunities(currentToken),
-          talentHubApi.getApplications(currentToken),
-        ]);
-
-        if (profileRes.status === 'fulfilled' && profileRes.value?.success) {
-          if (profileRes.value.registered) {
-            setTalentProfile(profileRes.value.talent || null);
-            setLanguages(profileRes.value.languages || []);
-            setExperiences(profileRes.value.experiences || []);
-            setIsRegistered(true);
-            setAuthState('profileLoaded');
+      const fetchCoreResource = async (
+        key: 'profile' | 'opportunities' | 'applications' | 'paymentSummary'
+      ) => {
+        if (!sessionTokenRef.current || refreshSequenceRef.current !== seqId) return;
+        try {
+          if (key === 'profile') {
+            const profileRes = await talentHubApi.getProfile(currentToken);
+            if (profileRes?.success && profileRes.registered) {
+              setTalentProfile(profileRes.talent || null);
+              setLanguages(profileRes.languages || []);
+              setExperiences(profileRes.experiences || []);
+              setIsRegistered(true);
+              setAuthState('profileLoaded');
+            }
+          } else if (key === 'opportunities') {
+            const oppRes = await talentHubApi.getOpportunities(currentToken);
+            if (oppRes?.success) {
+              setOpportunities(oppRes.data || []);
+            }
+          } else if (key === 'applications') {
+            const appRes = await talentHubApi.getApplications(currentToken);
+            if (appRes?.success) {
+              setApplications(appRes.data || []);
+            }
+          } else if (key === 'paymentSummary') {
+            const summaryHandler = tabRefreshersRef.current.get('paymentSummary');
+            if (summaryHandler) {
+              await summaryHandler();
+            }
           }
+        } catch (err: any) {
+          console.warn(`[TalentHub Refresh Warning (${key})]:`, err?.message || err);
         }
+      };
 
-        if (oppRes.status === 'fulfilled' && oppRes.value?.success) {
-          setOpportunities(oppRes.value.data || []);
-        }
+      const doneCore = new Set<'profile' | 'opportunities' | 'applications' | 'paymentSummary'>();
 
-        if (appRes.status === 'fulfilled' && appRes.value?.success) {
-          setApplications(appRes.value.data || []);
+      try {
+        // Stage 1 (Immediate, t = 0ms): Refresh ONLY the currently active tab first
+        if (activeTab === 'profile') {
+          await fetchCoreResource('profile');
+          doneCore.add('profile');
+        } else if (activeTab === 'opportunities') {
+          await fetchCoreResource('opportunities');
+          doneCore.add('opportunities');
+        } else if (activeTab === 'applications') {
+          await fetchCoreResource('applications');
+          doneCore.add('applications');
+        } else if (activeTab === 'payments') {
+          const payHandler = tabRefreshersRef.current.get('payments');
+          if (payHandler) await payHandler();
+          await fetchCoreResource('paymentSummary');
+          doneCore.add('paymentSummary');
+        } else if (activeTab && tabRefreshersRef.current.has(activeTab)) {
+          const tabHandler = tabRefreshersRef.current.get(activeTab);
+          if (tabHandler) await tabHandler();
+        } else {
+          // Dashboard or fallback: profile first
+          await fetchCoreResource('profile');
+          doneCore.add('profile');
         }
 
         setLastRefreshedAt(new Date());
       } catch (err: any) {
-        console.error('[TalentHub Manual Refresh Error]:', err.message);
+        console.error('[TalentHub Manual Refresh Error]:', err?.message || err);
       } finally {
         isRefreshingRef.current = false;
         if (isManual) {
-          setTimeout(() => setIsRefreshing(false), 400);
+          setTimeout(() => setIsRefreshing(false), 250);
         }
+      }
+
+      // Stage 2 (Background Staggered Queue): Refresh remaining shared data 1-by-1 with ~300ms spacing
+      const basePriorityOrder: Array<'profile' | 'applications' | 'opportunities' | 'paymentSummary'> =
+        activeTab === 'opportunities'
+          ? ['applications', 'profile', 'paymentSummary']
+          : ['profile', 'opportunities', 'applications', 'paymentSummary'];
+
+      const remainingQueue = basePriorityOrder.filter((item) => !doneCore.has(item));
+
+      for (const item of remainingQueue) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        if (refreshSequenceRef.current !== seqId || !sessionTokenRef.current) {
+          return;
+        }
+        await fetchCoreResource(item);
+      }
+
+      if (refreshSequenceRef.current === seqId && sessionTokenRef.current) {
+        setLastRefreshedAt(new Date());
       }
     },
     [session?.access_token]
@@ -825,6 +919,8 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const signOut = async () => {
     try {
+      refreshSequenceRef.current += 1;
+      lastManualRefreshRef.current = { at: 0 };
       await supabase.auth.signOut();
       setSession(null);
       setUser(null);
@@ -956,6 +1052,7 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
         isDataLoading,
         isRefreshing,
         lastRefreshedAt,
+        manualRefreshAt,
         totalApplications,
         pendingCount,
         shortlistedCount,
@@ -966,6 +1063,7 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
         verifyEmailOtp,
         signOut,
         refreshTalentHubData,
+        registerTabRefresher,
         mutateApplications,
         updateProfile,
         updateDateOfBirth,

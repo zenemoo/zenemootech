@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   CreditCard,
   TrendingUp,
@@ -37,7 +37,7 @@ import {
 } from '../../services/paymentWorkerApi';
 
 export const TalentHubPayments: React.FC = () => {
-  const { session, talentProfile, user } = useTalentHubAuth();
+  const { session, talentProfile, user, registerTabRefresher } = useTalentHubAuth();
 
   // Active view: 'history' or 'leaderboard'
   const [activeTab, setActiveTab] = useState<'history' | 'leaderboard'>('history');
@@ -173,6 +173,18 @@ export const TalentHubPayments: React.FC = () => {
       loadLeaderboardData();
     }
   }, [activeTab, loadLeaderboardData]);
+
+  const refreshPaymentsTabRef = useRef<() => Promise<void>>(async () => {});
+  refreshPaymentsTabRef.current = async () => {
+    await loadTalentData(false);
+    if (activeTab === 'leaderboard') {
+      await loadLeaderboardData(false);
+    }
+  };
+
+  useEffect(() => {
+    return registerTabRefresher('payments', () => refreshPaymentsTabRef.current());
+  }, [registerTabRefresher]);
 
   // ── Unified Contributor Tier Design Token System ──
   interface TierConfig {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Briefcase,
@@ -34,6 +34,7 @@ import {
   Linkedin,
   Copy,
   BookOpen,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { FaXTwitter, FaFacebook, FaInstagram, FaYoutube, FaWhatsapp, FaTelegram } from 'react-icons/fa6';
 import confetti from 'canvas-confetti';
@@ -49,6 +50,8 @@ export const TalentHubOpportunities: React.FC = () => {
   const { talentProfile, token, opportunities, applications, isDataLoading, mutateApplications } = useTalentHubAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'coming_soon' | 'closed'>('all');
+  const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
+  const filterMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Selected opportunity for details view or apply form or referral modal
   const [selectedOppForDetail, setSelectedOppForDetail] = useState<OpportunityItem | null>(null);
@@ -111,6 +114,43 @@ export const TalentHubOpportunities: React.FC = () => {
     if (s === 'coming_soon' || s === 'upcoming' || s === 'pending' || s === 'draft') return 'coming_soon';
     return 'open';
   };
+
+  useEffect(() => {
+    if (!isFilterMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (filterMenuRef.current && !filterMenuRef.current.contains(event.target as Node)) {
+        setIsFilterMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsFilterMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isFilterMenuOpen]);
+
+  const statusCounts = useMemo(() => {
+    const counts = { all: opportunities.length, open: 0, coming_soon: 0, closed: 0 };
+    for (const opp of opportunities) {
+      counts[getOpportunityStatus(opp)] += 1;
+    }
+    return counts;
+  }, [opportunities]);
+
+  const statusOptions = [
+    { id: 'all', label: 'All Opportunities', count: statusCounts.all },
+    { id: 'open', label: 'Open for Applications', count: statusCounts.open },
+    { id: 'coming_soon', label: 'Coming Soon', count: statusCounts.coming_soon },
+    { id: 'closed', label: 'Past / Closed', count: statusCounts.closed },
+  ] as const;
+
+  const activeFilterOption = statusOptions.find((opt) => opt.id === statusFilter) || statusOptions[0];
 
   // Filter opportunities by search query and status filter
   const filteredOpportunities = opportunities.filter((opp) => {
@@ -261,44 +301,113 @@ export const TalentHubOpportunities: React.FC = () => {
           </p>
         </div>
 
-        {/* Search Bar */}
-        <div data-tour-id="th-opps-search" className="relative w-full md:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search tasks, languages..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 transition-colors shadow-inner"
-          />
-        </div>
-      </div>
+        {/* Compact Search + Inline Filter Menu */}
+        <div className="flex items-center gap-2 w-full md:w-[340px] shrink-0">
+          <div data-tour-id="th-opps-search" className="relative flex-1 min-w-0">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search tasks, languages..."
+              className="w-full h-9 pl-9 pr-8 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/70 transition-colors"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
 
-      {/* ── Status Category Filter Tabs ── */}
-      <div data-tour-id="th-opps-filters" className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-        {(
-          [
-            { id: 'all', label: 'All Opportunities' },
-            { id: 'open', label: 'Open for Applications' },
-            { id: 'coming_soon', label: 'Coming Soon' },
-            { id: 'closed', label: 'Past / Closed' },
-          ] as const
-        ).map((tab) => {
-          const isActive = statusFilter === tab.id;
-          return (
+          <div ref={filterMenuRef} className="relative shrink-0">
             <button
-              key={tab.id}
-              onClick={() => setStatusFilter(tab.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-mono transition-all whitespace-nowrap cursor-pointer ${
-                isActive
-                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold shadow-sm shadow-cyan-500/20'
-                  : 'bg-white/[0.03] text-slate-400 hover:text-white hover:bg-white/[0.06] border border-white/5 font-medium'
+              type="button"
+              data-tour-id="th-opps-filters"
+              onClick={() => setIsFilterMenuOpen((prev) => !prev)}
+              aria-haspopup="menu"
+              aria-expanded={isFilterMenuOpen}
+              aria-label={`Filter opportunities: ${activeFilterOption.label}`}
+              title={`Filter: ${activeFilterOption.label}`}
+              className={`relative h-9 w-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                isFilterMenuOpen || statusFilter !== 'all'
+                  ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
+                  : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white hover:bg-white/[0.08] hover:border-white/20'
               }`}
             >
-              {tab.label}
+              <SlidersHorizontal className="w-4 h-4" />
+              {statusFilter !== 'all' && (
+                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-cyan-400" />
+              )}
             </button>
-          );
-        })}
+
+            <AnimatePresence>
+              {isFilterMenuOpen && (
+                <motion.div
+                  role="menu"
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                  transition={{ duration: 0.14 }}
+                  className="absolute right-0 mt-2 w-60 rounded-xl bg-[#0d121d] border border-white/15 shadow-2xl p-1.5 z-40"
+                >
+                  <div className="px-2.5 py-1.5 flex items-center justify-between border-b border-white/5 mb-1">
+                    <span className="text-[11px] font-medium text-slate-400">
+                      Filter by status
+                    </span>
+                    {statusFilter !== 'all' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatusFilter('all');
+                          setIsFilterMenuOpen(false);
+                        }}
+                        className="text-[11px] font-medium text-cyan-400 hover:text-cyan-300 cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-0.5">
+                    {statusOptions.map((opt) => {
+                      const isSelected = statusFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={isSelected}
+                          onClick={() => {
+                            setStatusFilter(opt.id);
+                            setIsFilterMenuOpen(false);
+                          }}
+                          className={`w-full px-2.5 py-2 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-white/[0.08] text-white font-medium'
+                              : 'text-slate-300 hover:bg-white/[0.04] hover:text-white'
+                          }`}
+                        >
+                          <span className="truncate">{opt.label}</span>
+                          <span className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                              {opt.count}
+                            </span>
+                            {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
       </div>
 
       {/* ── Opportunities Grid ── */}
@@ -440,7 +549,10 @@ export const TalentHubOpportunities: React.FC = () => {
 
                   {/* Action Buttons with Strict Status Enforcement & Referral Share */}
                   <div className="pt-4 border-t border-white/5 space-y-2">
-                    <div className="flex items-center gap-2">
+                    <div
+                      data-tour-id={oppIdx === 0 ? 'th-opps-first-actions' : undefined}
+                      className="flex items-center gap-2"
+                    >
                       <button
                         onClick={() => setSelectedOppForDetail(opp)}
                         className="flex-1 py-2.5 px-3 rounded-2xl bg-white/5 hover:bg-white/10 text-xs font-mono font-semibold text-slate-200 hover:text-white transition-colors text-center cursor-pointer"
@@ -456,6 +568,19 @@ export const TalentHubOpportunities: React.FC = () => {
                         <Share2 className="w-3.5 h-3.5 text-cyan-400" />
                         <span className="hidden sm:inline">Refer</span>
                       </button>
+
+                      {alreadyApplied && (opp.has_work_guide || opp.pdf_link) && (
+                        <a
+                          href={opp.has_work_guide ? getWorkGuideShareUrl(opp.public_id || opp.id) : opp.pdf_link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="py-2.5 px-3 rounded-2xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-mono font-semibold transition-all flex items-center justify-center shrink-0 cursor-pointer"
+                          title="Open Project Guidelines"
+                          aria-label="Open Project Guidelines"
+                        >
+                          <BookOpen className="w-3.5 h-3.5 text-sky-400" />
+                        </a>
+                      )}
 
                       {alreadyApplied ? (
                         <button
@@ -629,7 +754,8 @@ export const TalentHubOpportunities: React.FC = () => {
                 {/* Unlocked WhatsApp Group & Work Guide for Applied Candidates */}
                 {isAlreadyApplied(selectedOppForDetail.id) ? (
                   <div className="space-y-3">
-                    {selectedOppForDetail.whatsapp_group_url ? (
+                    {selectedOppForDetail.whatsapp_group_url &&
+                    !getExistingApplicationForOpp(selectedOppForDetail.id)?.whatsapp_group_disabled ? (
                       <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/15 to-emerald-500/15 border border-emerald-500/40 space-y-2 shadow-lg shadow-emerald-500/5">
                         <div className="flex items-center justify-between gap-3 flex-wrap">
                           <div className="flex items-center gap-3">
@@ -1090,13 +1216,15 @@ export const TalentHubOpportunities: React.FC = () => {
 
                   {/* CONDITIONAL WHATSAPP GROUP LINK SECTION */}
                   {(() => {
+                    if (submitSuccess.whatsapp_group_disabled) return null;
                     const waGroupUrl = (
-                      submitSuccess.whatsapp_group_url ||
-                      selectedOppForApply.whatsapp_group_url ||
-                      (selectedOppForApply as any).whatsapp_group_link ||
-                      (selectedOppForApply as any).group_link ||
-                      (selectedOppForApply as any).group_url ||
-                      ''
+                      submitSuccess.whatsapp_group_url !== undefined
+                        ? submitSuccess.whatsapp_group_url
+                        : selectedOppForApply.whatsapp_group_url ||
+                          (selectedOppForApply as any).whatsapp_group_link ||
+                          (selectedOppForApply as any).group_link ||
+                          (selectedOppForApply as any).group_url ||
+                          ''
                     ).trim();
 
                     if (!waGroupUrl) return null;

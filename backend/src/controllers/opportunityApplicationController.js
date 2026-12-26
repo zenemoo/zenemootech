@@ -145,18 +145,42 @@ const buildUpdatedStatusHistory = (existingHistory, actor, meta) => {
   return filtered.slice(-2);
 };
 
-/**
- * Helper to resolve Authoritative WhatsApp Group URL for an applicant
- * 1. Honors explicit pre-resolved whatsapp_group_url if already provided on appRecord
- * 2. If applicant was referred (referred_by_id), queries referrer's custom group in `talent_opportunity_whatsapp_groups`
- * 3. Falls back to `default_whatsapp_group_url` (if supplied) or the opportunity's official `whatsapp_group_url` from `opportunities`
- * 4. Strictly scoped by opportunity_id to guarantee zero cross-opportunity conflicts
- */
-export const resolveWhatsappGroupForApplication = async (appRecord) => {
-  if (!appRecord) return '';
+export const WHATSAPP_DISABLED_PREFIX = '__DISABLED__';
 
-  let directUrl = (appRecord.whatsapp_group_url || '').trim();
-  if (directUrl) return directUrl;
+export const parseStoredWhatsappGroupSetting = (rawValue) => {
+  const val = typeof rawValue === 'string' ? rawValue.trim() : '';
+  if (!val) {
+    return { isDisabled: false, customUrl: '', savedPreviousUrl: '' };
+  }
+  if (val === WHATSAPP_DISABLED_PREFIX) {
+    return { isDisabled: true, customUrl: '', savedPreviousUrl: '' };
+  }
+  if (val.startsWith(`${WHATSAPP_DISABLED_PREFIX}|`)) {
+    const prev = val.slice(WHATSAPP_DISABLED_PREFIX.length + 1).trim();
+    return { isDisabled: true, customUrl: '', savedPreviousUrl: prev };
+  }
+  return { isDisabled: false, customUrl: val, savedPreviousUrl: val };
+};
+
+/**
+ * Helper to resolve Authoritative WhatsApp Group State ({ url, disabled }) for an applicant
+ * 1. Honors explicit disabled flag or sentinel prefix if already resolved
+ * 2. Honors explicit pre-resolved whatsapp_group_url if already provided on appRecord
+ * 3. If applicant was referred (referred_by_id), queries referrer's group preference in `talent_opportunity_whatsapp_groups`
+ *    - If disabled (`__DISABLED__`), returns { url: '', disabled: true } WITHOUT falling back to company default
+ * 4. Falls back to `default_whatsapp_group_url` (if supplied) or the opportunity's official `whatsapp_group_url` from `opportunities`
+ * 5. Strictly scoped by opportunity_id to guarantee zero cross-opportunity conflicts
+ */
+export const resolveWhatsappGroupStateForApplication = async (appRecord) => {
+  if (!appRecord) return { url: '', disabled: false };
+
+  if (appRecord.whatsapp_group_disabled === true) {
+    return { url: '', disabled: true };
+  }
+
+  const directParsed = parseStoredWhatsappGroupSetting(appRecord.whatsapp_group_url);
+  if (directParsed.isDisabled) return { url: '', disabled: true };
+  if (directParsed.customUrl) return { url: directParsed.customUrl, disabled: false };
 
   let opportunityId = appRecord.opportunity_id;
   let referredById = appRecord.referred_by_id;
@@ -178,10 +202,10 @@ export const resolveWhatsappGroupForApplication = async (appRecord) => {
     } catch (_) {}
   }
 
-  if (!opportunityId || !supabase) return fallbackDefaultUrl;
+  if (!opportunityId || !supabase) return { url: fallbackDefaultUrl, disabled: false };
 
   try {
-    // 1. If candidate was referred, look up referrer's custom group for this specific opportunity
+    // 1. If candidate was referred, look up referrer's WhatsApp group configuration for this specific opportunity
     if (referredById) {
       const { data: customGroup, error: customErr } = await supabase
         .from('talent_opportunity_whatsapp_groups')
@@ -191,14 +215,20 @@ export const resolveWhatsappGroupForApplication = async (appRecord) => {
         .eq('is_active', true)
         .maybeSingle();
 
-      if (!customErr && customGroup?.whatsapp_group_url && customGroup.whatsapp_group_url.trim()) {
-        return customGroup.whatsapp_group_url.trim();
+      if (!customErr && customGroup?.whatsapp_group_url) {
+        const parsed = parseStoredWhatsappGroupSetting(customGroup.whatsapp_group_url);
+        if (parsed.isDisabled) {
+          return { url: '', disabled: true };
+        }
+        if (parsed.customUrl) {
+          return { url: parsed.customUrl, disabled: false };
+        }
       }
     }
 
     // 2. Use pre-fetched official Opportunity default if supplied, else query Supabase
     if (fallbackDefaultUrl) {
-      return fallbackDefaultUrl;
+      return { url: fallbackDefaultUrl, disabled: false };
     }
 
     const { data: oppRecord, error: oppErr } = await supabase
@@ -208,13 +238,18 @@ export const resolveWhatsappGroupForApplication = async (appRecord) => {
       .maybeSingle();
 
     if (!oppErr && oppRecord?.whatsapp_group_url && oppRecord.whatsapp_group_url.trim()) {
-      return oppRecord.whatsapp_group_url.trim();
+      return { url: oppRecord.whatsapp_group_url.trim(), disabled: false };
     }
   } catch (waErr) {
     console.warn('[resolveWhatsappGroupForApplication Note]:', waErr.message);
   }
 
-  return fallbackDefaultUrl;
+  return { url: fallbackDefaultUrl, disabled: false };
+};
+
+export const resolveWhatsappGroupForApplication = async (appRecord) => {
+  const state = await resolveWhatsappGroupStateForApplication(appRecord);
+  return state.url;
 };
 
 /**
@@ -257,9 +292,13 @@ export const sendApplicationConfirmationEmail = async (appData) => {
     enrichedAppData.partner_name = 'Zenemoo';
   }
 
-  // Resolve Authoritative WhatsApp Group URL (Custom Referrer Group vs Admin Opportunity Default)
-  if (!enrichedAppData.whatsapp_group_url) {
-    enrichedAppData.whatsapp_group_url = await resolveWhatsappGroupForApplication(enrichedAppData);
+  // Resolve Authoritative WhatsApp Group URL (Custom Referrer Group vs Admin Opportunity Default vs Off)
+  if (enrichedAppData.whatsapp_group_disabled === true) {
+    enrichedAppData.whatsapp_group_url = '';
+  } else if (!enrichedAppData.whatsapp_group_url) {
+    const waState = await resolveWhatsappGroupStateForApplication(enrichedAppData);
+    enrichedAppData.whatsapp_group_url = waState.url;
+    enrichedAppData.whatsapp_group_disabled = waState.disabled;
   }
 
   const { id, applicant_id, opportunity_title, applicant_name, applicant_email } = enrichedAppData;
@@ -352,9 +391,13 @@ export const sendApplicationAcceptanceEmail = async (appData, isForceResend = fa
     enrichedAppData.partner_name = 'Zenemoo';
   }
 
-  // Resolve Authoritative WhatsApp Group URL (Custom Referrer Group vs Admin Opportunity Default)
-  if (!enrichedAppData.whatsapp_group_url) {
-    enrichedAppData.whatsapp_group_url = await resolveWhatsappGroupForApplication(enrichedAppData);
+  // Resolve Authoritative WhatsApp Group URL (Custom Referrer Group vs Admin Opportunity Default vs Off)
+  if (enrichedAppData.whatsapp_group_disabled === true) {
+    enrichedAppData.whatsapp_group_url = '';
+  } else if (!enrichedAppData.whatsapp_group_url) {
+    const waState = await resolveWhatsappGroupStateForApplication(enrichedAppData);
+    enrichedAppData.whatsapp_group_url = waState.url;
+    enrichedAppData.whatsapp_group_disabled = waState.disabled;
   }
 
   const { id, applicant_id, opportunity_title, applicant_name, applicant_email } = enrichedAppData;
@@ -923,12 +966,14 @@ export const submitApplication = async (req, res) => {
     // Invalidate cached opportunity applicant counts
     invalidateTalentOpportunitiesCache();
 
-    // Resolve Authoritative WhatsApp Group URL (Custom Vendor Group vs Admin Opportunity Default)
-    const resolvedWhatsappGroupUrl = await resolveWhatsappGroupForApplication({
+    // Resolve Authoritative WhatsApp Group URL (Custom Vendor Group vs Admin Opportunity Default vs Off)
+    const waState = await resolveWhatsappGroupStateForApplication({
       ...savedRecord,
       opportunity_id,
       default_whatsapp_group_url: oppRecord?.whatsapp_group_url,
     });
+    const resolvedWhatsappGroupUrl = waState.url;
+    const whatsappGroupDisabled = waState.disabled;
 
     sendApplicationNotification({
       applicant_name: cleanName,
@@ -951,6 +996,7 @@ export const submitApplication = async (req, res) => {
       project_code: oppRecord?.public_id || '',
       partner_name: oppRecord?.partner_name || 'Zenemoo',
       whatsapp_group_url: resolvedWhatsappGroupUrl,
+      whatsapp_group_disabled: whatsappGroupDisabled,
       work_guide_url: workGuideUrl,
     }).catch((err) => {
       console.warn('[Application Confirmation Email Dispatch Note]:', err.message);
@@ -961,10 +1007,12 @@ export const submitApplication = async (req, res) => {
       data: {
         ...savedRecord,
         whatsapp_group_url: resolvedWhatsappGroupUrl,
+        whatsapp_group_disabled: whatsappGroupDisabled,
         has_work_guide: hasWorkGuide,
         work_guide_url: workGuideUrl,
       },
       whatsapp_group_url: resolvedWhatsappGroupUrl,
+      whatsapp_group_disabled: whatsappGroupDisabled,
       has_work_guide: hasWorkGuide,
       work_guide_url: workGuideUrl,
     });

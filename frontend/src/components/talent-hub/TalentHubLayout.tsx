@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard,
@@ -69,6 +69,7 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
     activeOpportunitiesCount,
     signOut,
     refreshTalentHubData,
+    registerTabRefresher,
     isRefreshing,
     session,
     updateDateOfBirth,
@@ -110,21 +111,23 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
   }, []);
 
   // Fetch verified payment summary for dynamic nav label without polling
-  useEffect(() => {
+  const fetchPaymentSummary = useCallback(async () => {
     if (!session?.access_token) return;
-    let isMounted = true;
-    paymentWorkerApi
-      .getTalentSummary(session.access_token)
-      .then((res) => {
-        if (isMounted && res?.success && res?.summary) {
-          setTalentTotalPaid(res.summary.total_paid);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      isMounted = false;
-    };
+    try {
+      const res = await paymentWorkerApi.getTalentSummary(session.access_token);
+      if (res?.success && res?.summary) {
+        setTalentTotalPaid(res.summary.total_paid);
+      }
+    } catch {}
   }, [session?.access_token]);
+
+  const fetchPaymentSummaryRef = useRef(fetchPaymentSummary);
+  fetchPaymentSummaryRef.current = fetchPaymentSummary;
+
+  useEffect(() => {
+    fetchPaymentSummary();
+    return registerTabRefresher('paymentSummary', () => fetchPaymentSummaryRef.current());
+  }, [fetchPaymentSummary, registerTabRefresher]);
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -253,7 +256,7 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
 
   const handleManualRefresh = async () => {
     if (isRefreshing) return;
-    await refreshTalentHubData(true);
+    await refreshTalentHubData(true, currentTab);
     setShowRefreshFeedback(true);
     setTimeout(() => setShowRefreshFeedback(false), 2000);
   };

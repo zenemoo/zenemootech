@@ -64,6 +64,7 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [resolvedWhatsappGroupUrl, setResolvedWhatsappGroupUrl] = useState<string | null>(null);
+  const [resolvedWhatsappDisabled, setResolvedWhatsappDisabled] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
   const [isDuplicate, setIsDuplicate] = useState(false);
   const [existingApp, setExistingApp] = useState<CandidateApplication | null>(null);
@@ -118,6 +119,7 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
     setExistingApp(null);
     setSubmittedRef(null);
     setResolvedWhatsappGroupUrl(null);
+    setResolvedWhatsappDisabled(false);
     setCopiedId(false);
 
     const activeRef = extractAndStoreReferralCode(op.id);
@@ -232,9 +234,11 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
       });
 
       const generatedId = result.applicant_id || result.id;
-      const backendWaUrl = (result as any).whatsapp_group_url || (result as any).data?.whatsapp_group_url;
-      if (backendWaUrl) {
-        setResolvedWhatsappGroupUrl(backendWaUrl);
+      const waDisabled = Boolean((result as any).whatsapp_group_disabled || (result as any).data?.whatsapp_group_disabled);
+      const backendWaUrl = (result as any).whatsapp_group_url ?? (result as any).data?.whatsapp_group_url;
+      setResolvedWhatsappDisabled(waDisabled);
+      if (backendWaUrl !== undefined) {
+        setResolvedWhatsappGroupUrl(waDisabled ? '' : backendWaUrl || '');
       }
       setSubmittedRef(generatedId);
       localStorage.setItem(`zenemoo_applicant_email_${applyingOpportunity.id}`, applicantEmail.trim().toLowerCase());
@@ -308,11 +312,10 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
                     key={op.id}
                     whileHover={{ y: isStopped ? 0 : -4 }}
                     onClick={() => handleCardClick(op)}
-                    className={`glass-panel rounded-3xl border transition-all duration-300 overflow-hidden flex flex-col justify-between p-6 sm:p-7 relative group ${
-                      isStopped
-                        ? 'border-red-500/20 bg-slate-950/80 opacity-75 cursor-not-allowed'
-                        : 'border-white/10 hover:border-cyan-500/40 cursor-pointer shadow-xl'
-                    }`}
+                    className={`glass-panel rounded-3xl border transition-all duration-300 overflow-hidden flex flex-col justify-between p-6 sm:p-7 relative group ${isStopped
+                      ? 'border-red-500/20 bg-slate-950/80 opacity-75 cursor-not-allowed'
+                      : 'border-white/10 hover:border-cyan-500/40 cursor-pointer shadow-xl'
+                      }`}
                   >
                     <div className="space-y-5">
                       {/* Logo & Status Badge Header */}
@@ -330,13 +333,12 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
                         )}
 
                         <span
-                          className={`px-3 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider flex items-center gap-1 ${
-                            isActive
-                              ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300'
-                              : isStopped
+                          className={`px-3 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider flex items-center gap-1 ${isActive
+                            ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300'
+                            : isStopped
                               ? 'bg-red-500/20 border border-red-500/40 text-red-300'
                               : 'bg-amber-500/20 border border-amber-500/40 text-amber-300'
-                          }`}
+                            }`}
                         >
                           {isActive && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>}
                           {isActive ? op.badge || 'ACTIVE' : isStopped ? '🔴 CLOSED' : 'COMING SOON'}
@@ -409,13 +411,12 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
 
                       <button
                         onClick={(e) => handleOpenApplicationModal(op, e)}
-                        className={`px-4 py-2 rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                          isActive
-                            ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-black font-extrabold shadow-lg shadow-emerald-500/20'
-                            : isStopped
+                        className={`px-4 py-2 rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer ${isActive
+                          ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-black font-extrabold shadow-lg shadow-emerald-500/20'
+                          : isStopped
                             ? 'bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/40'
                             : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40'
-                        }`}
+                          }`}
                       >
                         {isActive ? (
                           <>
@@ -689,7 +690,12 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
 
                     {/* CONDITIONAL WHATSAPP GROUP LINK SECTION */}
                     {(() => {
-                      const finalWaUrl = (resolvedWhatsappGroupUrl || applyingOpportunity.whatsapp_group_url || '').trim();
+                      if (resolvedWhatsappDisabled) return null;
+                      const finalWaUrl = (
+                        resolvedWhatsappGroupUrl !== null
+                          ? resolvedWhatsappGroupUrl
+                          : applyingOpportunity.whatsapp_group_url || ''
+                      ).trim();
                       if (!finalWaUrl) return null;
 
                       return (
@@ -719,6 +725,7 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
                         setApplyingOpportunity(null);
                         setSubmittedRef(null);
                         setResolvedWhatsappGroupUrl(null);
+                        setResolvedWhatsappDisabled(false);
                         setIsDuplicate(false);
                       }}
                       className="w-full py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 border border-white/20 font-extrabold text-xs font-mono cursor-pointer transition-all"
@@ -900,12 +907,12 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
                                       q.type === 'number'
                                         ? 'number'
                                         : q.type === 'email'
-                                        ? 'email'
-                                        : q.type === 'phone'
-                                        ? 'tel'
-                                        : q.type === 'date'
-                                        ? 'date'
-                                        : 'text'
+                                          ? 'email'
+                                          : q.type === 'phone'
+                                            ? 'tel'
+                                            : q.type === 'date'
+                                              ? 'date'
+                                              : 'text'
                                     }
                                     required={q.required}
                                     placeholder="Your answer..."

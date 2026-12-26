@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users,
@@ -99,7 +99,9 @@ export const invalidateTeamSessionCache = () => {
 };
 
 export const TalentHubTeam: React.FC = () => {
-  const { token, session, talentProfile } = useTalentHubAuth();
+  const { token, session, talentProfile, manualRefreshAt, registerTabRefresher } = useTalentHubAuth();
+  const manualRefreshAtRef = useRef(manualRefreshAt);
+  manualRefreshAtRef.current = manualRefreshAt;
   const sessionToken = token || session?.access_token || '';
   const isAuthenticated = Boolean(session);
 
@@ -169,7 +171,13 @@ export const TalentHubTeam: React.FC = () => {
   const fetchStatus = useCallback(async (isManual = false) => {
     if (!sessionToken) return;
     const now = Date.now();
-    if (!isManual && teamSessionCache.token === sessionToken && teamSessionCache.status && now - teamSessionCache.timestamp < 3 * 60 * 1000) {
+    if (
+      !isManual &&
+      teamSessionCache.token === sessionToken &&
+      teamSessionCache.status &&
+      teamSessionCache.timestamp > manualRefreshAtRef.current &&
+      now - teamSessionCache.timestamp < 3 * 60 * 1000
+    ) {
       setTeamStatus(teamSessionCache.status);
       setLoadingStatus(false);
       return;
@@ -200,6 +208,7 @@ export const TalentHubTeam: React.FC = () => {
       teamSessionCache.limit === limit &&
       teamSessionCache.q === searchQuery &&
       teamSessionCache.members.length > 0 &&
+      teamSessionCache.timestamp > manualRefreshAtRef.current &&
       now - teamSessionCache.timestamp < 3 * 60 * 1000
     ) {
       setMembers(teamSessionCache.members);
@@ -236,6 +245,17 @@ export const TalentHubTeam: React.FC = () => {
       setLoadingMembers(false);
     }
   }, [sessionToken, page, limit, searchQuery]);
+
+  const refreshTeamRef = useRef<() => Promise<void>>(async () => {});
+  refreshTeamRef.current = async () => {
+    invalidateTeamSessionCache();
+    await fetchStatus(true);
+    await fetchMembers(true);
+  };
+
+  useEffect(() => {
+    return registerTabRefresher('team', () => refreshTeamRef.current());
+  }, [registerTabRefresher]);
 
   useEffect(() => {
     if (isAuthenticated && sessionToken) {

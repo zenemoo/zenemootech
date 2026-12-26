@@ -271,19 +271,22 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
                 >
                   {(() => {
                     const matchedOpp = opportunities.find((o) => o.id === app.opportunity_id);
-                    if (!matchedOpp?.has_work_guide) return null;
-                    const guideUrl = getWorkGuideShareUrl(matchedOpp.public_id || matchedOpp.id);
+                    const hasGuide = Boolean(matchedOpp?.has_work_guide);
+                    const guidelineHref = hasGuide
+                      ? getWorkGuideShareUrl(matchedOpp!.public_id || matchedOpp!.id)
+                      : matchedOpp?.pdf_link || '';
+                    if (!guidelineHref) return null;
                     return (
                       <a
-                        href={guideUrl}
+                        href={guidelineHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 py-2.5 px-3.5 rounded-2xl bg-cyan-500/15 hover:bg-cyan-500/25 text-xs font-mono font-bold text-cyan-200 border border-cyan-500/35 transition-colors cursor-pointer"
-                        title="Open Project Work Guide"
+                        className="flex items-center gap-2 py-2.5 px-3.5 rounded-2xl bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-mono font-semibold text-cyan-300 border border-cyan-500/30 transition-colors cursor-pointer"
+                        title={hasGuide ? 'Open Project Guidelines' : 'Open PDF Guidelines'}
+                        aria-label="Open Project Guidelines"
                       >
-                        <BookOpen className="w-3.5 h-3.5 text-cyan-300" />
-                        <span>Work Guide</span>
-                        <ExternalLink className="w-3 h-3 opacity-80" />
+                        <BookOpen className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                        <span className="hidden sm:inline">Guidelines</span>
                       </a>
                     );
                   })()}
