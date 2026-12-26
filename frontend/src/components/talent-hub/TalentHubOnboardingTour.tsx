@@ -106,9 +106,9 @@ export const TalentHubOnboardingTour: React.FC<TalentHubOnboardingTourProps> = (
           },
           {
             id: 'opps-card',
-            title: 'Apply or Share Referral Link',
+            title: 'View Details, Guidelines & Apply',
             description:
-              'Use the 3 card actions: View Details for full requirements, pay rates & work guide; Refer to copy your referral link; or Apply Now to submit in one click.',
+              'Click View Details for full requirements and pay rates, open the Guidelines icon once applied, or click Apply Now to submit in one click.',
             targets: [
               '[data-tour-id="th-opps-first-actions"]',
               '[data-tour-id="th-opps-first-card"]',

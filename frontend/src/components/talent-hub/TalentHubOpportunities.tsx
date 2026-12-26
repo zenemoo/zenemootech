@@ -554,7 +554,7 @@ export const TalentHubOpportunities: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Action Buttons with Strict Status Enforcement & Referral Share */}
+                  {/* Action Buttons with Strict Status Enforcement */}
                   <div className="pt-4 border-t border-white/5 space-y-2">
                     <div
                       data-tour-id={oppIdx === 0 ? 'th-opps-first-actions' : undefined}
@@ -562,18 +562,9 @@ export const TalentHubOpportunities: React.FC = () => {
                     >
                       <button
                         onClick={() => setSelectedOppForDetail(opp)}
-                        className="flex-1 py-2.5 px-3 rounded-2xl bg-white/5 hover:bg-white/10 text-xs font-mono font-semibold text-slate-200 hover:text-white transition-colors text-center cursor-pointer"
+                        className="flex-1 py-2.5 px-3 rounded-2xl bg-white/5 hover:bg-white/10 text-xs font-mono font-semibold text-slate-200 hover:text-white transition-colors text-center whitespace-nowrap cursor-pointer"
                       >
                         View Details
-                      </button>
-
-                      <button
-                        onClick={() => setSelectedOppForReferral(opp)}
-                        className="py-2.5 px-3 rounded-2xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-mono font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer"
-                        title="Refer a Friend to this opportunity"
-                      >
-                        <Share2 className="w-3.5 h-3.5 text-cyan-400" />
-                        <span className="hidden sm:inline">Refer</span>
                       </button>
 
                       {alreadyApplied && (opp.has_work_guide || opp.pdf_link) && (
