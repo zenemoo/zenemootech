@@ -370,7 +370,8 @@ export const submitCandidateApplication = async (
 // Update status via Backend API and return fresh application list with updated email status
 export const updateCandidateApplicationStatus = async (
   id: string,
-  updates: { status?: 'pending' | 'shortlisted' | 'accepted' | 'rejected'; admin_notes?: string }
+  updates: { status?: 'pending' | 'shortlisted' | 'accepted' | 'rejected'; admin_notes?: string },
+  opportunityId?: string
 ): Promise<CandidateApplication[]> => {
   let backendRecord: CandidateApplication | null = null;
 
@@ -388,12 +389,15 @@ export const updateCandidateApplicationStatus = async (
   localList = localList.map((app) => (app.id === id ? { ...app, ...updates, ...(backendRecord || {}) } : app));
   saveLocalApplications(localList);
 
-  // Fetch live applications directly from API to ensure acceptance_email_status is fresh
-  return await getStoredCandidateApplications();
+  // Fetch live applications scoped to the opportunity when provided (avoids global 1,000-row cap & cuts egress)
+  return await getStoredCandidateApplications(opportunityId, Boolean(opportunityId));
 };
 
 // Delete application via Backend API
-export const deleteCandidateApplication = async (id: string): Promise<CandidateApplication[]> => {
+export const deleteCandidateApplication = async (
+  id: string,
+  opportunityId?: string
+): Promise<CandidateApplication[]> => {
   try {
     await opportunityApplicationApi.delete(id);
   } catch (e: any) {
@@ -403,7 +407,7 @@ export const deleteCandidateApplication = async (id: string): Promise<CandidateA
   let localList = getLocalApplications().filter((app) => app.id !== id);
   saveLocalApplications(localList);
 
-  return getStoredCandidateApplications();
+  return getStoredCandidateApplications(opportunityId, Boolean(opportunityId));
 };
 
 // Manually resync single application to Google Sheets

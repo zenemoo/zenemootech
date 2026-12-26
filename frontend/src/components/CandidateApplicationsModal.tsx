@@ -530,6 +530,7 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
   const [resendingEmailId, setResendingEmailId] = useState<string | null>(null);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [scopedOppApps, setScopedOppApps] = useState<CandidateApplication[] | null>(null);
   const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
   const [viewDetailApp, setViewDetailApp] = useState<CandidateApplication | null>(null);
   const [editNotesApp, setEditNotesApp] = useState<CandidateApplication | null>(null);
@@ -543,8 +544,11 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
   // 3. ALL useMemo HOOKS
   const programApps = useMemo(() => {
     if (!selectedOpp) return [];
+    if (scopedOppApps !== null) {
+      return scopedOppApps;
+    }
     return (allCandidateApps || []).filter((a) => a.opportunity_id === selectedOpp.id);
-  }, [allCandidateApps, selectedOpp]);
+  }, [scopedOppApps, allCandidateApps, selectedOpp]);
 
   const summaryCounts = useMemo(() => {
     let total = 0;
@@ -685,15 +689,25 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
   }, [filteredApps]);
 
   // 4. ALL useCallback HOOKS (DECLARED UNCONDITIONALLY HERE BEFORE ANY RETURN)
+  const applyScopedUpdate = useCallback(
+    (oppId: string, updatedList: CandidateApplication[]) => {
+      const scopedForOpp = (updatedList || []).filter((a) => a.opportunity_id === oppId);
+      setScopedOppApps(scopedForOpp);
+      const otherOpps = (allCandidateApps || []).filter((a) => a.opportunity_id !== oppId);
+      onUpdateApps([...scopedForOpp, ...otherOpps]);
+    },
+    [allCandidateApps, onUpdateApps]
+  );
+
   const handleRefreshApplications = useCallback(async (isSilent = false) => {
-    if (isRefreshing) return;
+    if (isRefreshing || !selectedOpp) return;
     try {
       setIsRefreshing(true);
       if (!isSilent) {
         showToast('Refreshing applications...', 'info');
       }
-      const updatedList = await getStoredCandidateApplications(selectedOpp?.id, true);
-      onUpdateApps(updatedList);
+      const updatedList = await getStoredCandidateApplications(selectedOpp.id, true);
+      applyScopedUpdate(selectedOpp.id, updatedList);
       if (!isSilent) {
         showToast('Applications refreshed', 'success');
       }
@@ -704,7 +718,27 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
     } finally {
       setIsRefreshing(false);
     }
-  }, [isRefreshing, selectedOpp, onUpdateApps, showToast]);
+  }, [isRefreshing, selectedOpp, applyScopedUpdate, showToast]);
+
+  // Automatically fetch complete, untruncated applications for the selected opportunity whenever modal opens
+  useEffect(() => {
+    if (!isOpen || !selectedOpp?.id) {
+      setScopedOppApps(null);
+      return;
+    }
+    let active = true;
+    setScopedOppApps(null);
+    getStoredCandidateApplications(selectedOpp.id, true)
+      .then((list) => {
+        if (!active) return;
+        const scopedForOpp = (list || []).filter((a) => a.opportunity_id === selectedOpp.id);
+        setScopedOppApps(scopedForOpp);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, selectedOpp?.id]);
 
   // 120s Conservative Background Polling Fallback & Visibility Handler (Active ONLY when modal is open)
   useEffect(() => {
@@ -766,13 +800,17 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
   const handleStatusChange = useCallback(async (app: CandidateApplication, newStatus: string) => {
     try {
       showToast(`Updating status for ${app.applicant_name}...`, 'info');
-      const updatedList = await updateCandidateApplicationStatus(app.id, { status: newStatus as any });
-      onUpdateApps(updatedList);
+      const updatedList = await updateCandidateApplicationStatus(app.id, { status: newStatus as any }, selectedOpp?.id);
+      if (selectedOpp) {
+        applyScopedUpdate(selectedOpp.id, updatedList);
+      } else {
+        onUpdateApps(updatedList);
+      }
       showToast(`Updated candidate "${app.applicant_name}" status to ${newStatus.toUpperCase()}`, 'success');
     } catch (err: any) {
       showToast(`Failed to update status: ${err.message}`, 'error');
     }
-  }, [onUpdateApps, showToast]);
+  }, [selectedOpp, applyScopedUpdate, onUpdateApps, showToast]);
 
   const handleSingleResync = useCallback(async (app: CandidateApplication) => {
     if (!selectedOpp) return;
@@ -780,8 +818,8 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
       setResyncingId(app.id);
       showToast(`Resyncing candidate ${app.applicant_name} to Google Sheets...`, 'info');
       const res = await resyncSingleCandidateApplication(app.id);
-      const updatedList = await getStoredCandidateApplications(selectedOpp.id);
-      onUpdateApps(updatedList);
+      const updatedList = await getStoredCandidateApplications(selectedOpp.id, true);
+      applyScopedUpdate(selectedOpp.id, updatedList);
       if (res.success) {
         showToast(res.message, 'success');
       } else {
@@ -792,7 +830,7 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
     } finally {
       setResyncingId(null);
     }
-  }, [selectedOpp, onUpdateApps, showToast]);
+  }, [selectedOpp, applyScopedUpdate, showToast]);
 
   const handleBulkResync = useCallback(async () => {
     if (!selectedOpp) return;
@@ -801,8 +839,8 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
       setBulkSyncConfirmOpen(false);
       showToast('Synchronizing applications to Google Sheets...', 'info');
       const result = await resyncOpportunityApplicationsBulk(selectedOpp.id);
-      const updatedList = await getStoredCandidateApplications(selectedOpp.id);
-      onUpdateApps(updatedList);
+      const updatedList = await getStoredCandidateApplications(selectedOpp.id, true);
+      applyScopedUpdate(selectedOpp.id, updatedList);
       if (result.success) {
         showToast(result.message, 'success');
       } else {
@@ -813,7 +851,7 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
     } finally {
       setIsSyncingBulk(false);
     }
-  }, [selectedOpp, onUpdateApps, showToast]);
+  }, [selectedOpp, applyScopedUpdate, showToast]);
 
   const handleResendEmail = useCallback(async (app: CandidateApplication) => {
     if (!selectedOpp) return;
@@ -823,8 +861,8 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
       const res = await resendCandidateAcceptanceEmail(app.id);
       if (res.success) {
         showToast(`Resent acceptance email to ${app.applicant_email}`, 'success');
-        const updatedList = await getStoredCandidateApplications(selectedOpp.id);
-        onUpdateApps(updatedList);
+        const updatedList = await getStoredCandidateApplications(selectedOpp.id, true);
+        applyScopedUpdate(selectedOpp.id, updatedList);
       } else {
         showToast(`Acceptance email resend failed: ${res.message}`, 'error');
       }
@@ -833,15 +871,19 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
     } finally {
       setResendingEmailId(null);
     }
-  }, [selectedOpp, onUpdateApps, showToast]);
+  }, [selectedOpp, applyScopedUpdate, showToast]);
 
   const handleConfirmDelete = useCallback(async () => {
     if (!deleteConfirmApp) return;
     try {
       setIsDeleting(true);
       showToast(`Deleting application for ${deleteConfirmApp.applicant_name}...`, 'info');
-      const updatedList = await deleteCandidateApplication(deleteConfirmApp.id);
-      onUpdateApps(updatedList);
+      const updatedList = await deleteCandidateApplication(deleteConfirmApp.id, selectedOpp?.id);
+      if (selectedOpp) {
+        applyScopedUpdate(selectedOpp.id, updatedList);
+      } else {
+        onUpdateApps(updatedList);
+      }
       showToast(`Candidate application for "${deleteConfirmApp.applicant_name}" deleted`, 'success');
       setDeleteConfirmApp(null);
     } catch (err: any) {
@@ -849,22 +891,28 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
     } finally {
       setIsDeleting(false);
     }
-  }, [deleteConfirmApp, onUpdateApps, showToast]);
+  }, [deleteConfirmApp, selectedOpp, applyScopedUpdate, onUpdateApps, showToast]);
 
   const handleSaveNotes = useCallback(async () => {
     if (!editNotesApp) return;
     try {
       showToast('Saving admin notes...', 'info');
-      const updatedList = await updateCandidateApplicationStatus(editNotesApp.id, {
-        admin_notes: adminNoteText
-      });
-      onUpdateApps(updatedList);
+      const updatedList = await updateCandidateApplicationStatus(
+        editNotesApp.id,
+        { admin_notes: adminNoteText },
+        selectedOpp?.id
+      );
+      if (selectedOpp) {
+        applyScopedUpdate(selectedOpp.id, updatedList);
+      } else {
+        onUpdateApps(updatedList);
+      }
       showToast('Admin notes saved successfully', 'success');
       setEditNotesApp(null);
     } catch (err: any) {
       showToast(`Failed to save notes: ${err.message}`, 'error');
     }
-  }, [editNotesApp, adminNoteText, onUpdateApps, showToast]);
+  }, [editNotesApp, adminNoteText, selectedOpp, applyScopedUpdate, onUpdateApps, showToast]);
 
   // =========================================================================
   // ABSOLUTELY NO HOOKS BELOW THIS LINE! SAFE EARLY RETURN

@@ -549,6 +549,55 @@ export const getApplications = async (req, res) => {
       });
     }
 
+    // When a specific opportunity_id is requested without page params, batch past PostgREST's 1,000-row cap safely
+    if (opportunity_id && opportunity_id !== 'all') {
+      const BATCH_SIZE = 1000;
+      const MAX_BATCH_ROWS = 25000;
+      let allRows = [];
+      let totalCount = null;
+      let offset = 0;
+
+      while (offset < MAX_BATCH_ROWS) {
+        let batchQuery = supabase
+          .from('opportunity_applications')
+          .select(selectColumns, { count: offset === 0 ? 'exact' : undefined })
+          .eq('opportunity_id', opportunity_id)
+          .order('created_at', { ascending: false })
+          .range(offset, offset + BATCH_SIZE - 1);
+
+        if (status && status !== 'all') {
+          batchQuery = batchQuery.ilike('status', status.trim());
+        }
+        if (search && search.trim()) {
+          const q = sanitizePostgrestFilter(search);
+          if (q) {
+            batchQuery = batchQuery.or(`applicant_name.ilike.%${q}%,applicant_email.ilike.%${q}%,applicant_phone.ilike.%${q}%,applicant_id.ilike.%${q}%`);
+          }
+        }
+
+        const { data: chunk, count: chunkCount, error: chunkErr } = await batchQuery;
+        if (chunkErr) {
+          console.error('Supabase fetch applications error:', chunkErr.message);
+          return res.status(500).json({ error: chunkErr.message });
+        }
+
+        if (offset === 0 && typeof chunkCount === 'number') {
+          totalCount = chunkCount;
+        }
+
+        const rows = Array.isArray(chunk) ? chunk : [];
+        allRows = allRows.concat(rows);
+        if (rows.length < BATCH_SIZE) break;
+        offset += BATCH_SIZE;
+      }
+
+      return res.json({
+        status: 'success',
+        data: allRows,
+        total: totalCount !== null ? totalCount : allRows.length,
+      });
+    }
+
     const { data, count, error } = await query;
     if (error) {
       console.error('Supabase fetch applications error:', error.message);

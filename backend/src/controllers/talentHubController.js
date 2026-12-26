@@ -127,12 +127,24 @@ export const getTalentProfile = async (req, res) => {
   }
 };
 
-// In-memory cache for Talent Hub Opportunities with applicant counts (60s TTL)
+// In-memory cache & in-flight deduplication for Talent Hub Opportunities with exact head:true counts (60s TTL)
 let talentOpportunitiesCache = {
   data: null,
   timestamp: 0,
 };
+let talentOppsInFlightPromise = null;
 const TALENT_OPPS_CACHE_TTL = 60 * 1000; // 60 seconds
+
+const OPPORTUNITY_TALENT_COLUMNS_BASE =
+  'id, position, title, partner_name, badge, status, description, company_logo, poster_url, public_id, features, requirements, language_skills, eligibility_criteria, whatsapp_group_url, whatsapp_channel_url, telegram_url, contact_support_url, linkedin_post_url, x_post_url, facebook_post_url, instagram_url, youtube_url, other_social_url, application_post_url, pdf_link, contact_details, custom_questions, action_url, about_project, what_you_will_do, experience_requirements, equipment_requirements, internet_requirements, working_hours, project_duration, payment_info, payment_frequency, work_mode, availability_requirement, project_highlights, benefits, why_join, important_notes, created_at, updated_at';
+const OPPORTUNITY_TALENT_COLUMNS = `${OPPORTUNITY_TALENT_COLUMNS_BASE}, has_work_guide`;
+
+const isTalentWorkGuideSchemaError = (err) => {
+  if (!err) return false;
+  const code = String(err.code || '');
+  const msg = String(err.message || err || '').toLowerCase();
+  return code === '42703' || code === 'PGRST204' || msg.includes('has_work_guide') || msg.includes('work_guide');
+};
 
 export const invalidateTalentOpportunitiesCache = () => {
   talentOpportunitiesCache = { data: null, timestamp: 0 };
@@ -140,7 +152,7 @@ export const invalidateTalentOpportunitiesCache = () => {
 
 /**
  * GET /api/talent-hub/opportunities
- * Retrieves all opportunities with secure applicant counts for talents.
+ * Retrieves all opportunities with exact head:true applicant counts (zero row egress, no 1,000-row cap).
  */
 export const getTalentOpportunities = async (req, res) => {
   try {
@@ -157,75 +169,56 @@ export const getTalentOpportunities = async (req, res) => {
       return res.status(500).json({ success: false, message: 'Database connection unavailable' });
     }
 
-    // Attempt 1: Try PostgREST server-side relationship count (Zero application rows transferred)
-    let oppsWithCounts = null;
-    try {
-      const { data: relData, error: relError } = await supabase
-        .from('opportunities')
-        .select('*, opportunity_applications(count)')
-        .order('position', { ascending: true });
-
-      if (!relError && Array.isArray(relData) && relData.length > 0 && relData[0].opportunity_applications !== undefined) {
-        oppsWithCounts = relData.map((opp) => {
-          const appCountArr = opp.opportunity_applications;
-          const countVal = Array.isArray(appCountArr) && appCountArr.length > 0 ? (appCountArr[0]?.count || 0) : 0;
-          const hasGuide = Boolean(opp.has_work_guide || (opp.work_guide && String(opp.work_guide).trim()));
-          const cleanOpp = { ...opp };
-          delete cleanOpp.opportunity_applications;
-          delete cleanOpp.work_guide;
-          return {
-            ...cleanOpp,
-            has_work_guide: hasGuide,
-            applicant_count: countVal,
-          };
-        });
-      }
-    } catch (_) {}
-
-    // Attempt 2: Fallback to single parallel query for opportunities + applicant IDs (Zero N+1!)
-    if (!oppsWithCounts) {
-      const [oppsRes, appsCountRes] = await Promise.all([
-        supabase
+    if (!talentOppsInFlightPromise) {
+      talentOppsInFlightPromise = (async () => {
+        // 1. Fetch lightweight opportunity columns (excludes heavy work_guide body text)
+        let oppsRes = await supabase
           .from('opportunities')
-          .select('*')
-          .order('position', { ascending: true }),
-        supabase
-          .from('opportunity_applications')
-          .select('opportunity_id'),
-      ]);
+          .select(OPPORTUNITY_TALENT_COLUMNS)
+          .order('position', { ascending: true });
 
-      if (oppsRes.error) {
-        console.error('[TalentHub getOpportunities Error]:', oppsRes.error.message);
-        return res.status(500).json({ success: false, message: 'Failed to load opportunities' });
-      }
+        if (oppsRes.error && isTalentWorkGuideSchemaError(oppsRes.error)) {
+          oppsRes = await supabase
+            .from('opportunities')
+            .select(OPPORTUNITY_TALENT_COLUMNS_BASE)
+            .order('position', { ascending: true });
+        }
 
-      // Aggregate counts in memory
-      const countMap = {};
-      if (appsCountRes.data && Array.isArray(appsCountRes.data)) {
-        appsCountRes.data.forEach((app) => {
-          if (app.opportunity_id) {
-            countMap[app.opportunity_id] = (countMap[app.opportunity_id] || 0) + 1;
-          }
-        });
-      }
+        if (oppsRes.error) {
+          throw new Error(oppsRes.error.message || 'Failed to load opportunities');
+        }
 
-      oppsWithCounts = (oppsRes.data || []).map((opp) => {
-        const hasGuide = Boolean(opp.has_work_guide || (opp.work_guide && String(opp.work_guide).trim()));
-        const cleanOpp = { ...opp };
-        delete cleanOpp.work_guide;
-        return {
-          ...cleanOpp,
-          has_work_guide: hasGuide,
-          applicant_count: countMap[opp.id] || 0,
+        const oppRows = oppsRes.data || [];
+
+        // 2. Fetch exact applicant count per opportunity using head:true (0 row bytes transferred, scales to 10M+ rows)
+        const countResults = await Promise.all(
+          oppRows.map((opp) =>
+            supabase
+              .from('opportunity_applications')
+              .select('id', { count: 'exact', head: true })
+              .eq('opportunity_id', opp.id)
+          )
+        );
+
+        const oppsWithCounts = oppRows.map((opp, idx) => ({
+          ...opp,
+          project_code: opp.public_id || '',
+          has_work_guide: Boolean(opp.has_work_guide),
+          applicant_count: countResults[idx]?.count ?? 0,
+        }));
+
+        talentOpportunitiesCache = {
+          data: oppsWithCounts,
+          timestamp: Date.now(),
         };
+
+        return oppsWithCounts;
+      })().finally(() => {
+        talentOppsInFlightPromise = null;
       });
     }
 
-    // Cache the resolved dataset
-    talentOpportunitiesCache = {
-      data: oppsWithCounts,
-      timestamp: Date.now(),
-    };
+    const oppsWithCounts = await talentOppsInFlightPromise;
 
     return res.json({
       success: true,
@@ -624,6 +617,7 @@ export const submitTalentOpportunityApplication = async (req, res) => {
     }
 
     const savedApp = insertedData && insertedData[0] ? insertedData[0] : newRecord;
+    invalidateTalentOpportunitiesCache();
 
     // Resolve Authoritative WhatsApp Group URL (Custom Vendor Group vs Admin Opportunity Default)
     const resolvedWhatsappGroupUrl = await resolveWhatsappGroupForApplication({
