@@ -253,7 +253,7 @@ function AppInner() {
         window.history.pushState(null, '', '/opportunities');
         setCurrentRoute('opportunities');
       } else if (currentRoute === 'ai-data-detail') {
-        window.history.pushState(null, '', '/ai-data');
+        window.history.pushState(null, '', '/project-sample');
         setCurrentRoute('ai-data');
       } else if (currentRoute !== 'home') {
         window.history.pushState(null, '', '/');
@@ -642,14 +642,41 @@ function AppInner() {
         oppId = (oppId || '').split('?')[0].split('#')[0].replace(/\/+$/, '');
         setSelectedOpportunityId(oppId || '');
         matchedRoute = 'opportunity-detail';
-      } else if (path === '/ai-data' || path === '/ai-data/' || hash === '#ai-data' || hash === '#/ai-data') {
+      } else if (
+        path === '/project-sample' ||
+        path === '/project-sample/' ||
+        hash === '#project-sample' ||
+        hash === '#/project-sample' ||
+        path === '/ai-data' ||
+        path === '/ai-data/' ||
+        hash === '#ai-data' ||
+        hash === '#/ai-data'
+      ) {
+        if (path.startsWith('/ai-data') || hash.includes('ai-data') || hash.includes('project-sample')) {
+          window.history.replaceState(null, '', '/project-sample');
+        }
         matchedRoute = 'ai-data';
-      } else if (path.startsWith('/ai-data/') || hash.startsWith('#ai-data/')) {
-        const slug = path.startsWith('/ai-data/')
-          ? path.replace('/ai-data/', '').replace(/^\//, '')
-          : hash.replace('#ai-data/', '').replace(/^\//, '');
+      } else if (
+        path.startsWith('/project-sample/') ||
+        hash.startsWith('#project-sample/') ||
+        hash.startsWith('#/project-sample/') ||
+        path.startsWith('/ai-data/') ||
+        hash.startsWith('#ai-data/') ||
+        hash.startsWith('#/ai-data/')
+      ) {
+        let slug = '';
+        if (path.startsWith('/project-sample/')) slug = path.replace('/project-sample/', '');
+        else if (path.startsWith('/ai-data/')) slug = path.replace('/ai-data/', '');
+        else if (hash.startsWith('#/project-sample/')) slug = hash.replace('#/project-sample/', '');
+        else if (hash.startsWith('#project-sample/')) slug = hash.replace('#project-sample/', '');
+        else if (hash.startsWith('#/ai-data/')) slug = hash.replace('#/ai-data/', '');
+        else slug = hash.replace('#ai-data/', '');
+        slug = slug.replace(/^\/+|\/+$/g, '');
+        if (path.startsWith('/ai-data/') || hash.includes('ai-data') || hash.includes('project-sample')) {
+          window.history.replaceState(null, '', slug ? `/project-sample/${slug}` : '/project-sample');
+        }
         setSelectedDatasetSlug(slug || '');
-        matchedRoute = 'ai-data-detail';
+        matchedRoute = slug ? 'ai-data-detail' : 'ai-data';
       } else if (
         path === '/app/android/team' ||
         path === '/app/android/team/' ||
@@ -918,10 +945,16 @@ function AppInner() {
         pageTitle = 'Support Zenemoo | Build Opportunities Together';
         canonicalUrl = 'https://www.zenemoo.in/support-zenemooindia';
         metaDescription = 'Support Zenemoo’s growth as we build technology, AI data, speech and contributor-focused solutions that create more opportunities.';
-      } else if (matchedRoute === 'ai-data' || path === '/ai-data' || hash.includes('#ai-data')) {
-        pageTitle = 'AI Data Portfolio & Public Datasets — Zenemoo';
-        canonicalUrl = 'https://www.zenemoo.in/ai-data';
-        metaDescription = 'Browse Zenemoo public AI datasets, audio speech samples, video datasets, image annotation corpora, and benchmark data collections.';
+      } else if (
+        matchedRoute === 'ai-data' ||
+        path === '/project-sample' ||
+        path === '/ai-data' ||
+        hash.includes('#project-sample') ||
+        hash.includes('#ai-data')
+      ) {
+        pageTitle = 'Project Sample & Public Datasets — Zenemoo';
+        canonicalUrl = 'https://www.zenemoo.in/project-sample';
+        metaDescription = 'Browse Zenemoo public project samples, audio speech samples, video datasets, image annotation corpora, and benchmark data collections.';
       } else if (matchedRoute === 'reviews' || path === '/review' || hash.includes('#review')) {
         pageTitle = 'Community & Client Reviews — Zenemoo Enterprise AI';
         canonicalUrl = 'https://www.zenemoo.in/review';
@@ -1377,7 +1410,7 @@ function AppInner() {
           onBack={handleBackToHome}
           onSelectDataset={(slug) => {
             setSelectedDatasetSlug(slug);
-            window.history.pushState(null, '', `/ai-data/${slug}`);
+            window.history.pushState(null, '', `/project-sample/${slug}`);
             setCurrentRoute('ai-data-detail');
           }}
           onOpenAiDrawer={() => setIsAiDrawerOpen(true)}
@@ -1386,7 +1419,7 @@ function AppInner() {
         <PublicDatasetDetailPage
           slug={selectedDatasetSlug}
           onBack={() => {
-            window.history.pushState(null, '', '/ai-data');
+            window.history.pushState(null, '', '/project-sample');
             setCurrentRoute('ai-data');
           }}
           onOpenAiDrawer={() => setIsAiDrawerOpen(true)}

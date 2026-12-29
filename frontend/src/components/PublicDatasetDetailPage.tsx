@@ -307,9 +307,9 @@ export const PublicDatasetDetailPage: React.FC<PublicDatasetDetailPageProps> = (
     <div className="min-h-screen bg-[#050505] text-slate-100 relative overflow-x-hidden selection:bg-cyan-500/30 selection:text-cyan-200">
       {dataset && (
         <SeoMeta
-          title={`${dataset.name} — Zenemoo AI Datasets`}
-          description={dataset.description || `Explore and download ${dataset.name} AI training dataset on Zenemoo Tech.`}
-          canonicalUrl={`https://www.zenemoo.in/dataset/${dataset.slug || dataset.id}`}
+          title={`${dataset.name} — Zenemoo Project Sample`}
+          description={dataset.description || `Explore and download ${dataset.name} AI training sample dataset on Zenemoo Tech.`}
+          canonicalUrl={`https://www.zenemoo.in/project-sample/${dataset.slug || dataset.id}`}
         />
       )}
 
@@ -319,7 +319,7 @@ export const PublicDatasetDetailPage: React.FC<PublicDatasetDetailPageProps> = (
         {/* BREADCRUMB */}
         <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
           <button onClick={onBack} className="hover:text-cyan-400 cursor-pointer">
-            AI Data
+            Project Sample
           </button>
           <span>/</span>
           <span>Datasets</span>

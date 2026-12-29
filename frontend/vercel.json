@@ -1,5 +1,22 @@
 {
   "version": 2,
+  "redirects": [
+    {
+      "source": "/ai-data",
+      "destination": "/project-sample",
+      "permanent": true
+    },
+    {
+      "source": "/ai-data/",
+      "destination": "/project-sample",
+      "permanent": true
+    },
+    {
+      "source": "/ai-data/:slug*",
+      "destination": "/project-sample/:slug*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/cdn/:path*",

@@ -992,11 +992,11 @@ Ask me about **Multilingual Transcription**, **Official Android Mobile App**, **
                   <span>Opportunities & Careers</span>
                 </a>
                 <a
-                  href="/ai-data"
+                  href="/project-sample"
                   className="p-3 rounded-xl bg-white/[0.03] hover:bg-cyan-500/10 border border-white/5 flex items-center gap-2.5 text-slate-200"
                 >
                   <Zap className="w-4 h-4 text-purple-400" />
-                  <span>AI Data & Datasets</span>
+                  <span>Project Sample & Datasets</span>
                 </a>
                 <a
                   href="/app/android"

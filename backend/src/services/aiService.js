@@ -134,7 +134,7 @@ WEBSITE PAGES & PUBLIC NAVIGATION LINKS:
 - Community & Client Reviews: https://www.zenemoo.in/review
 - Published Team Directory: https://www.zenemoo.in/team-directory
 - Zenemoo AI Assistant (Full Page): https://www.zenemoo.in/zenemooai
-- AI Data Training & Datasets: https://www.zenemoo.in/ai-data
+- Project Sample & Datasets: https://www.zenemoo.in/project-sample
 - Languages We Work In Section: https://www.zenemoo.in/#languages
 - Core AI Services Section: https://www.zenemoo.in/#services
 - DesiCrew Partnership Section: https://www.zenemoo.in/#partner

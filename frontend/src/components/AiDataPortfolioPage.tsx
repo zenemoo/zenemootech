@@ -111,9 +111,9 @@ export const AiDataPortfolioPage: React.FC<AiDataPortfolioPageProps> = ({
     const jsonLdData = {
       '@context': 'https://schema.org/',
       '@type': 'DataCatalog',
-      'name': 'Zenemoo AI Data Portfolio & Multilingual Datasets Repository',
-      'description': 'Enterprise AI language, speech recognition, audio transcription, NLP, and computer vision datasets by Zenemoo Tech.',
-      'url': 'https://www.zenemoo.in/ai-data',
+      'name': 'Zenemoo Project Sample & Multilingual Datasets Repository',
+      'description': 'Enterprise AI language, speech recognition, audio transcription, NLP, and computer vision project samples by Zenemoo Tech.',
+      'url': 'https://www.zenemoo.in/project-sample',
       'publisher': {
         '@type': 'Organization',
         'name': 'Zenemoo Tech',
@@ -125,7 +125,7 @@ export const AiDataPortfolioPage: React.FC<AiDataPortfolioPageProps> = ({
         'name': d.name,
         'description': d.description || `${d.name} AI training dataset`,
         'inLanguage': d.language || 'Odia',
-        'url': `https://www.zenemoo.in/dataset/${d.slug || d.id}`,
+        'url': `https://www.zenemoo.in/project-sample/${d.slug || d.id}`,
         'publisher': {
           '@type': 'Organization',
           'name': 'Zenemoo Tech'
@@ -144,9 +144,9 @@ export const AiDataPortfolioPage: React.FC<AiDataPortfolioPageProps> = ({
   return (
     <div className="min-h-screen bg-[#050505] text-slate-100 relative overflow-x-hidden selection:bg-cyan-500/30 selection:text-cyan-200">
       <SeoMeta
-        title="Zenemoo AI Data Portfolio | Enterprise Speech & Multilingual Datasets"
-        description="Official Zenemoo enterprise AI data portfolio repository. Explore & download high-quality Odia, Hindi, and Indian regional speech, audio, text, video, and computer vision training datasets."
-        canonicalUrl="https://www.zenemoo.in/ai-data"
+        title="Zenemoo Project Sample | Enterprise Speech & Multilingual Datasets"
+        description="Official Zenemoo project sample repository. Explore & download high-quality Odia, Hindi, and Indian regional speech, audio, text, video, and computer vision training samples."
+        canonicalUrl="https://www.zenemoo.in/project-sample"
       />
 
       {/* Top Navbar */}
@@ -161,11 +161,11 @@ export const AiDataPortfolioPage: React.FC<AiDataPortfolioPageProps> = ({
           <div className="relative z-10 max-w-3xl space-y-4">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold tracking-tight">
               <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-              <span>ZENEMOO DATASETS REPOSITORY</span>
+              <span>ZENEMOO PROJECT SAMPLES</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight font-display leading-tight">
-              AI Data <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-400">Portfolio</span>
+              Project <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-400">Sample</span>
             </h1>
 
             <p className="text-slate-300 text-sm sm:text-base leading-relaxed">

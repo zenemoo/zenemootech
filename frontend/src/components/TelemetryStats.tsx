@@ -219,10 +219,10 @@ export const TelemetryStats: React.FC = () => {
             {/* Right Action Buttons */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto shrink-0 pt-2 lg:pt-0">
               <a
-                href="/ai-data"
+                href="/project-sample"
                 className="px-5 py-2.5 rounded-xl bg-cyan-950/30 hover:bg-cyan-900/40 text-cyan-300 border border-cyan-500/40 font-mono text-xs sm:text-sm font-semibold transition-all duration-300 flex items-center justify-center gap-2 group shadow-lg shadow-cyan-500/10 cursor-pointer"
               >
-                <span>AI Data Training &amp; Datasets</span>
+                <span>Project Sample &amp; Datasets</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </a>
 

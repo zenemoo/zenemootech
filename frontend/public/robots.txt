@@ -70,6 +70,7 @@ Allow: /opportunities
 Allow: /talent-registration
 Allow: /review
 Allow: /team-directory
+Allow: /project-sample
 Allow: /ai-data
 Allow: /30min
 Allow: /sitemap

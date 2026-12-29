@@ -42,7 +42,7 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ onOpenAiDrawer }) =>
 
   const searchablePages = [
     { name: 'Home & Platform Overview', path: '/', category: 'Main Page', icon: Home, keyword: 'home main platform overview landing zenemoo' },
-    { name: 'AI Data Portfolio & Public Datasets', path: '/ai-data', category: 'Datasets', icon: Database, keyword: 'ai data portfolio datasets audio video json csv speech samples dataset' },
+    { name: 'Project Sample & Public Datasets', path: '/project-sample', category: 'Datasets', icon: Database, keyword: 'project sample ai data portfolio datasets audio video json csv speech samples dataset' },
     { name: 'Community & Client Reviews', path: '/review', category: 'Reviews', icon: Star, keyword: 'reviews review feedback ratings testimonials client community worker' },
     { name: 'Career & Program Opportunities', path: '/opportunities', category: 'Careers', icon: Briefcase, keyword: 'opportunities careers jobs roles programs work remote wfh' },
     { name: 'AI Language Services', path: '/#languages', category: 'Solutions', icon: Languages, keyword: 'languages speech nlp translation indic global odia hindi' },
@@ -80,11 +80,11 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ onOpenAiDrawer }) =>
 
   const quickLinks: QuickLinkItem[] = [
     {
-      title: 'AI Data Portfolio',
+      title: 'Project Sample',
       description: 'Explore public speech audio samples, video datasets, image corpora, and metadata.',
-      href: '/ai-data',
+      href: '/project-sample',
       icon: Database,
-      badge: 'Public Datasets',
+      badge: 'Public Samples',
     },
     {
       title: 'Client & Community Reviews',
