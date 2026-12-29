@@ -102,68 +102,219 @@ function sanitizeForSupabase(record, existingRecord = {}) {
   return clean;
 }
 
+const parseMeta = (raw) => {
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+  return raw && typeof raw === 'object' ? raw : {};
+};
+
 /**
- * Save or update payment in Supabase or memory fallback
- * Guarantees monotonic state transitions (SUCCESS/PAID cannot be downgraded by stale PENDING)
+ * Extracts canonical Book / Link ID from an attempt gateway order ID (e.g. `PL_ZNM_123_ABCD__2` -> `PL_ZNM_123_ABCD`)
+ * or returns the link ID itself if already `PL_*`. Zero database calls.
+ */
+export const extractBaseLinkId = (orderOrLinkId) => {
+  if (!orderOrLinkId || typeof orderOrLinkId !== 'string') return null;
+  const trimmed = orderOrLinkId.trim();
+  const attemptMatch = trimmed.match(/^(PL_[A-Za-z0-9_.-]+)__\d+$/);
+  if (attemptMatch) return attemptMatch[1];
+  if (trimmed.startsWith('PL_')) return trimmed;
+  return null;
+};
+
+/**
+ * Merges an attempt update cleanly into `metadata.attempts` (capped at last 5 tries to keep JSONB tiny).
+ */
+function upsertAttemptMetadata(existingMeta = {}, attemptUpdate = null) {
+  const prevAttempts = Array.isArray(existingMeta.attempts) ? existingMeta.attempts : [];
+  let nextAttempts = [...prevAttempts];
+
+  if (attemptUpdate && attemptUpdate.order_id) {
+    const idx = nextAttempts.findIndex((a) => a && a.order_id === attemptUpdate.order_id);
+    if (idx >= 0) {
+      const prevSt = (nextAttempts[idx].status || '').toUpperCase();
+      const nextSt = (attemptUpdate.status || prevSt || 'PENDING').toUpperCase();
+      // Preserve terminal SUCCESS status for an individual attempt
+      const mergedStatus = prevSt === 'SUCCESS' ? 'SUCCESS' : nextSt;
+      nextAttempts[idx] = { ...nextAttempts[idx], ...attemptUpdate, status: mergedStatus };
+    } else {
+      nextAttempts.push(attemptUpdate);
+    }
+  }
+
+  // When any attempt succeeds, mark older PENDING tries as SUPERSEDED
+  const hasWinner = nextAttempts.some((a) => (a?.status || '').toUpperCase() === 'SUCCESS');
+  if (hasWinner) {
+    nextAttempts = nextAttempts.map((a) =>
+      a && (a.status || '').toUpperCase() === 'PENDING'
+        ? { ...a, status: 'SUPERSEDED' }
+        : a
+    );
+  }
+
+  return nextAttempts.slice(-5);
+}
+
+/**
+ * Save or update payment in Supabase or memory fallback.
+ * For Payment Links (`PL_*` or `PL_*__N`), writes atomically to ONE single canonical Book row (`order_id = PL_*`),
+ * guaranteeing zero duplicate rows and zero extra egress on retries.
+ * Guarantees monotonic state transitions (SUCCESS/PAID cannot be downgraded by stale PENDING/FAILED).
  */
 async function savePaymentRecord(orderId, paymentData) {
-  // Invalidate cache immediately on payment state change
+  // Invalidate caches immediately on payment state change
   invalidateContributionsCache();
   cachedPaymentLinksData = null;
   lastPaymentLinksCacheTimestamp = 0;
 
-  const existingMemory = memorySupportPayments.get(orderId) || {};
+  const baseLinkId = extractBaseLinkId(orderId);
+  const canonicalKey = baseLinkId || orderId;
+  const isAttemptForLink = Boolean(baseLinkId && orderId !== baseLinkId);
 
-  // Check if existing memory record is in a terminal successful state
+  const existingMemory = memorySupportPayments.get(canonicalKey) || {};
+  const existingMemMeta = parseMeta(existingMemory.metadata);
+  const incomingMeta = parseMeta(paymentData.metadata);
+
+  // Check if existing record is already in a terminal successful state
   const isCurrentlySuccess =
     existingMemory.status === 'SUCCESS' ||
-    existingMemory.status === 'PAID';
+    existingMemory.status === 'PAID' ||
+    existingMemMeta.link_status === 'PAID';
+
+  const rawIncomingStatus = (paymentData.status || '').toUpperCase();
+  const isIncomingSuccess = rawIncomingStatus === 'SUCCESS' || rawIncomingStatus === 'PAID';
+
+  // Build attempt entry when tracking a link checkout attempt
+  const attemptEntry = isAttemptForLink
+    ? {
+        order_id: orderId,
+        status: isIncomingSuccess ? 'SUCCESS' : (rawIncomingStatus || 'PENDING'),
+        payment_id: paymentData.payment_id || undefined,
+        payment_method: paymentData.payment_method || undefined,
+        updated_at: new Date().toISOString(),
+      }
+    : null;
 
   let targetStatus = paymentData.status;
-  if (isCurrentlySuccess && targetStatus && targetStatus !== 'SUCCESS' && targetStatus !== 'PAID') {
-    // Preserve existing success status against stale downgrade
-    targetStatus = existingMemory.status;
+  if (isCurrentlySuccess && targetStatus && !isIncomingSuccess) {
+    targetStatus = existingMemory.status === 'PAID' ? 'PAID' : 'SUCCESS';
+  } else if (baseLinkId && !isCurrentlySuccess && (rawIncomingStatus === 'FAILED' || rawIncomingStatus === 'CANCELLED')) {
+    // Keep Book row open/retryable while recording failed/cancelled attempt inside metadata
+    targetStatus = existingMemory.status || 'PENDING';
   }
+
+  const nextAttempts = attemptEntry
+    ? upsertAttemptMetadata(existingMemMeta, attemptEntry)
+    : (incomingMeta.attempts || existingMemMeta.attempts);
+
+  const nextLinkStatus = baseLinkId
+    ? (isCurrentlySuccess || isIncomingSuccess
+        ? 'PAID'
+        : existingMemMeta.link_status === 'CANCELLED'
+        ? 'CANCELLED'
+        : incomingMeta.link_status || existingMemMeta.link_status || 'ACTIVE')
+    : undefined;
+
+  const mergedMeta = {
+    ...existingMemMeta,
+    ...incomingMeta,
+    ...(baseLinkId ? { link_id: baseLinkId, link_status: nextLinkStatus } : {}),
+    ...(isAttemptForLink ? { last_attempt_order_id: orderId, last_attempt_status: rawIncomingStatus || 'PENDING' } : {}),
+    ...(isIncomingSuccess && isAttemptForLink ? { paid_order_id: orderId } : {}),
+    ...(nextAttempts ? { attempts: nextAttempts } : {}),
+  };
 
   const merged = {
     ...existingMemory,
     ...paymentData,
-    status: targetStatus || paymentData.status || existingMemory.status || 'PENDING',
-    order_id: orderId,
+    metadata: mergedMeta,
+    status: targetStatus || existingMemory.status || 'PENDING',
+    order_id: canonicalKey,
     updated_at: new Date().toISOString(),
   };
   if (!merged.created_at) {
     merged.created_at = new Date().toISOString();
   }
-  memorySupportPayments.set(orderId, merged);
+  memorySupportPayments.set(canonicalKey, merged);
+
+  // Keep memoryPaymentLinks in sync with Book metadata on every state transition
+  if (baseLinkId && memoryPaymentLinks.has(baseLinkId)) {
+    const existingLinkMem = memoryPaymentLinks.get(baseLinkId) || {};
+    memoryPaymentLinks.set(baseLinkId, {
+      ...existingLinkMem,
+      link_status: nextLinkStatus || existingLinkMem.link_status,
+      active_order_id: mergedMeta.active_order_id || existingLinkMem.active_order_id,
+      attempt_count: mergedMeta.attempt_count || existingLinkMem.attempt_count,
+      last_attempt_status: mergedMeta.last_attempt_status || existingLinkMem.last_attempt_status,
+      attempts: mergedMeta.attempts || existingLinkMem.attempts,
+      paid_order_id: mergedMeta.paid_order_id || existingLinkMem.paid_order_id,
+      order_id: (nextLinkStatus === 'PAID') ? baseLinkId : existingLinkMem.order_id,
+      payment_id: paymentData.payment_id || existingLinkMem.payment_id,
+      payment_time: paymentData.payment_time || existingLinkMem.payment_time,
+      updated_at: merged.updated_at,
+    });
+  }
 
   if (supabase) {
     try {
       const { data: found } = await supabase
         .from('support_payments')
-        .select('id, status, metadata')
-        .eq('order_id', orderId)
+        .select('id, status, payment_id, metadata')
+        .eq('order_id', canonicalKey)
         .maybeSingle();
 
+      const foundMeta = parseMeta(found?.metadata);
       const dbIsCurrentlySuccess =
         found?.status === 'SUCCESS' ||
-        found?.status === 'PAID';
+        found?.status === 'PAID' ||
+        foundMeta.link_status === 'PAID';
 
-      const finalStatus =
-        (dbIsCurrentlySuccess || isCurrentlySuccess) && paymentData.status && paymentData.status !== 'SUCCESS' && paymentData.status !== 'PAID'
-          ? (found?.status || existingMemory.status || 'SUCCESS')
-          : (paymentData.status || found?.status || existingMemory.status || 'PENDING');
+      let finalStatus =
+        dbIsCurrentlySuccess || isCurrentlySuccess || isIncomingSuccess
+          ? (isIncomingSuccess ? 'SUCCESS' : (found?.status === 'PAID' ? 'PAID' : 'SUCCESS'))
+          : (targetStatus || found?.status || existingMemory.status || 'PENDING');
 
-      const dbPayload = sanitizeForSupabase({ ...merged, status: finalStatus }, found);
+      if (baseLinkId && !dbIsCurrentlySuccess && !isCurrentlySuccess && !isIncomingSuccess && (rawIncomingStatus === 'FAILED' || rawIncomingStatus === 'CANCELLED')) {
+        finalStatus = found?.status || 'PENDING';
+      }
+
+      const dbLinkStatus = baseLinkId
+        ? (dbIsCurrentlySuccess || isIncomingSuccess
+            ? 'PAID'
+            : foundMeta.link_status === 'CANCELLED'
+            ? 'CANCELLED'
+            : mergedMeta.link_status || foundMeta.link_status || 'ACTIVE')
+        : undefined;
+
+      const dbMergedAttempts = attemptEntry
+        ? upsertAttemptMetadata(foundMeta, attemptEntry)
+        : (mergedMeta.attempts || foundMeta.attempts);
+
+      const finalMeta = {
+        ...foundMeta,
+        ...mergedMeta,
+        ...(baseLinkId ? { link_status: dbLinkStatus } : {}),
+        ...(dbMergedAttempts ? { attempts: dbMergedAttempts } : {}),
+      };
+
+      const dbPayload = sanitizeForSupabase({ ...merged, status: finalStatus, metadata: finalMeta }, found);
 
       if (found?.id) {
-        const updatePayload = sanitizeForSupabase({ ...paymentData, status: finalStatus }, found);
+        const updatePayload = sanitizeForSupabase(
+          { ...paymentData, status: finalStatus, metadata: finalMeta },
+          found
+        );
         delete updatePayload.id;
         delete updatePayload.order_id;
         await supabase
           .from('support_payments')
           .update(updatePayload)
-          .eq('order_id', orderId);
+          .eq('order_id', canonicalKey);
       } else {
         await supabase
           .from('support_payments')
@@ -178,23 +329,46 @@ async function savePaymentRecord(orderId, paymentData) {
 }
 
 /**
- * Find payment record by orderId
+ * Find payment record by orderId (resolves both canonical ID and `PL_*__N` attempt IDs in 1 read).
  */
 async function findPaymentRecord(orderId) {
+  const baseLinkId = extractBaseLinkId(orderId);
+  const lookupIds = baseLinkId && baseLinkId !== orderId ? [baseLinkId, orderId] : [orderId];
+
   if (supabase) {
     try {
       const { data } = await supabase
         .from('support_payments')
         .select(REQUIRED_CONTRIBUTION_COLUMNS)
-        .eq('order_id', orderId)
-        .maybeSingle();
-      if (data) return data;
+        .in('order_id', lookupIds)
+        .limit(2);
+
+      if (Array.isArray(data) && data.length > 0) {
+        // Prefer canonical Book row if both exist
+        return data.find((r) => r.order_id === baseLinkId) || data[0];
+      }
+
+      // Legacy fallback: match by active_order_id inside metadata JSONB if older format
+      const safeOrderId = sanitizePostgrestExact(orderId);
+      if (safeOrderId) {
+        const { data: activeMatch } = await supabase
+          .from('support_payments')
+          .select(REQUIRED_CONTRIBUTION_COLUMNS)
+          .eq('metadata->>active_order_id', safeOrderId)
+          .maybeSingle();
+        if (activeMatch) return activeMatch;
+      }
     } catch (err) {
       console.warn('Supabase support_payments fetch fallback to memory:', err.message);
     }
   }
 
-  return memorySupportPayments.get(orderId) || null;
+  for (const id of lookupIds) {
+    if (memorySupportPayments.has(id)) {
+      return memorySupportPayments.get(id);
+    }
+  }
+  return null;
 }
 
 /**
@@ -244,47 +418,13 @@ export const createPaymentOrder = async (req, res, next) => {
       });
     }
 
-    // 2. Identify customer (authenticated user or visitor input)
+    // 2. Identify customer & validate Payment Link state BEFORE creating a Cashfree order
     const userId = req.user?.id || req.user?.team_member_id || null;
     const userEmail = cleanStr(customer_email || req.user?.email || 'supporter@zenemoo.in', 120);
     const userName = cleanStr(customer_name || req.user?.name || 'Zenemoo Supporter', 80);
     const userPhone = cleanStr(customer_phone || req.user?.phone || '9999999999', 20).replace(/[^0-9]/g, '');
     const cleanPurpose = cleanStr(purpose || (isInvoicePayment ? 'Zenemoo Invoice Payment' : 'HELP US BUILD'), 60);
 
-    // 3. Generate unique order ID
-    // Format: ZNM_INV_<timestamp>_<random> or ZNM_SUP_<timestamp>_<random>
-    const timestamp = Date.now();
-    const randomSuffix = crypto.randomBytes(2).toString('hex').toUpperCase();
-    const orderPrefix = isInvoicePayment ? 'ZNM_INV' : 'ZNM_SUP';
-    const orderId = `${orderPrefix}_${timestamp}_${randomSuffix}`;
-
-    // 4. Save initial PENDING payment record
-    const initialRecord = {
-      order_id: orderId,
-      user_id: userId,
-      amount: numericAmount,
-      currency: 'INR',
-      provider: 'cashfree',
-      status: 'PENDING',
-      customer_name: userName,
-      customer_email: userEmail,
-      customer_phone: userPhone,
-      purpose: cleanPurpose,
-      source: source || (isInvoicePayment ? 'Invoice Payment Link' : (link_id ? 'Admin Payment Link' : 'Direct Support Page')),
-      metadata: { purpose: cleanPurpose, link_id: link_id || undefined, is_invoice: isInvoicePayment },
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-
-    await savePaymentRecord(orderId, initialRecord);
-
-    if (link_id) {
-      try {
-        await savePaymentLinkRecord(link_id, { order_id: orderId });
-      } catch (_) {}
-    }
-
-    // 5. Call Cashfree to generate payment session
     const cfConfig = cashfreeService.getConfig();
     if (!cfConfig.isConfigured) {
       return res.status(503).json({
@@ -294,9 +434,125 @@ export const createPaymentOrder = async (req, res, next) => {
       });
     }
 
+    const timestamp = Date.now();
+    let orderId = '';
+    let attemptNumber = 1;
+    let resolvedAmount = numericAmount;
+
+    if (link_id) {
+      // Single-Book Lock: Verify link is ACTIVE and not already PAID / EXPIRED / CANCELLED
+      const existingLink = await findPaymentLinkRecord(link_id);
+      if (!existingLink) {
+        return res.status(404).json({
+          success: false,
+          status: 'NOT_FOUND',
+          message: 'Payment link not found.',
+        });
+      }
+
+      if (existingLink.link_expiry_time && new Date(existingLink.link_expiry_time).getTime() < Date.now()) {
+        if (existingLink.link_status === 'ACTIVE') {
+          await savePaymentLinkRecord(link_id, { link_status: 'EXPIRED' });
+        }
+        return res.status(410).json({
+          success: false,
+          status: 'EXPIRED',
+          message: 'This payment link has expired.',
+        });
+      }
+
+      if (existingLink.link_status === 'CANCELLED' || existingLink.link_status === 'TERMINATED') {
+        return res.status(410).json({
+          success: false,
+          status: 'CANCELLED',
+          message: 'This payment link has been cancelled.',
+        });
+      }
+
+      if (existingLink.link_status === 'PAID') {
+        return res.status(409).json({
+          success: false,
+          alreadyPaid: true,
+          status: 'PAID',
+          orderId: existingLink.order_id || link_id,
+          paymentId: existingLink.payment_id || null,
+          message: 'This payment link has already been paid.',
+        });
+      }
+
+      // Enforce authoritative link amount from server record
+      if (Number(existingLink.link_amount) > 0) {
+        resolvedAmount = Number(existingLink.link_amount);
+      }
+
+      // One-time double-charge safety check ONLY if an active attempt (<30 min old) is still PENDING
+      const bookRec = await findPaymentRecord(link_id);
+      const bookMeta = parseMeta(bookRec?.metadata);
+      const prevActiveOrderId = bookMeta.active_order_id || existingLink.active_order_id;
+      const prevAttemptAt = existingLink.updated_at ? new Date(existingLink.updated_at).getTime() : 0;
+      const isRecentPending =
+        prevActiveOrderId &&
+        bookMeta.last_attempt_status === 'PENDING' &&
+        Date.now() - prevAttemptAt < 30 * 60 * 1000;
+
+      if (isRecentPending) {
+        try {
+          const cfPrevOrder = await cashfreeService.getOrder(prevActiveOrderId);
+          const cfPrevPayments = await cashfreeService.getOrderPayments(prevActiveOrderId);
+          const prevWinner = cfPrevPayments.find((p) => p.payment_status === 'SUCCESS');
+
+          if (cfPrevOrder?.order_status === 'PAID' || prevWinner) {
+            const winPayId = prevWinner?.cf_payment_id ? String(prevWinner.cf_payment_id) : `CF_${prevActiveOrderId}`;
+            const winTime = prevWinner?.payment_time || new Date().toISOString();
+            await savePaymentRecord(prevActiveOrderId, {
+              status: 'SUCCESS',
+              payment_id: winPayId,
+              payment_time: winTime,
+              cf_order_id: String(cfPrevOrder?.cf_order_id || ''),
+            });
+            await savePaymentLinkRecord(link_id, {
+              link_status: 'PAID',
+              order_id: link_id,
+              payment_id: winPayId,
+              payment_time: winTime,
+            });
+            return res.status(409).json({
+              success: false,
+              alreadyPaid: true,
+              status: 'PAID',
+              orderId: link_id,
+              paymentId: winPayId,
+              message: 'Your previous payment attempt was already completed.',
+            });
+          } else if (cfPrevOrder?.order_status === 'EXPIRED') {
+            await savePaymentRecord(prevActiveOrderId, { status: 'FAILED' });
+          } else {
+            const prevFailed = cfPrevPayments.find((p) => p.payment_status === 'FAILED');
+            const prevDropped = cfPrevPayments.find((p) => p.payment_status === 'USER_DROPPED' || p.payment_status === 'CANCELLED');
+            if (prevFailed) await savePaymentRecord(prevActiveOrderId, { status: 'FAILED' });
+            else if (prevDropped) await savePaymentRecord(prevActiveOrderId, { status: 'CANCELLED' });
+          }
+        } catch (_) {}
+      }
+
+      // Compute next attempt number on this Book (0 extra rows created in Supabase!)
+      const existingAttemptsCount = Number(
+        bookMeta.attempt_count || (Array.isArray(bookMeta.attempts) ? bookMeta.attempts.length : 0) || existingLink.attempt_count || 0
+      );
+      attemptNumber = existingAttemptsCount + 1;
+      const safeBase = link_id.slice(0, 42);
+      orderId = `${safeBase}__${attemptNumber}`;
+    } else {
+      // Direct Support Page order
+      const randomSuffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+      const orderPrefix = isInvoicePayment ? 'ZNM_INV' : 'ZNM_SUP';
+      orderId = `${orderPrefix}_${timestamp}_${randomSuffix}`;
+    }
+
+    // 4. Create Cashfree PG session BEFORE recording attempt state
     const cfOrder = await cashfreeService.createOrder({
       orderId,
-      amount: numericAmount,
+      amount: resolvedAmount,
       currency: 'INR',
       customer: {
         customerId: userId ? `usr_${userId}` : `cust_${timestamp}`,
@@ -309,22 +565,63 @@ export const createPaymentOrder = async (req, res, next) => {
           ? return_url
           : `https://www.zenemoo.in/support-zenemooindia?order_id=${orderId}`,
       orderNote: isInvoicePayment
-        ? `${cleanPurpose} - ₹${numericAmount}`
-        : `Zenemoo Support (${cleanPurpose}) - ₹${numericAmount}`,
+        ? `${cleanPurpose} - ₹${resolvedAmount}`
+        : `Zenemoo Support (${cleanPurpose}) - ₹${resolvedAmount}`,
     });
 
-    // Update with payment session id and cf_order_id
-    await savePaymentRecord(orderId, {
-      payment_session_id: cfOrder.paymentSessionId,
-      cf_order_id: String(cfOrder.cfOrderId || ''),
-    });
+    // 5. Update canonical record in Supabase (0 extra rows when link_id is present!)
+    if (link_id) {
+      await savePaymentRecord(orderId, {
+        customer_name: userName,
+        customer_email: userEmail,
+        customer_phone: userPhone,
+        payment_session_id: cfOrder.paymentSessionId,
+        cf_order_id: String(cfOrder.cfOrderId || ''),
+        status: 'PENDING',
+        metadata: {
+          purpose: cleanPurpose,
+          link_id,
+          is_invoice: isInvoicePayment,
+          active_order_id: orderId,
+          attempt_count: attemptNumber,
+        },
+      });
+      await savePaymentLinkRecord(link_id, {
+        active_order_id: orderId,
+        attempt_count: attemptNumber,
+        customer_name: userName,
+        customer_email: userEmail,
+        customer_phone: userPhone,
+      });
+    } else {
+      await savePaymentRecord(orderId, {
+        order_id: orderId,
+        user_id: userId,
+        amount: resolvedAmount,
+        currency: 'INR',
+        provider: 'cashfree',
+        status: 'PENDING',
+        customer_name: userName,
+        customer_email: userEmail,
+        customer_phone: userPhone,
+        purpose: cleanPurpose,
+        source: source || (isInvoicePayment ? 'Invoice Payment Link' : 'Direct Support Page'),
+        payment_session_id: cfOrder.paymentSessionId,
+        cf_order_id: String(cfOrder.cfOrderId || ''),
+        metadata: { purpose: cleanPurpose, is_invoice: isInvoicePayment },
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+    }
 
     return res.status(201).json({
       success: true,
       orderId,
+      linkId: link_id || undefined,
+      attemptNumber,
       paymentSessionId: cfOrder.paymentSessionId,
       cfOrderId: cfOrder.cfOrderId,
-      amount: numericAmount,
+      amount: resolvedAmount,
       currency: 'INR',
       env: cfConfig.env,
       customerName: userName,
@@ -353,7 +650,16 @@ export const verifyPaymentOrder = async (req, res, next) => {
     }
 
     const localRecord = await findPaymentRecord(orderId);
-    let orderStatus = localRecord?.status || 'PENDING';
+    const localMeta = parseMeta(localRecord?.metadata);
+    const baseLinkId = extractBaseLinkId(orderId) || localMeta?.link_id || null;
+    const canonicalOrderId = baseLinkId || orderId;
+    const isBookAlreadyPaid =
+      localRecord?.status === 'SUCCESS' ||
+      localRecord?.status === 'PAID' ||
+      localMeta?.link_status === 'PAID';
+
+    // If this specific attempt isn't the winning attempt, check the specific attempt on Cashfree UNLESS the Book is already paid
+    let orderStatus = isBookAlreadyPaid ? 'SUCCESS' : (localRecord?.status || 'PENDING');
     let paymentId = localRecord?.payment_id || null;
     let paymentMethod = localRecord?.payment_method || null;
     let paymentTime = localRecord?.payment_time || null;
@@ -361,8 +667,8 @@ export const verifyPaymentOrder = async (req, res, next) => {
 
     const cfConfig = cashfreeService.getConfig();
 
-    // If Cashfree is configured, query Cashfree API directly for ground truth
-    if (cfConfig.isConfigured) {
+    // If Cashfree is configured, query Cashfree API directly for ground truth (unless Book already settled)
+    if (cfConfig.isConfigured && !isBookAlreadyPaid) {
       try {
         const cfOrder = await cashfreeService.getOrder(orderId);
         const cfPayments = await cashfreeService.getOrderPayments(orderId);
@@ -384,7 +690,6 @@ export const verifyPaymentOrder = async (req, res, next) => {
               paymentMethod = methods[0] || 'Online';
             }
           } else if (localRecord?.status === 'SUCCESS' || localRecord?.status === 'PAID') {
-            // Monotonic preservation: never downgrade already verified success
             orderStatus = 'SUCCESS';
           } else if (cfOrder.order_status === 'EXPIRED') {
             orderStatus = 'FAILED';
@@ -396,7 +701,7 @@ export const verifyPaymentOrder = async (req, res, next) => {
             orderStatus = 'PENDING';
           }
 
-          // Update record in database/memory
+          // Update canonical record (for Book links, saves cleanly to single PL_* row without duplicate rows)
           await savePaymentRecord(orderId, {
             status: orderStatus,
             payment_id: paymentId,
@@ -405,17 +710,14 @@ export const verifyPaymentOrder = async (req, res, next) => {
             cf_order_id: String(cfOrder.cf_order_id || ''),
           });
 
-          // If linked to an admin payment link, update the payment link status to PAID
-          let meta = localRecord?.metadata;
-          if (typeof meta === 'string') {
-            try { meta = JSON.parse(meta); } catch (_) { meta = {}; }
-          }
-          const associatedLinkId = localRecord?.link_id || meta?.link_id || (orderId.startsWith('PL_') ? orderId : null);
+          // If linked to an admin payment link, update the payment link status to PAID when SUCCESS
+          const associatedLinkId = localRecord?.link_id || localMeta?.link_id || baseLinkId;
           if (orderStatus === 'SUCCESS' && associatedLinkId) {
             try {
               await savePaymentLinkRecord(associatedLinkId, {
                 link_status: 'PAID',
-                order_id: orderId,
+                order_id: associatedLinkId,
+                paid_order_id: orderId,
                 payment_id: paymentId,
                 payment_time: paymentTime,
                 updated_at: new Date().toISOString(),
@@ -468,11 +770,11 @@ export const verifyPaymentOrder = async (req, res, next) => {
           }
 
           // If payment newly succeeded and customer email provided, send receipt email (SUPPORT DONATIONS ONLY)
-          const isNewlySuccessful = orderStatus === 'SUCCESS' && localRecord?.status !== 'SUCCESS' && localRecord?.status !== 'PAID';
+          const isNewlySuccessful = orderStatus === 'SUCCESS' && !isBookAlreadyPaid;
           if (isNewlySuccessful && localRecord?.customer_email && !isInvoice) {
             try {
               await sendPaymentSuccessEmail({
-                orderId,
+                orderId: canonicalOrderId,
                 paymentId,
                 amount,
                 customerName: localRecord.customer_name || 'Zenemoo Supporter',
@@ -491,14 +793,17 @@ export const verifyPaymentOrder = async (req, res, next) => {
 
     return res.json({
       success: true,
-      orderId,
+      orderId: canonicalOrderId,
+      attemptOrderId: orderId,
+      linkId: baseLinkId || localMeta?.link_id || undefined,
       status: orderStatus,
       paymentId,
       amount,
       currency: 'INR',
       customerName: localRecord?.customer_name || 'Zenemoo Supporter',
       customerEmail: localRecord?.customer_email || '',
-      purpose: localRecord?.metadata?.purpose || localRecord?.purpose || 'HELP US BUILD',
+      customerPhone: localRecord?.customer_phone || '',
+      purpose: localMeta?.purpose || localRecord?.purpose || 'HELP US BUILD',
       paymentMethod,
       paymentTime: paymentTime || localRecord?.created_at,
       createdAt: localRecord?.created_at,
@@ -544,7 +849,12 @@ export const handleCashfreeWebhook = async (req, res) => {
     }
 
     // --- DEDICATED INVOICE PAYMENT RECONCILIATION ROUTE ---
-    const linkIdCandidate = payload.data?.link?.link_id || orderData?.link_id || (orderId.startsWith('PL_INV_') ? orderId : null);
+    const webhookBaseLinkId = extractBaseLinkId(orderId);
+    const linkIdCandidate =
+      payload.data?.link?.link_id ||
+      orderData?.link_id ||
+      webhookBaseLinkId ||
+      (orderId.startsWith('PL_INV_') ? orderId : null);
     const invoiceCandidate = await invoiceD1Service.findInvoiceByPaymentLinkId(linkIdCandidate || orderId);
 
     if (invoiceCandidate) {
@@ -585,7 +895,11 @@ export const handleCashfreeWebhook = async (req, res) => {
             payment_link_status: 'PAID',
           });
         }
-      } else if (eventType === 'PAYMENT_FAILED_WEBHOOK' || paymentData?.payment_status === 'FAILED') {
+      } else if (
+        (eventType === 'PAYMENT_FAILED_WEBHOOK' || paymentData?.payment_status === 'FAILED') &&
+        invoiceCandidate.payment_link_status !== 'PAID' &&
+        invoiceCandidate.status !== 'paid'
+      ) {
         await invoiceD1Service.updateInvoice(invoiceCandidate.id, {
           payment_link_status: 'FAILED',
         });
@@ -596,10 +910,14 @@ export const handleCashfreeWebhook = async (req, res) => {
     // --- END DEDICATED INVOICE PAYMENT RECONCILIATION ROUTE ---
 
     const currentRec = await findPaymentRecord(orderId);
+    const currentMeta = parseMeta(currentRec?.metadata);
     const incomingPaymentId = paymentData?.cf_payment_id ? String(paymentData.cf_payment_id) : undefined;
-    const isAlreadySuccess = currentRec?.status === 'SUCCESS' || currentRec?.status === 'PAID';
+    const isAlreadySuccess =
+      currentRec?.status === 'SUCCESS' ||
+      currentRec?.status === 'PAID' ||
+      currentMeta?.link_status === 'PAID';
 
-    // Strict idempotency check: if already SUCCESS with identical payment_id, no-op immediately
+    // Strict idempotency check: if Book/Order already succeeded, record failed stale webhook attempt only and never downgrade
     if (isAlreadySuccess && incomingPaymentId && currentRec?.payment_id === incomingPaymentId) {
       return res.status(200).json({ success: true, message: 'Webhook already processed (idempotent)' });
     }
@@ -613,26 +931,41 @@ export const handleCashfreeWebhook = async (req, res) => {
       status = 'CANCELLED';
     }
 
+    let webhookMethod = undefined;
+    if (paymentData?.payment_method && typeof paymentData.payment_method === 'object') {
+      webhookMethod = Object.keys(paymentData.payment_method)[0];
+    }
+
     await savePaymentRecord(orderId, {
       status,
       payment_id: incomingPaymentId,
+      payment_method: webhookMethod,
       payment_time: paymentData?.payment_time || new Date().toISOString(),
       amount: orderData?.order_amount || paymentData?.payment_amount,
     });
 
     if (status === 'SUCCESS') {
-      let meta = currentRec?.metadata;
-      if (typeof meta === 'string') {
-        try { meta = JSON.parse(meta); } catch (_) { meta = {}; }
-      }
-      const associatedLinkId = currentRec?.link_id || meta?.link_id || (orderId.startsWith('PL_') ? orderId : null);
+      const associatedLinkId = currentRec?.link_id || currentMeta?.link_id || webhookBaseLinkId;
       if (associatedLinkId) {
         try {
           await savePaymentLinkRecord(associatedLinkId, {
             link_status: 'PAID',
-            order_id: orderId,
+            order_id: associatedLinkId,
+            paid_order_id: orderId,
             payment_id: incomingPaymentId,
             payment_time: paymentData?.payment_time || new Date().toISOString(),
+          });
+        } catch (_) {}
+      }
+      if (!isAlreadySuccess && currentRec?.customer_email) {
+        try {
+          await sendPaymentSuccessEmail({
+            orderId: associatedLinkId || orderId,
+            paymentId: incomingPaymentId || `CF_${orderId}`,
+            amount: orderData?.order_amount || paymentData?.payment_amount || currentRec?.amount,
+            customerName: currentRec.customer_name || 'Zenemoo Supporter',
+            customerEmail: currentRec.customer_email,
+            paymentTime: paymentData?.payment_time || new Date().toISOString(),
           });
         } catch (_) {}
       }
@@ -872,88 +1205,43 @@ export const getAdminContributions = async (req, res) => {
 
     const rawList = Array.from(recordMap.values());
 
-    // 4. CANONICAL TRANSACTION RECONCILIATION & DEDUPLICATION
-    // Identify links with corresponding gateway transactions
-    const linkIdToGatewayOrder = new Map();
-    const paymentIdToGatewayOrder = new Map();
+    // 4. CANONICAL BOOK RECONCILIATION & DEDUPLICATION
+    // Groups ALL attempts/rows belonging to the same Payment Link (`link_id`) into 1 authoritative entry:
+    // - If any attempt is SUCCESS/PAID, that winner supersedes ALL earlier PENDING/FAILED attempts for that link.
+    // - If unpaid, only emits 1 row representing the latest checkout attempt (never 2+ phantom PENDING rows).
+    // - Pure un-attempted link templates (`PL_*` with 0 attempts) remain hidden from Contributions ledger.
+    const linkGroups = new Map(); // linkId -> array of raw records
+    const standaloneRecords = [];
 
     for (const item of rawList) {
-      let meta = item.metadata;
-      if (typeof meta === 'string') {
-        try { meta = JSON.parse(meta); } catch (_) { meta = {}; }
-      }
-      const isGatewayOrder = item.order_id && !item.order_id.startsWith('PL_');
-      const associatedLinkId = meta?.link_id || null;
-
-      if (isGatewayOrder) {
-        if (associatedLinkId) {
-          linkIdToGatewayOrder.set(associatedLinkId, item);
-        }
-        if (item.payment_id) {
-          paymentIdToGatewayOrder.set(item.payment_id, item);
-        }
+      const meta = parseMeta(item.metadata);
+      const itemBaseLink = extractBaseLinkId(item.order_id) || meta?.link_id || null;
+      if (itemBaseLink) {
+        if (!linkGroups.has(itemBaseLink)) linkGroups.set(itemBaseLink, []);
+        linkGroups.get(itemBaseLink).push({ item, meta });
+      } else {
+        standaloneRecords.push({ item, meta });
       }
     }
 
-    // Build deduplicated canonical transactions ledger
-    const canonicalPaymentsMap = new Map();
-
-    for (const item of rawList) {
-      let meta = item.metadata;
-      if (typeof meta === 'string') {
-        try { meta = JSON.parse(meta); } catch (_) { meta = {}; }
-      }
-
-      const isLinkPlaceholder = item.order_id?.startsWith('PL_');
-      const linkId = isLinkPlaceholder ? item.order_id : (meta?.link_id || null);
-      const paidOrderId = meta?.paid_order_id || null;
-
-      // Normalize status
-      let rawStatus = (item.status || 'PENDING').toUpperCase();
+    const buildCanonicalRecord = (item, meta, linkIdOverride = null, attemptsOverride = null, attemptCountOverride = null, statusOverride = null) => {
+      let rawStatus = (statusOverride || item.status || 'PENDING').toUpperCase();
       if (rawStatus === 'PAID') rawStatus = 'SUCCESS';
       if (rawStatus === 'USER_DROPPED') rawStatus = 'CANCELLED';
 
-      const isSuccess = rawStatus === 'SUCCESS';
+      const resolvedSource =
+        linkIdOverride || item.source === 'Admin Payment Link' || meta?.source === 'Admin Payment Link'
+          ? 'Payment Link'
+          : 'Direct Support Page';
 
-      // Check if this is a PL_ placeholder row that has a corresponding gateway order
-      const hasAssociatedGatewayPayment = isLinkPlaceholder && (
-        (paidOrderId && recordMap.has(paidOrderId)) ||
-        linkIdToGatewayOrder.has(item.order_id) ||
-        (item.payment_id && paymentIdToGatewayOrder.has(item.payment_id))
-      );
+      const attempts = attemptsOverride || (Array.isArray(meta?.attempts) ? meta.attempts : []);
+      const attemptCount = attemptCountOverride ?? (meta?.attempt_count || attempts.length || (rawStatus === 'SUCCESS' ? 1 : 0));
 
-      if (isLinkPlaceholder) {
-        if (hasAssociatedGatewayPayment) {
-          // Suppress redundant PL_ placeholder row since canonical gateway order is present
-          continue;
-        }
-        if (!isSuccess && !item.payment_id) {
-          // Unpaid link definition (ACTIVE / PENDING / CANCELLED template)
-          // Suppress from financial contributions ledger so opening/creating links doesn't create phantom pending contributions
-          continue;
-        }
-        // Legacy standalone payment link payment (where no separate ZNM_SUP_ row exists) -> retained once
-      }
-
-      // Determine clean source label
-      let resolvedSource = 'Direct Support Page';
-      if (linkId || isLinkPlaceholder || item.source === 'Admin Payment Link' || meta?.source === 'Admin Payment Link') {
-        resolvedSource = 'Payment Link';
-      }
-
-      const purpose =
-        meta?.purpose ||
-        item.purpose ||
-        (typeof meta === 'string'
-          ? (() => {
-              try { return JSON.parse(meta)?.purpose; } catch (_) { return 'HELP US BUILD'; }
-            })()
-          : 'HELP US BUILD');
-
-      const canonicalRecord = {
+      return {
         id: item.id || item.order_id,
-        order_id: item.order_id,
-        link_id: linkId || (isLinkPlaceholder ? item.order_id : undefined),
+        order_id: linkIdOverride || item.order_id,
+        link_id: linkIdOverride || undefined,
+        paid_order_id: meta?.paid_order_id || undefined,
         cf_order_id: item.cf_order_id || '',
         payment_id: item.payment_id || '',
         user_id: item.user_id || null,
@@ -965,27 +1253,117 @@ export const getAdminContributions = async (req, res) => {
         customer_name: item.customer_name || 'Anonymous Supporter',
         customer_email: item.customer_email || '',
         customer_phone: item.customer_phone || '',
-        purpose: purpose || 'HELP US BUILD',
+        purpose: meta?.purpose || item.purpose || 'HELP US BUILD',
         payment_method: item.payment_method || 'UPI / Cashfree',
+        attempt_count: attemptCount,
+        attempts,
         payment_time: item.payment_time || item.created_at || new Date().toISOString(),
         created_at: item.created_at || new Date().toISOString(),
         updated_at: item.updated_at || new Date().toISOString(),
       };
+    };
 
-      // Canonical deduplication key
-      const dedupeKey = (isSuccess && item.payment_id)
-        ? `PID_${item.payment_id}`
-        : (linkId && isLinkPlaceholder ? `LINK_${linkId}` : `ORD_${item.order_id}`);
+    const canonicalPaymentsMap = new Map();
 
-      if (canonicalPaymentsMap.has(dedupeKey)) {
-        const existing = canonicalPaymentsMap.get(dedupeKey);
-        // Prefer gateway transaction (non-PL_) over link template
-        if (isLinkPlaceholder && !existing.order_id?.startsWith('PL_')) {
-          continue;
+    // 4a. Collapse each Payment Link group into AT MOST 1 canonical record
+    for (const [linkId, entries] of linkGroups.entries()) {
+      // Collect unified attempt timeline across Book row metadata + any legacy attempt rows
+      const attemptsMap = new Map();
+      let bookEntry = null;
+      let winnerEntry = null;
+      let latestGatewayEntry = null;
+
+      for (const entry of entries) {
+        const { item, meta } = entry;
+        const isBookRow = item.order_id === linkId;
+        if (isBookRow) bookEntry = entry;
+
+        if (Array.isArray(meta?.attempts)) {
+          for (const a of meta.attempts) {
+            if (a?.order_id) attemptsMap.set(a.order_id, a);
+          }
+        }
+
+        const st = (item.status || '').toUpperCase();
+        const isRowSuccess = st === 'SUCCESS' || st === 'PAID' || meta?.link_status === 'PAID';
+        if (isRowSuccess && (!winnerEntry || !item.order_id.startsWith('PL_'))) {
+          winnerEntry = entry;
+        }
+
+        if (!isBookRow) {
+          attemptsMap.set(item.order_id, {
+            order_id: item.order_id,
+            status: st === 'PAID' ? 'SUCCESS' : (st || 'PENDING'),
+            payment_id: item.payment_id || undefined,
+            updated_at: item.updated_at || item.created_at,
+          });
+          if (
+            !latestGatewayEntry ||
+            new Date(item.created_at || 0).getTime() > new Date(latestGatewayEntry.item.created_at || 0).getTime()
+          ) {
+            latestGatewayEntry = entry;
+          }
         }
       }
 
-      canonicalPaymentsMap.set(dedupeKey, canonicalRecord);
+      let unifiedAttempts = Array.from(attemptsMap.values());
+      const hasSuccess = Boolean(winnerEntry);
+      if (hasSuccess) {
+        unifiedAttempts = unifiedAttempts.map((a) =>
+          (a.status || '').toUpperCase() === 'PENDING' ? { ...a, status: 'SUPERSEDED' } : a
+        );
+      }
+
+      const bookMeta = bookEntry?.meta || {};
+      const totalAttempts = Math.max(
+        Number(bookMeta.attempt_count || 0),
+        unifiedAttempts.length
+      );
+
+      if (winnerEntry) {
+        // Merge best contact/payment fields from book & winner
+        const primaryItem = {
+          ...(bookEntry?.item || {}),
+          ...winnerEntry.item,
+          amount: Number(winnerEntry.item.amount || bookEntry?.item?.amount || 0),
+        };
+        const mergedMeta = { ...bookMeta, ...winnerEntry.meta };
+        canonicalPaymentsMap.set(`LINK_${linkId}`, buildCanonicalRecord(primaryItem, mergedMeta, linkId, unifiedAttempts, totalAttempts, 'SUCCESS'));
+      } else {
+        // Unpaid link: suppress unless there has actually been at least 1 checkout attempt
+        const hasCheckoutAttempt =
+          totalAttempts > 0 ||
+          Boolean(bookMeta.active_order_id) ||
+          Boolean(latestGatewayEntry);
+
+        if (!hasCheckoutAttempt) {
+          continue;
+        }
+
+        // Show 1 clean row with latest attempt's true status (not multiple duplicate PENDING rows!)
+        const latestSource = latestGatewayEntry || bookEntry;
+        const latestStatus =
+          latestGatewayEntry?.item?.status ||
+          bookMeta.last_attempt_status ||
+          (unifiedAttempts[unifiedAttempts.length - 1]?.status) ||
+          bookEntry?.item?.status ||
+          'PENDING';
+
+        const displayItem = {
+          ...(bookEntry?.item || {}),
+          ...(latestGatewayEntry?.item || {}),
+        };
+        const mergedMeta = { ...bookMeta, ...(latestSource?.meta || {}) };
+        canonicalPaymentsMap.set(`LINK_${linkId}`, buildCanonicalRecord(displayItem, mergedMeta, linkId, unifiedAttempts, totalAttempts, latestStatus));
+      }
+    }
+
+    // 4b. Direct standalone payments (non-link orders)
+    for (const { item, meta } of standaloneRecords) {
+      const st = (item.status || 'PENDING').toUpperCase();
+      const isSuccess = st === 'SUCCESS' || st === 'PAID';
+      const dedupeKey = isSuccess && item.payment_id ? `PID_${item.payment_id}` : `ORD_${item.order_id}`;
+      canonicalPaymentsMap.set(dedupeKey, buildCanonicalRecord(item, meta));
     }
 
     const allPayments = Array.from(canonicalPaymentsMap.values());
@@ -1187,13 +1565,13 @@ async function savePaymentLinkRecord(linkId, linkData) {
       }
 
       const isPaid = merged.link_status === 'PAID' || found?.status === 'SUCCESS' || meta?.link_status === 'PAID';
-      
-      // If a separate gateway transaction (e.g. ZNM_SUP_...) exists, the financial transaction is recorded under that order.
-      // To prevent duplicate SUCCESS accounting records in the database, keep status as PENDING on the template row.
-      const hasSeparateGatewayOrder = Boolean(merged.order_id && merged.order_id !== linkId && merged.order_id.startsWith('ZNM_SUP_'));
-      const payStatus = hasSeparateGatewayOrder
-        ? (found?.status || 'PENDING')
-        : (isPaid ? 'SUCCESS' : (merged.link_status === 'CANCELLED' ? 'CANCELLED' : (found?.status || 'PENDING')));
+      const isCancelled = !isPaid && (merged.link_status === 'CANCELLED' || meta?.link_status === 'CANCELLED');
+
+      // Single-Row Book rule: `PL_*` row holds authoritative Book status (SUCCESS when PAID, CANCELLED when cancelled, else PENDING while ACTIVE)
+      const hasSeparateLegacyOrder = Boolean(merged.order_id && merged.order_id !== linkId && merged.order_id.startsWith('ZNM_SUP_'));
+      const payStatus = isPaid
+        ? (hasSeparateLegacyOrder ? (found?.status || 'PENDING') : 'SUCCESS')
+        : (isCancelled ? 'CANCELLED' : (found?.status || 'PENDING'));
 
       const dbPayload = {
         order_id: linkId,
@@ -1212,11 +1590,13 @@ async function savePaymentLinkRecord(linkId, linkData) {
           source: 'Admin Payment Link',
           cf_link_id: merged.cf_link_id || meta.cf_link_id,
           link_url: merged.link_url || meta.link_url,
-          link_status: isPaid ? 'PAID' : merged.link_status,
+          link_status: isPaid ? 'PAID' : (isCancelled ? 'CANCELLED' : merged.link_status),
           link_expiry_time: merged.link_expiry_time || meta.link_expiry_time,
           last_email_sent_at: merged.last_email_sent_at || meta.last_email_sent_at,
           last_email_sent_to: merged.last_email_sent_to || meta.last_email_sent_to,
-          paid_order_id: merged.order_id || meta.paid_order_id,
+          active_order_id: merged.active_order_id || meta.active_order_id,
+          attempt_count: merged.attempt_count || meta.attempt_count,
+          paid_order_id: merged.paid_order_id || (isPaid ? (merged.order_id || meta.paid_order_id) : meta.paid_order_id),
           payment_id: merged.payment_id || meta.payment_id,
         },
         updated_at: new Date().toISOString(),
@@ -1289,7 +1669,11 @@ async function findPaymentLinkRecord(linkId) {
           created_by: meta?.created_by || 'admin@zenemoo.in',
           source: meta?.source || 'Admin Payment Link',
           payment_id: data.payment_id || null,
-          order_id: data.order_id,
+          order_id: data.status === 'SUCCESS' ? data.order_id : null,
+          active_order_id: meta?.active_order_id || null,
+          attempt_count: Number(meta?.attempt_count || (Array.isArray(meta?.attempts) ? meta.attempts.length : 0)),
+          attempts: Array.isArray(meta?.attempts) ? meta.attempts : [],
+          last_attempt_status: meta?.last_attempt_status || null,
           created_at: data.created_at,
           updated_at: data.updated_at,
         };
@@ -1523,14 +1907,26 @@ export const getAdminPaymentLinks = async (req, res) => {
               try { meta = JSON.parse(meta); } catch (_) { meta = {}; }
             }
 
-            const isLink = item.order_id?.startsWith('PL_');
+            const isLink = item.order_id?.startsWith('PL_') && !extractBaseLinkId(item.order_id)?.includes('__') && item.order_id === extractBaseLinkId(item.order_id);
             if (isLink) {
               const existing = recordMap.get(item.order_id) || {};
               const paidInfo = paidLinkDetails.get(item.order_id);
-              const isPaid = item.status === 'SUCCESS' || meta?.link_status === 'PAID' || existing.link_status === 'PAID' || !!paidInfo;
-              const isCancelled = item.status === 'CANCELLED' || meta?.link_status === 'CANCELLED';
-              const linkStatus = isPaid ? 'PAID' : (isCancelled ? 'CANCELLED' : (existing.link_status || meta?.link_status || 'ACTIVE'));
-              
+              const isPaid = item.status === 'SUCCESS' || item.status === 'PAID' || meta?.link_status === 'PAID' || existing.link_status === 'PAID' || !!paidInfo;
+              const isCancelled = !isPaid && (item.status === 'CANCELLED' || meta?.link_status === 'CANCELLED');
+              const expiryMs = (meta?.link_expiry_time || existing.link_expiry_time)
+                ? new Date(meta?.link_expiry_time || existing.link_expiry_time).getTime()
+                : null;
+              const isExpiredNow = !isPaid && !isCancelled && expiryMs && expiryMs < Date.now();
+              const linkStatus = isPaid
+                ? 'PAID'
+                : isCancelled
+                ? 'CANCELLED'
+                : isExpiredNow
+                ? 'EXPIRED'
+                : (existing.link_status && existing.link_status !== 'EXPIRED' ? existing.link_status : (meta?.link_status || 'ACTIVE'));
+              const attemptsList = Array.isArray(meta?.attempts) ? meta.attempts : (existing.attempts || []);
+              const attemptCount = Number(meta?.attempt_count || attemptsList.length || existing.attempt_count || 0);
+
               const linkRec = {
                 ...existing,
                 link_id: item.order_id,
@@ -1546,8 +1942,13 @@ export const getAdminPaymentLinks = async (req, res) => {
                 link_expiry_time: meta?.link_expiry_time || existing.link_expiry_time || null,
                 created_by: meta?.created_by || existing.created_by || 'admin@zenemoo.in',
                 source: 'Admin Payment Link',
-                order_id: paidInfo?.order_id || item.order_id,
-                payment_id: paidInfo?.payment_id || item.payment_id || existing.payment_id || null,
+                order_id: isPaid ? (item.order_id || paidInfo?.order_id) : null,
+                paid_order_id: meta?.paid_order_id || paidInfo?.order_id || existing.paid_order_id || null,
+                active_order_id: meta?.active_order_id || existing.active_order_id || null,
+                attempt_count: attemptCount,
+                attempts: attemptsList,
+                last_attempt_status: meta?.last_attempt_status || existing.last_attempt_status || null,
+                payment_id: isPaid ? (paidInfo?.payment_id || item.payment_id || existing.payment_id || null) : null,
                 created_at: item.created_at || existing.created_at || new Date().toISOString(),
                 updated_at: item.updated_at || existing.updated_at || new Date().toISOString(),
               };
@@ -1637,6 +2038,14 @@ export const cancelAdminPaymentLink = async (req, res) => {
     const { linkId } = req.params;
     if (!linkId) {
       return res.status(400).json({ success: false, message: 'Link ID is required.' });
+    }
+
+    const existing = await findPaymentLinkRecord(linkId);
+    if (existing?.link_status === 'PAID') {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot cancel a payment link that has already been paid.',
+      });
     }
 
     try {
@@ -1918,7 +2327,7 @@ export const getPublicPaymentLink = async (req, res) => {
         success: false,
         status: 'PAID',
         message: 'This payment link has already been completed.',
-        orderId: link.order_id || undefined,
+        orderId: link.order_id || link.link_id,
         paymentId: link.payment_id || undefined,
       });
     }
@@ -1944,6 +2353,8 @@ export const getPublicPaymentLink = async (req, res) => {
         customer_phone: link.customer_phone || '',
         link_status: link.link_status || 'ACTIVE',
         link_expiry_time: link.link_expiry_time || null,
+        attempt_count: Number(link.attempt_count || 0),
+        last_attempt_status: link.last_attempt_status || null,
         source: link.source || 'Admin Payment Link',
         gateway_mode: link.cf_link_id?.startsWith('ZNM_PG_') ? 'ZENEMOO_FALLBACK' : 'CASHFREE',
         invoice_id: link.invoice_id || undefined,

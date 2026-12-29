@@ -66,6 +66,8 @@ export interface SupportContributionRecord {
   customer_phone?: string;
   purpose: string;
   source?: string;
+  attempt_count?: number;
+  attempts?: Array<{ order_id: string; status: string; payment_id?: string; updated_at?: string }>;
   payment_method: string;
   payment_time: string;
   created_at: string;
@@ -1708,6 +1710,44 @@ export const AdminSupportContributionsPage: React.FC<AdminSupportContributionsPa
                     )}
                   </div>
                 </div>
+
+                {/* Attempt Timeline (collapsed single-book view when link had retries) */}
+                {Array.isArray(selectedPayment.attempts) && selectedPayment.attempts.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                      <span>Attempt History</span>
+                      <span className="font-mono text-cyan-400">{selectedPayment.attempts.length} try(s)</span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {selectedPayment.attempts.map((att, idx) => {
+                        const st = (att.status || 'PENDING').toUpperCase();
+                        return (
+                          <div
+                            key={att.order_id || idx}
+                            className="p-2.5 rounded-xl bg-white/[0.02] border border-white/5 flex items-center justify-between gap-2 text-[11px] font-mono"
+                          >
+                            <span className="text-slate-300 truncate">
+                              #{idx + 1} {att.order_id}
+                            </span>
+                            <span
+                              className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                st === 'SUCCESS'
+                                  ? 'bg-emerald-500/15 text-emerald-300'
+                                  : st === 'FAILED'
+                                  ? 'bg-rose-500/15 text-rose-300'
+                                  : st === 'CANCELLED' || st === 'SUPERSEDED'
+                                  ? 'bg-slate-700/40 text-slate-400'
+                                  : 'bg-amber-500/15 text-amber-300'
+                              }`}
+                            >
+                              {st}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Timestamp Section */}
                 <div className="space-y-2">

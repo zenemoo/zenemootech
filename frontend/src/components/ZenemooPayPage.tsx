@@ -43,6 +43,8 @@ interface PublicLinkInfo {
   customer_phone?: string;
   link_status: string;
   link_expiry_time?: string | null;
+  attempt_count?: number;
+  last_attempt_status?: string | null;
   source?: string;
   gateway_mode?: string;
 }
@@ -57,6 +59,7 @@ export const ZenemooPayPage: React.FC<ZenemooPayPageProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [errorStatus, setErrorStatus] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [paidOrderIdForReceipt, setPaidOrderIdForReceipt] = useState<string | null>(null);
 
   // Form editable states
   const [customerName, setCustomerName] = useState<string>('');
@@ -78,15 +81,6 @@ export const ZenemooPayPage: React.FC<ZenemooPayPageProps> = ({
       const hash = window.location.hash;
       const searchParams = new URLSearchParams(window.location.search);
 
-      const resolvedOrderId = searchParams.get('order_id') || searchParams.get('cf_order_id');
-      if (resolvedOrderId) {
-        setOrderIdFromUrl(resolvedOrderId);
-        setActiveOrderId(resolvedOrderId);
-        setPaymentState('result');
-        setLoading(false);
-        return;
-      }
-
       let extractedLinkId: string | null = null;
       if (pathname.startsWith('/pay/')) {
         extractedLinkId = pathname.replace('/pay/', '').replace(/^\//, '');
@@ -100,6 +94,18 @@ export const ZenemooPayPage: React.FC<ZenemooPayPageProps> = ({
 
       if (extractedLinkId) {
         setLinkId(extractedLinkId);
+      }
+
+      const resolvedOrderId = searchParams.get('order_id') || searchParams.get('cf_order_id');
+      if (resolvedOrderId) {
+        setOrderIdFromUrl(resolvedOrderId);
+        setActiveOrderId(resolvedOrderId);
+        setPaymentState('result');
+        setLoading(false);
+        return;
+      }
+
+      if (extractedLinkId) {
         fetchPaymentLinkDetails(extractedLinkId);
       } else {
         setLoading(false);
@@ -127,13 +133,23 @@ export const ZenemooPayPage: React.FC<ZenemooPayPageProps> = ({
       } else {
         setErrorStatus(data?.status || 'NOT_FOUND');
         setErrorMessage(data?.message || 'Payment link is not available.');
+        if (data?.status === 'PAID' && (data?.orderId || id)) {
+          setPaidOrderIdForReceipt(data.orderId || id);
+        }
       }
     } catch (err: any) {
       console.error('Failed to resolve payment link:', err);
-      const status = err?.response?.data?.status || (err?.response?.status === 410 ? 'EXPIRED' : 'ERROR');
-      const msg = err?.response?.data?.message || err?.message || 'Unable to retrieve payment link details.';
-      setErrorStatus(status);
-      setErrorMessage(msg);
+      const errData = err?.response?.data;
+      const status = errData?.status || (err?.response?.status === 410 ? 'EXPIRED' : 'ERROR');
+      const msg = errData?.message || err?.message || 'Unable to retrieve payment link details.';
+      if (status === 'PAID' && (errData?.orderId || id)) {
+        setPaidOrderIdForReceipt(errData.orderId || id);
+        setActiveOrderId(errData.orderId || id);
+        setPaymentState('result');
+      } else {
+        setErrorStatus(status);
+        setErrorMessage(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -198,7 +214,22 @@ export const ZenemooPayPage: React.FC<ZenemooPayPageProps> = ({
       setPaymentState('result');
     } catch (err: any) {
       console.error('Payment checkout error:', err);
-      setErrorMessage(err?.response?.data?.message || err?.message || 'Failed to initialize payment checkout.');
+      const errData = err?.response?.data;
+      // If link was already paid (e.g. settled via bank/other tab), immediately show verified receipt
+      if (errData?.alreadyPaid || errData?.status === 'PAID') {
+        const paidId = errData.orderId || linkData.link_id;
+        setActiveOrderId(paidId);
+        setPaidOrderIdForReceipt(paidId);
+        setPaymentState('result');
+        return;
+      }
+      if (errData?.status === 'EXPIRED' || errData?.status === 'CANCELLED') {
+        setErrorStatus(errData.status);
+        setErrorMessage(errData.message);
+        setPaymentState('idle');
+        return;
+      }
+      setErrorMessage(errData?.message || err?.message || 'Failed to initialize payment checkout.');
       setPaymentState('idle');
     }
   };
@@ -308,18 +339,26 @@ export const ZenemooPayPage: React.FC<ZenemooPayPageProps> = ({
       {/* Main Container */}
       <main className="relative z-10 max-w-xl mx-auto w-full px-3.5 sm:px-4 pt-20 sm:pt-28 pb-8 sm:pb-16 flex-1 flex flex-col justify-center">
         {/* PAYMENT RESULT / RECEIPT VIEW */}
-        {paymentState === 'result' && activeOrderId ? (
+        {paymentState === 'result' && (activeOrderId || paidOrderIdForReceipt) ? (
           <div className="space-y-6">
             <PaymentResultView
-              orderId={activeOrderId}
+              orderId={(activeOrderId || paidOrderIdForReceipt)!}
+              returnPath={linkId ? `/pay/${encodeURIComponent(linkId)}` : undefined}
               onClose={() => {
                 if (onBackToHome) onBackToHome();
                 else window.location.href = '/';
               }}
               onRetry={() => {
+                // Clean ?order_id from URL so refreshing does not re-check the old failed order
+                if (typeof window !== 'undefined' && linkId) {
+                  window.history.replaceState(null, '', `/pay/${encodeURIComponent(linkId)}`);
+                }
                 setPaymentState('idle');
                 setActiveOrderId(null);
                 setOrderIdFromUrl(null);
+                if (linkId && !linkData) {
+                  fetchPaymentLinkDetails(linkId);
+                }
               }}
             />
           </div>
@@ -437,6 +476,17 @@ export const ZenemooPayPage: React.FC<ZenemooPayPageProps> = ({
 
             {/* FORM CONTAINER */}
             <form onSubmit={handlePay} className="space-y-4">
+              {linkData.last_attempt_status &&
+                ['FAILED', 'CANCELLED'].includes(linkData.last_attempt_status.toUpperCase()) &&
+                !errorMessage && (
+                  <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2 font-mono">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
+                    <span>
+                      Your previous attempt ({linkData.last_attempt_status.toLowerCase()}) did not complete. This payment link is still active — you can safely pay below.
+                    </span>
+                  </div>
+                )}
+
               {errorMessage && (
                 <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2 font-mono">
                   <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />

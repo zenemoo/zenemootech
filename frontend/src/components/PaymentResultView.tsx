@@ -42,12 +42,14 @@ export interface VerifiedReceipt {
 
 interface PaymentResultViewProps {
   orderId: string;
+  returnPath?: string;
   onClose?: () => void;
   onRetry?: () => void;
 }
 
 export const PaymentResultView: React.FC<PaymentResultViewProps> = ({
   orderId,
+  returnPath,
   onClose,
   onRetry,
 }) => {
@@ -382,10 +384,10 @@ export const PaymentResultView: React.FC<PaymentResultViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => (onClose ? onClose() : (window.location.href = '/support-zenemooindia'))}
+                onClick={() => (onClose ? onClose() : (window.location.href = returnPath || '/support-zenemooindia'))}
                 className="px-4 py-2.5 rounded-xl bg-white/[0.04] text-slate-300 border border-white/10 text-xs cursor-pointer hover:bg-white/[0.08]"
               >
-                Return to Support
+                {returnPath ? 'Back to Payment Link' : 'Return to Support'}
               </button>
             </div>
           </div>
@@ -414,7 +416,7 @@ export const PaymentResultView: React.FC<PaymentResultViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => (onClose ? onClose() : (window.location.href = '/support-zenemooindia'))}
+                onClick={() => (onClose ? onClose() : (window.location.href = returnPath || '/support-zenemooindia'))}
                 className="px-4 py-2.5 rounded-xl bg-white/[0.04] text-slate-300 border border-white/10 text-xs cursor-pointer hover:bg-white/[0.08]"
               >
                 Close
@@ -432,21 +434,21 @@ export const PaymentResultView: React.FC<PaymentResultViewProps> = ({
             <div className="space-y-1">
               <h3 className="text-lg font-bold text-white font-display">Payment Cancelled</h3>
               <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                You cancelled the checkout. You can support Zenemoo whenever you are ready.
+                You cancelled the checkout. You can try again whenever you are ready.
               </p>
             </div>
 
             <div className="pt-2 flex items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={() => (onRetry ? onRetry() : (window.location.href = '/support-zenemooindia'))}
+                onClick={() => (onRetry ? onRetry() : (window.location.href = returnPath || '/support-zenemooindia'))}
                 className="px-5 py-2.5 rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-bold cursor-pointer transition-all hover:bg-cyan-500/30"
               >
-                Support Now
+                {returnPath ? 'Try Payment Again' : 'Support Now'}
               </button>
               <button
                 type="button"
-                onClick={() => (onClose ? onClose() : (window.location.href = '/support-zenemooindia'))}
+                onClick={() => (onClose ? onClose() : (window.location.href = returnPath || '/support-zenemooindia'))}
                 className="px-4 py-2.5 rounded-xl bg-white/[0.04] text-slate-300 border border-white/10 text-xs cursor-pointer hover:bg-white/[0.08]"
               >
                 Return to Page

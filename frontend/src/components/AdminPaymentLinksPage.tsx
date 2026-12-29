@@ -57,6 +57,11 @@ export interface PaymentLinkRecord {
   link_status: 'ACTIVE' | 'PAID' | 'EXPIRED' | 'CANCELLED';
   link_expiry_time?: string | null;
   order_id?: string | null;
+  paid_order_id?: string | null;
+  active_order_id?: string | null;
+  attempt_count?: number;
+  last_attempt_status?: string | null;
+  attempts?: Array<{ order_id: string; status: string; payment_id?: string; updated_at?: string }>;
   payment_id?: string | null;
   last_email_sent_at?: string | null;
   last_email_sent_to?: string | null;
@@ -1356,13 +1361,13 @@ export const AdminPaymentLinksPage: React.FC<AdminPaymentLinksPageProps> = ({
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     </div>
-                    {selectedLink.order_id && (
+                    {selectedLink.link_status === 'PAID' && selectedLink.order_id && (
                       <div className="flex items-center justify-between">
                         <span className="text-slate-400">Paid Order ID:</span>
-                        <span className="text-emerald-300">{selectedLink.order_id}</span>
+                        <span className="text-emerald-300">{selectedLink.paid_order_id || selectedLink.order_id}</span>
                       </div>
                     )}
-                    {selectedLink.payment_id && (
+                    {selectedLink.link_status === 'PAID' && selectedLink.payment_id && (
                       <div className="flex items-center justify-between">
                         <span className="text-slate-400">Payment ID:</span>
                         <span className="text-emerald-300">{selectedLink.payment_id}</span>
@@ -1377,8 +1382,47 @@ export const AdminPaymentLinksPage: React.FC<AdminPaymentLinksPageProps> = ({
                   </div>
                 </div>
 
-                {/* Download Receipt for Paid Links */}
-                {(selectedLink.link_status === 'PAID' || selectedLink.order_id || selectedLink.payment_id) && (
+                {/* Checkout Attempt History (if any retries happened) */}
+                {Array.isArray(selectedLink.attempts) && selectedLink.attempts.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                      <span>Attempt Timeline</span>
+                      <span className="font-mono text-cyan-400">{selectedLink.attempts.length} try(s)</span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {selectedLink.attempts.map((att, idx) => {
+                        const st = (att.status || 'PENDING').toUpperCase();
+                        return (
+                          <div
+                            key={att.order_id || idx}
+                            className="p-2.5 rounded-xl bg-white/[0.02] border border-white/5 flex items-center justify-between gap-2 text-[11px] font-mono"
+                          >
+                            <div className="min-w-0 truncate">
+                              <span className="text-slate-500 mr-1.5">#{idx + 1}</span>
+                              <span className="text-slate-200 truncate">{att.order_id}</span>
+                            </div>
+                            <span
+                              className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                st === 'SUCCESS'
+                                  ? 'bg-emerald-500/15 text-emerald-300'
+                                  : st === 'FAILED'
+                                  ? 'bg-rose-500/15 text-rose-300'
+                                  : st === 'CANCELLED' || st === 'SUPERSEDED'
+                                  ? 'bg-slate-700/40 text-slate-400'
+                                  : 'bg-amber-500/15 text-amber-300'
+                              }`}
+                            >
+                              {st}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Download Receipt for Paid Links (strictly PAID only) */}
+                {selectedLink.link_status === 'PAID' && (
                   <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 text-emerald-300 font-bold">
