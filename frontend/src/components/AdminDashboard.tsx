@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles, Users, Key, Database, Cloud, Activity, CheckCircle, ShieldAlert, ArrowLeft, Save, Plus, Edit, Trash2, Upload, RefreshCw, Eye, Lock, X, Mail, MessageSquare, Phone, Building, ArrowUp, ArrowDown, Search, Filter, EyeOff, Hash, FileText, Handshake, Globe, ExternalLink, Briefcase, FileCheck, Linkedin, FileSpreadsheet, HelpCircle, CheckSquare, PlusCircle, UserCheck, UserX, LogOut, Menu, ChevronLeft, ChevronRight, Bell, User, ShieldCheck, Clock, Monitor, Smartphone, KeyRound, History, Zap, Check, AlertTriangle, Download, Send, Inbox, CheckCircle2, XCircle, AlertCircle, Info, Sliders, ArrowUpDown, ChevronDown, ChevronUp, Layers, Radio, Terminal, Image, Power, Copy, Bot, LifeBuoy, Star, Calendar, CreditCard, Link2, Vote, QrCode, IdCard, Share2, Cake, MoreVertical } from 'lucide-react';
+import { Sparkles, Users, Key, Database, Cloud, Activity, CheckCircle, ShieldAlert, ArrowLeft, Save, Plus, Edit, Trash2, Upload, RefreshCw, Eye, Lock, X, Mail, MessageSquare, Phone, Building, ArrowUp, ArrowDown, Search, Filter, EyeOff, Hash, FileText, Handshake, Globe, ExternalLink, Briefcase, FileCheck, Linkedin, FileSpreadsheet, HelpCircle, CheckSquare, PlusCircle, UserCheck, UserX, LogOut, Menu, ChevronLeft, ChevronRight, Bell, User, ShieldCheck, Clock, Monitor, Smartphone, KeyRound, History, Zap, Check, AlertTriangle, Download, Send, Inbox, CheckCircle2, XCircle, AlertCircle, Info, Sliders, ArrowUpDown, ChevronDown, ChevronUp, Layers, Radio, Terminal, Image, Power, Copy, Bot, LifeBuoy, Star, Calendar, CreditCard, Link2, Vote, QrCode, IdCard, Share2, Cake, MoreVertical, BookOpen } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TeamMember, getStoredTeamMembers, saveTeamMemberToApi, deleteTeamMemberFromApi, reorderTeamMemberInApi } from '../lib/teamStore';
 import { PartnerCompany, getStoredPartners, savePartnerToApi, deletePartnerFromApi, reorderPartnerInApi } from '../lib/partnerStore';
@@ -20,6 +20,7 @@ import { ExportButton } from './ExportButton';
 import { CandidateApplicationsModal } from './CandidateApplicationsModal';
 import { EnterpriseOpportunityEditorModal } from './EnterpriseOpportunityEditorModal';
 import { AssignProjectMembersModal } from './AssignProjectMembersModal';
+import { getWorkGuideShareUrl } from './WorkGuideRenderer';
 import { AdminReviewsTab } from './AdminReviewsTab';
 import { AdminBrandLogoSettings } from './AdminBrandLogoSettings';
 import { AdminPortfolioSettings } from './AdminPortfolioSettings';
@@ -1155,6 +1156,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
   const [appliedOppSearch, setAppliedOppSearch] = useState('');
   const [loadingEditOppId, setLoadingEditOppId] = useState<string | null>(null);
   const [sharedOppId, setSharedOppId] = useState<string | null>(null);
+  const [copiedGuideOppId, setCopiedGuideOppId] = useState<string | null>(null);
   const [editingOpportunity, setEditingOpportunity] = useState<OpportunityProgram | null>(null);
   const [featuresInput, setFeaturesInput] = useState('');
   const [requirementsInput, setRequirementsInput] = useState('');
@@ -2251,6 +2253,31 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       setTimeout(() => setSharedOppId((prev) => (prev === op.id ? null : prev)), 2000);
     } catch (e) {
       console.warn('Share copy failed:', e);
+    }
+  };
+
+  const handleCopyOpportunityGuide = async (op: OpportunityProgram) => {
+    const guideUrl = op.has_work_guide
+      ? getWorkGuideShareUrl(op.public_id || op.id)
+      : String(op.pdf_link || '').trim();
+    if (!guideUrl) return;
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(guideUrl);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = guideUrl;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setCopiedGuideOppId(op.id);
+      addToast('Guide Link Copied', `Work guide link for "${op.title}" copied to clipboard.`, 'success');
+      setTimeout(() => setCopiedGuideOppId((prev) => (prev === op.id ? null : prev)), 2000);
+    } catch (e) {
+      console.warn('Guide link copy failed:', e);
     }
   };
 
@@ -6951,6 +6978,28 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                         </div>
 
                         <div className="flex items-center gap-1.5">
+                          {(op.has_work_guide || (op.pdf_link && String(op.pdf_link).trim())) && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyOpportunityGuide(op)}
+                              className={`px-2 sm:px-2.5 py-1.5 rounded-lg border text-xs font-mono flex items-center gap-1 cursor-pointer transition-all ${
+                                copiedGuideOppId === op.id
+                                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                  : 'bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border-sky-500/30'
+                              }`}
+                              title="Copy Work Guide Link"
+                              aria-label="Copy Work Guide Link"
+                            >
+                              {copiedGuideOppId === op.id ? (
+                                <Check className="w-3.5 h-3.5 shrink-0" />
+                              ) : (
+                                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                              )}
+                              <span className="hidden sm:inline">
+                                {copiedGuideOppId === op.id ? 'Copied' : 'Guide'}
+                              </span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleShareOpportunityCard(op)}

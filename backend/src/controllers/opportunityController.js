@@ -154,7 +154,7 @@ export const getOpportunities = async (req, res) => {
   }
 };
 
-const ADMIN_OPPORTUNITY_CARD_COLUMNS_BASE = 'id, position, title, partner_name, badge, status, description, about_project, poster_url, public_id, features, project_highlights, work_mode, payment_info, created_at, updated_at';
+const ADMIN_OPPORTUNITY_CARD_COLUMNS_BASE = 'id, position, title, partner_name, badge, status, description, about_project, poster_url, public_id, features, project_highlights, work_mode, payment_info, pdf_link, created_at, updated_at';
 const ADMIN_OPPORTUNITY_CARD_COLUMNS = `${ADMIN_OPPORTUNITY_CARD_COLUMNS_BASE}, has_work_guide`;
 
 // 1B. GET ALL OPPORTUNITIES FOR ADMIN (Supports low-egress DB pagination when page/pageSize supplied)

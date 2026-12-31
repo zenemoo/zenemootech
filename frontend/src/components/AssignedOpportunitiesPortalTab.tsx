@@ -11,6 +11,7 @@ import {
   Trash2,
   ShieldCheck,
   AlertCircle,
+  BookOpen,
 } from 'lucide-react';
 import {
   OpportunityProgram,
@@ -28,6 +29,7 @@ import { uploadImageToCloudinary } from '../lib/adminStore';
 import { toBrandedCdnUrl, toCloudinaryDirectUrl } from '../lib/cdnHelper';
 import { EnterpriseOpportunityEditorModal } from './EnterpriseOpportunityEditorModal';
 import { CandidateApplicationsModal } from './CandidateApplicationsModal';
+import { getWorkGuideShareUrl } from './WorkGuideRenderer';
 
 interface AssignedOpportunitiesPortalTabProps {
   userRole?: string;
@@ -51,6 +53,7 @@ export const AssignedOpportunitiesPortalTab: React.FC<AssignedOpportunitiesPorta
   const [selectedOppForApps, setSelectedOppForApps] = useState<OpportunityProgram | null>(null);
   const [allCandidateApps, setAllCandidateApps] = useState<CandidateApplication[]>([]);
   const [sharedOppId, setSharedOppId] = useState<string | null>(null);
+  const [copiedGuideOppId, setCopiedGuideOppId] = useState<string | null>(null);
   const [confirmDeleteOpp, setConfirmDeleteOpp] = useState<OpportunityProgram | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
@@ -143,6 +146,28 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
       setSharedOppId(op.id);
       notify(`Public share details for "${op.title}" copied to clipboard.`, 'success');
       setTimeout(() => setSharedOppId((prev) => (prev === op.id ? null : prev)), 2000);
+    } catch (_) {}
+  };
+
+  const handleCopyOpportunityGuide = async (op: OpportunityProgram) => {
+    const guideUrl = op.has_work_guide
+      ? getWorkGuideShareUrl(op.public_id || op.id)
+      : String(op.pdf_link || '').trim();
+    if (!guideUrl) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(guideUrl);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = guideUrl;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setCopiedGuideOppId(op.id);
+      notify(`Work guide link for "${op.title}" copied to clipboard.`, 'success');
+      setTimeout(() => setCopiedGuideOppId((prev) => (prev === op.id ? null : prev)), 2000);
     } catch (_) {}
   };
 
@@ -409,6 +434,29 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
                   </button>
 
                   <div className="flex items-center gap-1.5">
+                    {(op.has_work_guide || (op.pdf_link && String(op.pdf_link).trim())) && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyOpportunityGuide(op)}
+                        className={`px-2 sm:px-2.5 py-1.5 rounded-lg border text-xs font-mono flex items-center gap-1 cursor-pointer transition-all ${
+                          copiedGuideOppId === op.id
+                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                            : 'bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border-sky-500/30'
+                        }`}
+                        title="Copy Work Guide Link"
+                        aria-label="Copy Work Guide Link"
+                      >
+                        {copiedGuideOppId === op.id ? (
+                          <Check className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span className="hidden sm:inline">
+                          {copiedGuideOppId === op.id ? 'Copied' : 'Guide'}
+                        </span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => handleShareOpportunityCard(op)}
