@@ -10,6 +10,7 @@ import { SiteConfig, TelemetryConfig, ContactInquiry, AuthorizedEmailAccount, Me
 import { api, clearInFlightGetCache, contactApi, subscriberApi, authApi, emailApi, scheduledEmailApi, userManagementApi, notificationApi, pendingProfileUpdatesApi, supportApi, bookingApi } from '../services/api';
 import { sanitizeZenemooUrl, isValidZenemooUrlInput } from '../services/notificationService';
 import { supabase } from '../lib/supabaseClient';
+import { isNativeGoogleAuthAvailable, signInWithNativeGoogle, signOutNativeGoogle } from '../lib/nativeGoogleAuth';
 import { getAllReviewsForAdmin, ReviewItem } from '../lib/reviewStore';
 import { useActiveLogo } from '../lib/useActiveLogo';
 import { EnterpriseTeamDirectory } from './EnterpriseTeamDirectory';
@@ -1434,17 +1435,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
     } catch (_) {}
   };
 
-  // Session validation, Google OAuth callback, and restoration hook on mount
-  useEffect(() => {
-    let isMounted = true;
-    const secretEnvRoute = ((import.meta as any).env?.VITE_ADMIN_ROUTE || '/portal/9KqvA2Nz8').replace(/^\//, '');
-
-    const processGoogleAdminToken = async (sbToken: string) => {
+  // Exchange Supabase Google access token for an authorized Zenemoo Admin JWT session
+  const processGoogleAdminToken = useCallback(
+    async (sbToken: string, shouldContinue: () => boolean = () => true): Promise<boolean> => {
+      const secretEnvRoute = ((import.meta as any).env?.VITE_ADMIN_ROUTE || '/portal/9KqvA2Nz8').replace(/^\//, '');
       try {
         setIsCheckingSession(true);
         const googleRes = await authApi.googleAdminLogin(sbToken);
 
-        if (!isMounted) return false;
+        if (!shouldContinue()) return false;
 
         if (googleRes.data && googleRes.data.success && googleRes.data.token) {
           console.log('[Google OAuth] Admin JWT received: true');
@@ -1464,7 +1463,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
           api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 
           let verifiedUser = googleRes.data.user;
-          // Verify profile immediately with backend using the Zenemoo admin JWT
           try {
             const profileRes = await authApi.getProfile();
             if (profileRes.data && profileRes.data.success) {
@@ -1495,7 +1493,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
           setIsAuthenticated(true);
           setPassError('');
 
-          // ONLY NOW: Sanitize browser URL and preserve requested valid tab!
           if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
             const urlParams = new URLSearchParams(window.location.search);
             const queryTab = urlParams.get('tab');
@@ -1507,7 +1504,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
             window.history.replaceState(null, '', targetUrl);
           }
 
-          // Broadcast successful login to other tabs
           try {
             if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
               const channel = new BroadcastChannel('zenemoo_admin_session');
@@ -1539,7 +1535,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
           await supabase.auth.signOut();
         } catch (_) {}
 
-        if (!isMounted) return false;
+        if (!shouldContinue()) return false;
 
         const msg = err.response?.data?.message || 'Your Google account is not authorized for Admin access.';
         setPassError(msg);
@@ -1557,7 +1553,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
         }
         return false;
       }
-    };
+    },
+    [activeTab]
+  );
+
+  // Session validation, Google OAuth callback, and restoration hook on mount
+  useEffect(() => {
+    let isMounted = true;
+    const secretEnvRoute = ((import.meta as any).env?.VITE_ADMIN_ROUTE || '/portal/9KqvA2Nz8').replace(/^\//, '');
 
     const restoreSession = async () => {
       const token = localStorage.getItem('zenemoo_jwt_token');
@@ -1655,7 +1658,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExit, initialT
 
       // ── Step 3: If Supabase Google token was returned via OAuth callback and we don't have a valid Admin JWT ──
       if (sbToken && !token) {
-        const handled = await processGoogleAdminToken(sbToken);
+        const handled = await processGoogleAdminToken(sbToken, () => isMounted);
         if (handled) return;
       }
 
@@ -2732,7 +2735,44 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
 
     try {
       const secretEnvRoute = ((import.meta as any).env?.VITE_ADMIN_ROUTE || '/portal/9KqvA2Nz8').replace(/^\//, '');
+
+      // Use native Android Credential Manager directly inside Zenemoo Admin (no Chrome / Main App jump)
+      if (isNativeGoogleAuthAvailable()) {
+        try {
+          const nativeResult = await signInWithNativeGoogle();
+
+          if (nativeResult.status === 'cancelled') {
+            setIsGoogleLoading(false);
+            return;
+          }
+
+          if (nativeResult.status === 'success') {
+            const { data: idTokenData, error: idTokenError } = await supabase.auth.signInWithIdToken({
+              provider: 'google',
+              token: nativeResult.idToken,
+              nonce: nativeResult.rawNonce,
+            });
+
+            if (idTokenError || !idTokenData?.session?.access_token) {
+              setPassError(idTokenError?.message || 'Google authentication failed. Please try again.');
+              setIsGoogleLoading(false);
+              return;
+            }
+
+            await processGoogleAdminToken(idTokenData.session.access_token);
+            setIsGoogleLoading(false);
+            return;
+          }
+        } catch (nativeErr: any) {
+          console.warn('[Admin Native Google Auth Warn]:', nativeErr?.message || nativeErr);
+        }
+      }
+
       const redirectUrl = `${window.location.origin}/${secretEnvRoute}`;
+      try {
+        sessionStorage.setItem('zenemoo_auth_intent', 'admin');
+        localStorage.setItem('zenemoo_auth_intent', 'admin');
+      } catch (_) {}
 
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -2764,6 +2804,7 @@ ${op.payment_info ? `💰 Compensation: ${op.payment_info}\n` : ''}Apply now on 
     try {
       await supabase.auth.signOut();
     } catch (_) {}
+    void signOutNativeGoogle();
     handleLogoutWithReason('Logged out successfully.');
   };
 

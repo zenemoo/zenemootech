@@ -19,3 +19,15 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Keep Capacitor local plugins, JS bridges & Credential Manager reflection classes under R8 minification
+-keep class in.zenemoo.admin.GoogleNativeAuthPlugin { *; }
+-keep class in.zenemoo.admin.MainActivity$ZenemooAdminNativeBridge { *; }
+-keepattributes *Annotation*
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+-keepclassmembers class * {
+    @com.getcapacitor.PluginMethod <methods>;
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }

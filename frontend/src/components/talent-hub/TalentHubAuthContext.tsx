@@ -7,6 +7,11 @@ import { App as CapApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { setAuthReturnDestination } from '../../lib/authReturnRouting';
 import { emitAdminToast } from '../../lib/adminToastBus';
+import {
+  isNativeGoogleAuthAvailable,
+  signInWithNativeGoogle,
+  signOutNativeGoogle,
+} from '../../lib/nativeGoogleAuth';
 
 export interface TalentProfile {
   id: string;
@@ -498,17 +503,23 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
         setAuthError("We couldn't sign you in with Google. Please try again.");
       }
 
-      // Android Web Custom Tab Bridge: Only forward if the OAuth intent was genuinely for Talent Hub and not a Pool route
+      // Android Web Custom Tab Bridge: Only forward if the OAuth intent was genuinely for Talent Hub (never Pool, Admin, or Team portals)
       if (!Capacitor.isNativePlatform()) {
-        const currentPathname = typeof window !== 'undefined' ? window.location.pathname : '';
-        const isPoolRoute = currentPathname.startsWith('/pool');
+        const currentPathname = typeof window !== 'undefined' ? window.location.pathname.toLowerCase() : '';
+        const isNonTalentHubRoute =
+          currentPathname.startsWith('/pool') ||
+          currentPathname.startsWith('/portal') ||
+          currentPathname.startsWith('/email') ||
+          currentPathname.startsWith('/team-portal') ||
+          currentPathname.startsWith('/team') ||
+          currentPathname.startsWith('/hr');
         const isMobileAndroid = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
         const code = searchParams.get('code') || hashParams.get('code');
         const accessToken = searchParams.get('access_token') || hashParams.get('access_token');
 
-        if (isMobileAndroid && (code || accessToken) && !isPoolRoute) {
+        if (isMobileAndroid && (code || accessToken) && !isNonTalentHubRoute) {
           const storedIntent = typeof window !== 'undefined' ? (localStorage.getItem('zenemoo_auth_intent') || sessionStorage.getItem('zenemoo_auth_intent')) : null;
-          if (storedIntent !== 'pool' && storedIntent !== 'pool-history') {
+          if (storedIntent !== 'pool' && storedIntent !== 'pool-history' && storedIntent !== 'admin' && storedIntent !== 'team' && storedIntent !== 'hr') {
             const deepLink = 'zenemoo://auth/callback' + window.location.search + window.location.hash;
             window.location.href = deepLink;
           }
@@ -774,7 +785,54 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
         setIsOpeningGoogle(true);
         setIsSigningIn(true);
         setAuthError(null);
-        console.log('[Google OAuth Mobile] Initiating in-app Google Sign-In with callback: zenemoo://auth/callback');
+
+        // Option A: Use native in-app Android Credential Manager (no Chrome / Custom Tab) when supported by APK
+        if (isNativeGoogleAuthAvailable()) {
+          try {
+            console.log('[Google Auth Mobile] Launching native in-app Google account picker...');
+            const nativeResult = await signInWithNativeGoogle();
+
+            if (nativeResult.status === 'cancelled') {
+              setIsOpeningGoogle(false);
+              setIsSigningIn(false);
+              return;
+            }
+
+            if (nativeResult.status === 'success') {
+              console.log('[Google Auth Mobile] Exchanging native Google ID token with Supabase...');
+              const { data: idTokenData, error: idTokenError } = await supabase.auth.signInWithIdToken({
+                provider: 'google',
+                token: nativeResult.idToken,
+                nonce: nativeResult.rawNonce,
+              });
+
+              if (idTokenError) {
+                setIsOpeningGoogle(false);
+                setIsSigningIn(false);
+                console.error('[Google Auth Mobile signInWithIdToken Error]:', idTokenError.message);
+                setAuthError('Google sign-in could not be completed. Please try again.');
+                return;
+              }
+
+              if (idTokenData?.session) {
+                setSession(idTokenData.session);
+                setUser(idTokenData.session.user || null);
+                lastLoadedUserIdRef.current = idTokenData.session.user?.id || null;
+                await loadTalentProfile(idTokenData.session.access_token);
+                setIsOpeningGoogle(false);
+                setIsSigningIn(false);
+                return;
+              }
+            } else {
+              console.warn('[Google Auth Mobile] Native credential fallback:', nativeResult.reason);
+            }
+          } catch (nativeErr: any) {
+            console.warn('[Google Auth Mobile Native Warn]:', nativeErr?.message || nativeErr);
+          }
+        }
+
+        // Fallback for older APKs or devices without Credential Manager support
+        console.log('[Google OAuth Mobile] Initiating Chrome Custom Tab Google Sign-In fallback with callback: zenemoo://auth/callback');
 
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
@@ -927,6 +985,7 @@ export const TalentHubAuthProvider: React.FC<{ children: React.ReactNode }> = ({
       refreshSequenceRef.current += 1;
       lastManualRefreshRef.current = { at: 0 };
       await supabase.auth.signOut();
+      void signOutNativeGoogle();
       emitAdminToast('Signed Out', 'You have been signed out of Talent Hub.', 'info');
       setSession(null);
       setUser(null);

@@ -84,6 +84,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Register native Capacitor plugins before super.onCreate initializes the bridge
+        registerPlugin(GoogleNativeAuthPlugin.class);
         super.onCreate(savedInstanceState);
 
         prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
