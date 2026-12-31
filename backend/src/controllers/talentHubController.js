@@ -431,6 +431,168 @@ export const getTalentApplicationById = async (req, res) => {
   }
 };
 
+const normalizeAppQuestionKey = (raw) =>
+  String(raw || '')
+    .trim()
+    .replace(/^[\s.\-•*]+/, '')
+    .replace(/^\d+[.)]\s*/, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+
+const isAppAnswerPresent = (val) => {
+  if (val === undefined || val === null) return false;
+  if (typeof val === 'boolean') return true;
+  if (Array.isArray(val)) return val.length > 0;
+  return String(val).trim() !== '';
+};
+
+const findExistingAnswerForQuestion = (answersObj, q, idx) => {
+  if (!answersObj || typeof answersObj !== 'object') return null;
+  const qLabel = (q?.label && String(q.label).trim()) || '';
+  const candidates = [qLabel, q?.id, q?.key, idx !== undefined ? `q_${idx}` : ''].filter(Boolean);
+  for (const key of candidates) {
+    if (isAppAnswerPresent(answersObj[key])) {
+      return { key, value: answersObj[key] };
+    }
+  }
+  const normTarget = normalizeAppQuestionKey(qLabel);
+  if (normTarget) {
+    for (const [k, v] of Object.entries(answersObj)) {
+      if (isAppAnswerPresent(v) && normalizeAppQuestionKey(k) === normTarget) {
+        return { key: k, value: v };
+      }
+    }
+  }
+  return null;
+};
+
+/**
+ * PATCH /api/talent-hub/applications/:id/answers
+ * Strictly append-only merge for newly added opportunity questions.
+ * Previously submitted answers are locked server-side and can never be modified.
+ */
+export const updateTalentApplicationNewAnswers = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const email = req.talentEmail;
+    const incomingAnswers = req.body?.answers;
+
+    if (!id || !email) {
+      return res.status(400).json({ success: false, message: 'Invalid application request' });
+    }
+    if (!incomingAnswers || typeof incomingAnswers !== 'object' || Array.isArray(incomingAnswers)) {
+      return res.status(400).json({ success: false, message: 'Answers object is required' });
+    }
+    if (!supabase) {
+      return res.status(500).json({ success: false, message: 'Database connection unavailable' });
+    }
+
+    const { data: appRow, error: fetchError } = await supabase
+      .from('opportunity_applications')
+      .select('id, applicant_id, opportunity_id, opportunity_title, applicant_name, applicant_email, applicant_phone, answers, status, referral_code, referrer_name, referral_source, created_at, updated_at')
+      .eq('id', id)
+      .ilike('applicant_email', email)
+      .maybeSingle();
+
+    if (fetchError) {
+      console.error('[TalentHub updateNewAnswers Fetch Error]:', fetchError.message);
+      return res.status(500).json({ success: false, message: 'Failed to load application record' });
+    }
+    if (!appRow) {
+      return res.status(404).json({ success: false, message: 'Application not found or unauthorized' });
+    }
+
+    const { data: oppRecord, error: oppError } = await supabase
+      .from('opportunities')
+      .select('id, title, custom_questions')
+      .eq('id', appRow.opportunity_id)
+      .maybeSingle();
+
+    if (oppError || !oppRecord) {
+      return res.status(404).json({ success: false, message: 'Associated opportunity not found' });
+    }
+
+    const customQuestions = Array.isArray(oppRecord.custom_questions) ? oppRecord.custom_questions : [];
+    const existingAnswers = appRow.answers && typeof appRow.answers === 'object' ? { ...appRow.answers } : {};
+    const newAnswersToMerge = {};
+    let unansweredCount = 0;
+
+    for (let idx = 0; idx < customQuestions.length; idx++) {
+      const q = customQuestions[idx];
+      if (!q) continue;
+
+      // Locked: skip questions that were already answered previously
+      const alreadyAnswered = findExistingAnswerForQuestion(existingAnswers, q, idx);
+      if (alreadyAnswered) continue;
+
+      unansweredCount += 1;
+      const qLabel = (q.label && String(q.label).trim()) || q.id || `Question ${idx + 1}`;
+      const val =
+        incomingAnswers[qLabel] !== undefined
+          ? incomingAnswers[qLabel]
+          : q.id && incomingAnswers[q.id] !== undefined
+          ? incomingAnswers[q.id]
+          : q.key && incomingAnswers[q.key] !== undefined
+          ? incomingAnswers[q.key]
+          : incomingAnswers[`q_${idx}`];
+
+      if (q.required && !isAppAnswerPresent(val)) {
+        return res.status(400).json({
+          success: false,
+          message: `Please provide an answer for required new question: "${qLabel}"`,
+        });
+      }
+
+      if (isAppAnswerPresent(val)) {
+        newAnswersToMerge[qLabel] = val;
+      }
+    }
+
+    const addedCount = Object.keys(newAnswersToMerge).length;
+    if (unansweredCount === 0 || addedCount === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No new unanswered questions found. Previously submitted answers are locked.',
+      });
+    }
+
+    const mergedAnswers = { ...existingAnswers, ...newAnswersToMerge };
+    const nowIso = new Date().toISOString();
+
+    const { data: updatedRow, error: updateError } = await supabase
+      .from('opportunity_applications')
+      .update({
+        answers: mergedAnswers,
+        updated_at: nowIso,
+      })
+      .eq('id', appRow.id)
+      .ilike('applicant_email', email)
+      .select('id, applicant_id, opportunity_id, opportunity_title, applicant_name, applicant_email, applicant_phone, answers, status, referral_code, referrer_name, referral_source, created_at, updated_at')
+      .single();
+
+    if (updateError || !updatedRow) {
+      console.error('[TalentHub updateNewAnswers Save Error]:', updateError?.message);
+      return res.status(500).json({ success: false, message: 'Failed to save your new responses' });
+    }
+
+    // Background single-row Google Sheet sync (zero blocking, minimal egress)
+    syncApplicationToGoogleSheet(updatedRow, oppRecord).catch((err) => {
+      console.warn('[TalentHub updateNewAnswers Sheet Sync Note]:', err?.message || err);
+    });
+
+    const opportunitiesMap = { [oppRecord.id]: customQuestions };
+    return res.json({
+      success: true,
+      addedCount,
+      data: sanitizeApplicationRecord(updatedRow, opportunitiesMap),
+      message: `Saved ${addedCount} new question ${addedCount === 1 ? 'response' : 'responses'} successfully!`,
+    });
+  } catch (err) {
+    console.error('[TalentHub updateTalentApplicationNewAnswers Exception]:', err.message);
+    return res.status(500).json({ success: false, message: 'Internal server error' });
+  }
+};
+
 /**
  * POST /api/talent-hub/opportunities/:id/apply
  * Submits an opportunity application on behalf of the authenticated talent.

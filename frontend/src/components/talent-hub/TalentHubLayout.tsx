@@ -75,7 +75,12 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
     session,
     updateDateOfBirth,
   } = useTalentHubAuth();
-  const { logoUrl } = useActiveLogo();
+  const { logoUrl, wordmarkUrl, wordmarkData } = useActiveLogo();
+  const [wordmarkError, setWordmarkError] = useState(false);
+
+  useEffect(() => {
+    setWordmarkError(false);
+  }, [wordmarkUrl]);
   const [talentTotalPaid, setTalentTotalPaid] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -345,20 +350,45 @@ export const TalentHubLayout: React.FC<TalentHubLayoutProps> = ({
                   fallbackSrc="/assets/logo.png"
                 />
               </div>
-              {/* Full Brand Text: Hidden on mobile phones (<640px) to prevent navbar squeeze, fully visible on tablets/laptops */}
-              <div className="hidden sm:flex flex-col min-w-0">
+              {/* Brand Wordmark (Synced with Admin Side Design) or Default Text */}
+              {wordmarkUrl && !wordmarkError ? (
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-sm sm:text-base lg:text-lg font-extrabold tracking-wider font-display text-white group-hover:text-cyan-400 transition-colors leading-none truncate">
-                    ZENEMOO
-                  </span>
-                  <span className="text-[8.5px] sm:text-[9.5px] font-mono font-bold tracking-wider uppercase px-1.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-sm shadow-cyan-500/10 shrink-0">
+                  <div className="relative h-7 max-w-[115px] sm:h-9 sm:max-w-[145px] flex items-center overflow-hidden rounded-lg shrink-0">
+                    <img
+                      src={wordmarkUrl}
+                      alt={wordmarkData?.altText || 'Zenemoo'}
+                      onError={() => setWordmarkError(true)}
+                      className="h-full w-auto max-w-full object-contain mix-blend-lighten drop-shadow-[0_0_10px_rgba(251,191,36,0.28)]"
+                      style={{
+                        WebkitMaskImage:
+                          'linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%), linear-gradient(to bottom, transparent 0%, black 8%, black 88%, transparent 100%)',
+                        WebkitMaskComposite: 'source-in',
+                        maskImage:
+                          'linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%), linear-gradient(to bottom, transparent 0%, black 8%, black 88%, transparent 100%)',
+                        maskComposite: 'intersect',
+                      }}
+                    />
+                  </div>
+                  <span className="hidden sm:inline-flex text-[8.5px] sm:text-[9.5px] font-mono font-bold tracking-wider uppercase px-1.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-sm shadow-cyan-500/10 shrink-0">
                     Talent Hub
                   </span>
                 </div>
-                <span className="text-[9px] font-mono text-slate-400 hidden xl:inline-block mt-0.5 tracking-tight truncate">
-                  AI Contributor Portal
-                </span>
-              </div>
+              ) : (
+                /* Full Brand Text: Hidden on mobile phones (<640px) to prevent navbar squeeze, fully visible on tablets/laptops */
+                <div className="hidden sm:flex flex-col min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-sm sm:text-base lg:text-lg font-extrabold tracking-wider font-display text-white group-hover:text-cyan-400 transition-colors leading-none truncate">
+                      ZENEMOO
+                    </span>
+                    <span className="text-[8.5px] sm:text-[9.5px] font-mono font-bold tracking-wider uppercase px-1.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-sm shadow-cyan-500/10 shrink-0">
+                      Talent Hub
+                    </span>
+                  </div>
+                  <span className="text-[9px] font-mono text-slate-400 hidden xl:inline-block mt-0.5 tracking-tight truncate">
+                    AI Contributor Portal
+                  </span>
+                </div>
+              )}
             </a>
           </div>
 

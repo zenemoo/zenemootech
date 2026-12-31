@@ -145,18 +145,27 @@ export const resolveReferralDetails = async (applicationRecord) => {
   };
 };
 
+const normalizeSheetQuestionKey = (raw) =>
+  String(raw || '')
+    .trim()
+    .replace(/^[\s.\-•*]+/, '')
+    .replace(/^\d+[.)]\s*/, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+
 /**
  * Maps a candidate record to row values matching the active spreadsheet header columns
  */
 export const mapApplicationToRow = (currentHeaders, appRecord, resolvedAnswers, referralDisplayName, dateFormatted) => {
   const applicantId = appRecord.applicant_id || `APP-${appRecord.id}`;
   return currentHeaders.map((headerName) => {
-    if (headerName === 'Applicant ID') return applicantId;
-    if (headerName === 'Applicant Name') return appRecord.applicant_name || '';
-    if (headerName === 'Email') return appRecord.applicant_email || '';
-    if (headerName === 'Phone') return appRecord.applicant_phone || '';
-    if (headerName === 'Status') return (appRecord.status || 'pending').toUpperCase();
-    if (headerName === 'Application Date') return dateFormatted;
+    const hClean = String(headerName || '').trim().toLowerCase();
+    if (hClean === 'applicant id') return applicantId;
+    if (hClean === 'applicant name') return appRecord.applicant_name || '';
+    if (hClean === 'email') return appRecord.applicant_email || '';
+    if (hClean === 'phone') return appRecord.applicant_phone || '';
+    if (hClean === 'status') return (appRecord.status || 'pending').toUpperCase();
+    if (hClean === 'application date') return dateFormatted;
     if (isReferralHeader(headerName)) {
       return referralDisplayName || 'Direct';
     }
@@ -167,9 +176,11 @@ export const mapApplicationToRow = (currentHeaders, appRecord, resolvedAnswers, 
         if (typeof val === 'object') return JSON.stringify(val);
         return String(val);
       }
-      const hTrim = headerName.trim().toLowerCase();
+      const hTrim = hClean;
+      const hNorm = normalizeSheetQuestionKey(headerName);
       for (const [k, v] of Object.entries(resolvedAnswers)) {
-        if (k.trim().toLowerCase() === hTrim && v !== undefined && v !== null) {
+        if (v === undefined || v === null) continue;
+        if (k.trim().toLowerCase() === hTrim || (hNorm && normalizeSheetQuestionKey(k) === hNorm)) {
           if (typeof v === 'object') return JSON.stringify(v);
           return String(v);
         }
@@ -429,16 +440,17 @@ export const syncApplicationToGoogleSheet = async (applicationRecord, opportunit
         requestBody: { values: [currentHeaders] },
       });
     } else {
+      // Append-only header expansion: NEVER splice before Status/Application Date (prevents shifting old rows!)
       let headersUpdated = false;
       expectedHeaders.forEach((reqCol) => {
-        const hasCol = currentHeaders.some((ch) => ch.trim().toLowerCase() === reqCol.trim().toLowerCase());
+        const reqNorm = normalizeSheetQuestionKey(reqCol);
+        const hasCol = currentHeaders.some(
+          (ch) =>
+            ch.trim().toLowerCase() === reqCol.trim().toLowerCase() ||
+            (reqNorm && normalizeSheetQuestionKey(ch) === reqNorm)
+        );
         if (!hasCol) {
-          const statusIdx = currentHeaders.findIndex((h) => h.trim().toLowerCase() === 'status');
-          if (statusIdx !== -1 && reqCol !== 'Referral Name') {
-            currentHeaders.splice(statusIdx, 0, reqCol);
-          } else {
-            currentHeaders.push(reqCol);
-          }
+          currentHeaders.push(reqCol);
           headersUpdated = true;
         }
       });
@@ -768,43 +780,36 @@ export const syncOpportunityApplicationsBulkToGoogleSheet = async (opportunityId
       if (!expectedHeaders.includes(eh)) expectedHeaders.push(eh);
     });
 
-    if (currentHeaders.length === 0) {
-      currentHeaders = expectedHeaders;
-      await sheets.spreadsheets.values.update({
+    // On bulk sync (which rewrites all rows A2..N atomically), deduplicate any scrambled headers
+    // and ensure a clean canonical column order while appending extra legacy question columns at the end.
+    const cleanHeaders = [...expectedHeaders];
+    if (!cleanHeaders.some((h) => isReferralHeader(h))) {
+      cleanHeaders.push('Referral Name');
+    }
+    const prevColCount = currentHeaders.length;
+    currentHeaders = cleanHeaders;
+
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: SPREADSHEET_ID,
+      range: `'${sheetTitle}'!A1`,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [currentHeaders] },
+    });
+    const colIndexToLetter = (idx) => {
+      let col = '';
+      let n = idx;
+      while (n >= 0) {
+        col = String.fromCharCode((n % 26) + 65) + col;
+        n = Math.floor(n / 26) - 1;
+      }
+      return col;
+    };
+
+    if (prevColCount > currentHeaders.length) {
+      await sheets.spreadsheets.values.clear({
         spreadsheetId: SPREADSHEET_ID,
-        range: `'${sheetTitle}'!A1`,
-        valueInputOption: 'USER_ENTERED',
-        requestBody: { values: [currentHeaders] },
-      });
-    } else {
-      let headersUpdated = false;
-      expectedHeaders.forEach((reqCol) => {
-        const hasCol = currentHeaders.some((ch) => ch.trim().toLowerCase() === reqCol.trim().toLowerCase());
-        if (!hasCol) {
-          const statusIdx = currentHeaders.findIndex((h) => h.trim().toLowerCase() === 'status');
-          if (statusIdx !== -1 && reqCol !== 'Referral Name') {
-            currentHeaders.splice(statusIdx, 0, reqCol);
-          } else {
-            currentHeaders.push(reqCol);
-          }
-          headersUpdated = true;
-        }
-      });
-
-      const hasReferralCol = currentHeaders.some((h) => isReferralHeader(h));
-      if (!hasReferralCol) {
-        currentHeaders.push('Referral Name');
-        headersUpdated = true;
-      }
-
-      if (headersUpdated) {
-        await sheets.spreadsheets.values.update({
-          spreadsheetId: SPREADSHEET_ID,
-          range: `'${sheetTitle}'!A1`,
-          valueInputOption: 'USER_ENTERED',
-          requestBody: { values: [currentHeaders] },
-        });
-      }
+        range: `'${sheetTitle}'!${colIndexToLetter(currentHeaders.length)}1:ZZ`,
+      }).catch(() => {});
     }
 
     // Map all applicant records to rows in exact header order

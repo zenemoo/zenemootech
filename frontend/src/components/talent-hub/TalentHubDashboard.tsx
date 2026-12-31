@@ -15,6 +15,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useTalentHubAuth } from './TalentHubAuthContext';
+import { getUnansweredQuestions } from '../../utils/applicationQuestionsHelper';
 
 interface TalentHubDashboardProps {
   onNavigate: (tab: 'dashboard' | 'profile' | 'opportunities' | 'applications') => void;
@@ -58,6 +59,15 @@ export const TalentHubDashboard: React.FC<TalentHubDashboardProps> = ({ onNaviga
     : user?.user_metadata?.full_name?.split(' ')[0] || user?.user_metadata?.name?.split(' ')[0] || 'Contributor';
 
   const isBirthdayToday = isTodaysBirthday(talentProfile?.date_of_birth);
+
+  const pendingQuestionsAppsCount = React.useMemo(() => {
+    if (!Array.isArray(applications) || !Array.isArray(opportunities)) return 0;
+    return applications.reduce((acc, app) => {
+      const opp = opportunities.find((o) => o.id === app.opportunity_id);
+      const missing = getUnansweredQuestions(opp?.custom_questions, app.answers);
+      return acc + (missing.length > 0 ? 1 : 0);
+    }, 0);
+  }, [applications, opportunities]);
 
   const registrationBadgeBlock = talentProfile?.registration_code ? (
     <div data-tour-id="th-reg-code" className="flex flex-col sm:flex-row md:flex-col items-start md:items-end gap-2 shrink-0 relative z-10">
@@ -170,6 +180,32 @@ export const TalentHubDashboard: React.FC<TalentHubDashboardProps> = ({ onNaviga
 
             {registrationBadgeBlock}
           </div>
+        </div>
+      )}
+
+      {/* ── Pending New Questions Alert Banner (Zero Extra Egress) ── */}
+      {pendingQuestionsAppsCount > 0 && (
+        <div
+          onClick={() => onNavigate('applications')}
+          className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/10 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:border-amber-400/60 transition-all shadow-lg"
+        >
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300 shrink-0">
+              <AlertCircle className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-xs font-mono font-bold text-amber-300 uppercase tracking-wider block">
+                Action Needed • {pendingQuestionsAppsCount} {pendingQuestionsAppsCount === 1 ? 'Application Updated' : 'Applications Updated'}
+              </span>
+              <p className="text-xs text-slate-200 mt-0.5 leading-relaxed">
+                New project question(s) were added after you applied. Submit only the new response(s) without re-applying.
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-mono font-extrabold text-xs">
+            <span>Answer Now</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </span>
         </div>
       )}
 

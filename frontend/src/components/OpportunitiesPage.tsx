@@ -635,6 +635,9 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
                       <p>
                         We found that an application has already been submitted using <strong className="text-white font-mono">{applicantEmail.trim().toLowerCase()}</strong> for this opportunity.
                       </p>
+                      <p className="text-xs text-cyan-300/90 bg-cyan-500/10 border border-cyan-500/25 rounded-xl px-3 py-2">
+                        If new questions were added after you applied, sign in to <a href="/talent-hub/applications" className="underline font-bold text-cyan-300 hover:text-cyan-200">Talent Hub &rarr; My Applications</a> to answer only the newly added question(s) without re-applying.
+                      </p>
                     </div>
 
                     <button

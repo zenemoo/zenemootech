@@ -9,6 +9,7 @@ import {
   getTalentOpportunityById,
   getTalentApplications,
   getTalentApplicationById,
+  updateTalentApplicationNewAnswers,
   submitTalentOpportunityApplication,
   getTalentReferrals,
   getTalentOpportunityWhatsappGroup,
@@ -47,6 +48,7 @@ router.post('/opportunities/:id/apply', submitTalentOpportunityApplication);
 // Candidate submitted applications endpoints
 router.get('/applications', getTalentApplications);
 router.get('/applications/:id', getTalentApplicationById);
+router.patch('/applications/:id/answers', updateTalentApplicationNewAnswers);
 
 // Talent Referrals endpoint
 router.get('/referrals', getTalentReferrals);

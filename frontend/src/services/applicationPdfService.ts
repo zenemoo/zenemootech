@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import QRCode from 'qrcode';
+import { findAnswerForQuestion, isAnswerPresent } from '../utils/applicationQuestionsHelper';
 
 export interface CandidateApplicationPdfData {
   applicant_id: string;
@@ -29,6 +30,9 @@ export function sanitizeTextForPdf(text: any): string {
   return str
     .replace(/₹/g, 'Rs. ')
     .replace(/[\u20B9]/g, 'Rs. ')
+    .replace(/[\u2013\u2014\u2212]/g, '-') // Convert en/em dashes safely before stripping unicode
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
     .replace(/[^\x00-\x7F\u00A0-\u024F]/g, ' ') // Clean out non-standard unicode that causes font corruption
     .replace(/\s+/g, ' ')
     .trim();
@@ -60,10 +64,10 @@ export function formatApplicationPdfDate(dateVal?: string | Date | null): string
  * Format raw question answer cleanly for tabular representation
  */
 export function formatAnswerString(value: any): string {
-  if (value === null || value === undefined || value === '') return '—';
+  if (value === null || value === undefined || value === '') return '-';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (Array.isArray(value)) {
-    if (value.length === 0) return '—';
+    if (value.length === 0) return '-';
     return value.map((v) => formatAnswerString(v)).join(', ');
   }
   if (typeof value === 'object') {
@@ -72,7 +76,7 @@ export function formatAnswerString(value: any): string {
     if (value.name) return sanitizeTextForPdf(value.name);
     return sanitizeTextForPdf(JSON.stringify(value));
   }
-  return sanitizeTextForPdf(value);
+  return sanitizeTextForPdf(value) || '-';
 }
 
 /**
@@ -410,27 +414,27 @@ export async function generateApplicationPdf(data: CandidateApplicationPdfData):
   const rawAnswers = data.answers || {};
   const customQuestions = Array.isArray(data.custom_questions) ? data.custom_questions : [];
 
-  // Build rows mapping questions properly
+  // Build rows mapping questions properly (with normalized key fallback + no blank cells)
   const tableRows: string[][] = [];
+  const consumedAnswerKeys = new Set<string>();
   let itemIndex = 1;
 
   if (customQuestions.length > 0) {
-    customQuestions.forEach((q: any) => {
+    customQuestions.forEach((q: any, qIdx: number) => {
       const qLabel = sanitizeTextForPdf((q.label && q.label.trim()) || q.id || `Question ${itemIndex}`);
-      const answerVal =
-        rawAnswers[qLabel] !== undefined
-          ? rawAnswers[qLabel]
-          : q.id && rawAnswers[q.id] !== undefined
-          ? rawAnswers[q.id]
-          : '—';
-      tableRows.push([String(itemIndex++), qLabel, formatAnswerString(answerVal)]);
+      const match = findAnswerForQuestion(rawAnswers, q, qIdx);
+      if (match.matchedKey) {
+        consumedAnswerKeys.add(match.matchedKey);
+      }
+      const displayVal = isAnswerPresent(match.value)
+        ? formatAnswerString(match.value)
+        : 'Not Answered (Added Later)';
+      tableRows.push([String(itemIndex++), qLabel, displayVal]);
     });
 
-    // Also include any answers present in object not explicitly matched
+    // Include any legacy answers not already matched to current customQuestions
     Object.entries(rawAnswers).forEach(([k, v]) => {
-      const isIdMatched = customQuestions.some((q) => q.id === k);
-      const isLabelMatched = customQuestions.some((q) => q.label === k);
-      if (!isIdMatched && !isLabelMatched) {
+      if (!consumedAnswerKeys.has(k) && isAnswerPresent(v)) {
         tableRows.push([String(itemIndex++), sanitizeTextForPdf(k), formatAnswerString(v)]);
       }
     });

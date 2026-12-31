@@ -16,12 +16,24 @@ import {
   ExternalLink,
   Copy,
   Check,
+  Lock,
+  AlertCircle,
+  Send,
 } from 'lucide-react';
 import { FaWhatsapp } from 'react-icons/fa6';
-import { useTalentHubAuth, ApplicationItem } from './TalentHubAuthContext';
+import { useTalentHubAuth, ApplicationItem, OpportunityItem } from './TalentHubAuthContext';
 import { downloadApplicationPdf } from '../../services/applicationPdfService';
 import { getWorkGuideShareUrl } from '../WorkGuideRenderer';
 import { emitAdminToast } from '../../lib/adminToastBus';
+import { talentHubApi } from '../../services/talentHubApi';
+import { parseQuestionOptions } from '../../lib/opportunityStore';
+import {
+  getUnansweredQuestions,
+  findAnswerForQuestion,
+  isAnswerPresent,
+} from '../../utils/applicationQuestionsHelper';
+import { renderTextWithLinks } from '../../utils/renderTextWithLinks';
+import { QuestionInfoTooltip } from '../QuestionInfoTooltip';
 
 interface TalentHubApplicationsProps {
   onNavigateOpportunities?: () => void;
@@ -30,10 +42,86 @@ interface TalentHubApplicationsProps {
 export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
   onNavigateOpportunities,
 }) => {
-  const { applications, opportunities, isDataLoading } = useTalentHubAuth();
+  const { applications, opportunities, isDataLoading, session, mutateApplications } = useTalentHubAuth();
   const [selectedApplication, setSelectedApplication] = useState<ApplicationItem | null>(null);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState<string | null>(null);
   const [copiedGuideId, setCopiedGuideId] = useState<string | null>(null);
+
+  // Append-Only "Answer New Question(s)" Modal State (Previously submitted answers remain locked)
+  const [answeringContext, setAnsweringContext] = useState<{
+    app: ApplicationItem;
+    opp: OpportunityItem;
+    questions: any[];
+  } | null>(null);
+  const [newAnswersDraft, setNewAnswersDraft] = useState<Record<string, any>>({});
+  const [newAnswerError, setNewAnswerError] = useState<string | null>(null);
+  const [isSavingNewAnswers, setIsSavingNewAnswers] = useState(false);
+
+  const openAnswerNewQuestionsModal = (app: ApplicationItem, opp: OpportunityItem | undefined, pendingQs: any[]) => {
+    if (!opp || pendingQs.length === 0) return;
+    setAnsweringContext({ app, opp, questions: pendingQs });
+    setNewAnswersDraft({});
+    setNewAnswerError(null);
+  };
+
+  const handleSubmitNewAnswers = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!answeringContext) return;
+    const token = session?.access_token;
+    if (!token) {
+      setNewAnswerError('Please sign in again to submit your new responses.');
+      return;
+    }
+
+    const formattedPayload: Record<string, any> = {};
+    for (let idx = 0; idx < answeringContext.questions.length; idx++) {
+      const q = answeringContext.questions[idx];
+      const qLabel = (q.label && q.label.trim()) || q.id || `Question ${idx + 1}`;
+      const val = newAnswersDraft[qLabel];
+
+      if (q.required && !isAnswerPresent(val)) {
+        setNewAnswerError(`Please answer the required question: "${qLabel}"`);
+        return;
+      }
+      if (isAnswerPresent(val)) {
+        formattedPayload[qLabel] = val;
+      }
+    }
+
+    if (Object.keys(formattedPayload).length === 0) {
+      setNewAnswerError('Please enter at least one new response before submitting.');
+      return;
+    }
+
+    setNewAnswerError(null);
+    setIsSavingNewAnswers(true);
+    try {
+      const res = await talentHubApi.submitMissingApplicationAnswers(
+        answeringContext.app.id,
+        formattedPayload,
+        token
+      );
+      if (res && res.success && res.data) {
+        mutateApplications(res.data);
+        if (selectedApplication && selectedApplication.id === res.data.id) {
+          setSelectedApplication(res.data);
+        }
+        emitAdminToast(
+          'Response Saved',
+          res.message || 'New question response(s) saved. Previous answers remain locked.',
+          'success'
+        );
+        setAnsweringContext(null);
+        setNewAnswersDraft({});
+      } else {
+        setNewAnswerError(res?.message || 'Unable to save new responses. Please try again.');
+      }
+    } catch (err: any) {
+      setNewAnswerError(err?.response?.data?.message || err?.message || 'Failed to save new responses.');
+    } finally {
+      setIsSavingNewAnswers(false);
+    }
+  };
 
   const handleDownloadPdf = async (app: ApplicationItem) => {
     try {
@@ -254,7 +342,7 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
                     {app.opportunity_title || 'Opportunity Program'}
                   </h3>
 
-                  <div className="flex items-center gap-2 text-xs text-slate-400">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
                     <span
                       data-tour-id={appIdx === 0 ? 'th-apps-first-status' : undefined}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-bold uppercase tracking-wider ${statusConfig.badgeClass}`}
@@ -262,6 +350,17 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
                       <StatusIcon className="w-3 h-3" />
                       {statusConfig.label}
                     </span>
+                    {(() => {
+                      const matchedOpp = opportunities.find((o) => o.id === app.opportunity_id);
+                      const pendingQs = getUnansweredQuestions(matchedOpp?.custom_questions, app.answers);
+                      if (pendingQs.length === 0) return null;
+                      return (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-bold uppercase tracking-wider animate-pulse">
+                          <AlertCircle className="w-3 h-3 shrink-0" />
+                          +{pendingQs.length} New {pendingQs.length === 1 ? 'Question' : 'Questions'} Pending
+                        </span>
+                      );
+                    })()}
                     <span className="hidden sm:inline text-slate-600">&bull;</span>
                     <span className="hidden sm:inline text-slate-400">{statusConfig.description}</span>
                   </div>
@@ -272,6 +371,21 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
                   data-tour-id={appIdx === 0 ? 'th-apps-first-actions' : undefined}
                   className="shrink-0 flex flex-wrap items-center gap-2 justify-end"
                 >
+                  {(() => {
+                    const matchedOpp = opportunities.find((o) => o.id === app.opportunity_id);
+                    const pendingQs = getUnansweredQuestions(matchedOpp?.custom_questions, app.answers);
+                    if (!matchedOpp || pendingQs.length === 0) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => openAnswerNewQuestionsModal(app, matchedOpp, pendingQs)}
+                        className="flex items-center gap-2 py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xs font-mono font-extrabold shadow-lg shadow-amber-500/20 transition-all cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                        <span>Answer New {pendingQs.length === 1 ? 'Question' : `Questions (${pendingQs.length})`}</span>
+                      </button>
+                    );
+                  })()}
                   {(() => {
                     const matchedOpp = opportunities.find((o) => o.id === app.opportunity_id);
                     const hasGuide = Boolean(matchedOpp?.has_work_guide);
@@ -369,6 +483,32 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
                         </span>
                         <p className="text-xs mt-0.5 opacity-90 leading-relaxed">{statusConfig.description}</p>
                       </div>
+                    </div>
+                  );
+                })()}
+
+                {/* New Pending Questions Banner inside View Modal */}
+                {(() => {
+                  const matchedOpp = opportunities.find((o) => o.id === selectedApplication.opportunity_id);
+                  const pendingQs = getUnansweredQuestions(matchedOpp?.custom_questions, selectedApplication.answers);
+                  if (!matchedOpp || pendingQs.length === 0) return null;
+                  return (
+                    <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <span className="text-[10px] font-mono font-bold text-amber-300 uppercase tracking-wider block">
+                          Action Needed • +{pendingQs.length} New {pendingQs.length === 1 ? 'Question' : 'Questions'} Added
+                        </span>
+                        <p className="text-xs text-slate-200 leading-relaxed">
+                          Zenemoo added new project question(s). Your previous answers remain locked; submit only the new item(s).
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openAnswerNewQuestionsModal(selectedApplication, matchedOpp, pendingQs)}
+                        className="shrink-0 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-mono font-extrabold text-xs cursor-pointer transition-all"
+                      >
+                        Answer Now →
+                      </button>
                     </div>
                   );
                 })()}
@@ -499,25 +639,67 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
                   );
                 })()}
 
-                {/* Submitted Answers - Formatted cleanly with Chips/Tags */}
+                {/* Submitted Answers - Read-Only Locked with Normalized Matching */}
                 <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-3">
-                  <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">
-                    Submitted Responses
-                  </span>
-                  {selectedApplication.answers && Object.keys(selectedApplication.answers).length > 0 ? (
-                    <div className="space-y-3">
-                      {Object.entries(selectedApplication.answers).map(([q, ans], i) => (
-                        <div key={i} className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
-                          <p className="text-[11px] font-mono font-bold text-slate-400">
-                            {resolveQuestionLabel(q, selectedApplication.opportunity_id)}
-                          </p>
-                          <div className="text-xs">{renderFormattedAnswer(ans)}</div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-400">No additional questions submitted with this application.</p>
-                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider block">
+                      Submitted Responses
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-400">
+                      <Lock className="w-3 h-3 text-emerald-400" /> Locked Record
+                    </span>
+                  </div>
+                  {(() => {
+                    const matchedOpp = opportunities.find((o) => o.id === selectedApplication.opportunity_id);
+                    const rawAnswers = selectedApplication.answers || {};
+                    const customQs = Array.isArray(matchedOpp?.custom_questions) ? matchedOpp!.custom_questions : [];
+                    const consumedKeys = new Set<string>();
+                    const rows: { label: string; ans: any }[] = [];
+
+                    customQs.forEach((cq: any, qIdx: number) => {
+                      const qLabel = (cq.label && cq.label.trim()) || cq.id || `Question ${qIdx + 1}`;
+                      const match = findAnswerForQuestion(rawAnswers, cq, qIdx);
+                      if (match.matchedKey) consumedKeys.add(match.matchedKey);
+                      rows.push({
+                        label: qLabel,
+                        ans: isAnswerPresent(match.value) ? match.value : null,
+                      });
+                    });
+
+                    Object.entries(rawAnswers).forEach(([k, v]) => {
+                      if (!consumedKeys.has(k) && isAnswerPresent(v)) {
+                        rows.push({
+                          label: resolveQuestionLabel(k, selectedApplication.opportunity_id),
+                          ans: v,
+                        });
+                      }
+                    });
+
+                    if (rows.length === 0) {
+                      return <p className="text-xs text-slate-400">No additional questions submitted with this application.</p>;
+                    }
+
+                    return (
+                      <div className="space-y-3">
+                        {rows.map((r, i) => (
+                          <div key={i} className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1 min-w-0">
+                            <p className="text-[11px] font-mono font-bold text-slate-400 break-words">
+                              {renderTextWithLinks(r.label)}
+                            </p>
+                            <div className="text-xs">
+                              {r.ans !== null ? (
+                                renderFormattedAnswer(r.ans)
+                              ) : (
+                                <span className="text-amber-300/90 font-mono text-[11px] italic">
+                                  Not Answered (Added Later)
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -542,6 +724,226 @@ export const TalentHubApplications: React.FC<TalentHubApplicationsProps> = ({
                   Close
                 </button>
               </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Modal: Answer Newly Added Questions Only (Previously Submitted Answers Locked) ── */}
+      <AnimatePresence>
+        {answeringContext && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+            <div
+              className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => !isSavingNewAnswers && setAnsweringContext(null)}
+            />
+
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              className="relative w-full max-w-lg bg-[#080d19]/98 backdrop-blur-2xl border border-amber-500/35 rounded-3xl shadow-2xl overflow-hidden z-10 my-6 max-h-[90vh] flex flex-col"
+            >
+              <div className="sticky top-0 bg-[#080d19]/95 backdrop-blur-md px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3 z-20">
+                <div className="min-w-0 flex-1">
+                  <span className="text-[10px] font-mono font-bold text-amber-300 uppercase tracking-wider block">
+                    Update Missing Responses
+                  </span>
+                  <h3 className="text-base font-bold text-white truncate font-display">
+                    {answeringContext.opp.title}
+                  </h3>
+                </div>
+                {!isSavingNewAnswers && (
+                  <button
+                    type="button"
+                    onClick={() => setAnsweringContext(null)}
+                    className="shrink-0 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+                    aria-label="Close modal"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                )}
+              </div>
+
+              <form onSubmit={handleSubmitNewAnswers} className="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1 text-xs">
+                <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-start gap-2.5 text-emerald-200">
+                  <Lock className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <p className="text-[11px] leading-relaxed">
+                    Your previously submitted answers are <strong>locked</strong> and preserved automatically. Only newly added question(s) are shown below.
+                  </p>
+                </div>
+
+                {newAnswerError && (
+                  <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                    <span>{newAnswerError}</span>
+                  </div>
+                )}
+
+                <div className="space-y-4">
+                  {answeringContext.questions.map((q: any, idx: number) => {
+                    const qLabel = (q.label && q.label.trim()) || q.id || `Question ${idx + 1}`;
+                    const isRequired = !!q.required;
+                    const currentVal = newAnswersDraft[qLabel] ?? '';
+                    const rawType = (q.type || '').toLowerCase().trim();
+                    const parsedOptions = parseQuestionOptions(q.options || q.choices);
+                    const customPlaceholder = (q.placeholder || '').trim();
+                    const customHelperText = (q.helper_text || '').trim();
+
+                    const isTextarea = rawType === 'textarea' || rawType === 'longtext' || rawType === 'paragraph';
+                    const isMultiselect = ['multiselect', 'multi_select', 'multiple_choice', 'multiple-choice', 'checkboxes'].includes(rawType);
+                    const isYesNo = ['yesno', 'yes_no', 'boolean'].includes(rawType);
+                    const isCheckbox = rawType === 'checkbox';
+                    const isSelect =
+                      ['select', 'single_choice', 'single-choice', 'choice', 'dropdown', 'radio'].includes(rawType) ||
+                      (!isTextarea && !isMultiselect && !isYesNo && !isCheckbox && parsedOptions.length > 0);
+
+                    const updateDraft = (val: any) => setNewAnswersDraft((prev) => ({ ...prev, [qLabel]: val }));
+
+                    if (isCheckbox) {
+                      return (
+                        <div key={qLabel} className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 min-w-0">
+                          <div className="flex items-start justify-between gap-2.5 min-w-0">
+                            <label className="flex items-start gap-2.5 text-slate-200 cursor-pointer text-xs font-sans break-words min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={!!currentVal}
+                                onChange={(e) => updateDraft(e.target.checked)}
+                                className="w-4 h-4 mt-0.5 shrink-0 rounded border-white/30 bg-black/40 text-cyan-500 focus:ring-0 cursor-pointer"
+                              />
+                              <span className="min-w-0 break-words">
+                                {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
+                              </span>
+                            </label>
+                            <QuestionInfoTooltip helperText={customHelperText} />
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div key={qLabel} className="space-y-1.5 p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 min-w-0">
+                        <div className="flex items-start justify-between gap-2.5 min-w-0">
+                          <label className="text-xs font-medium text-slate-200 block break-words min-w-0">
+                            {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
+                          </label>
+                          <QuestionInfoTooltip helperText={customHelperText} />
+                        </div>
+
+                        {isTextarea ? (
+                          <textarea
+                            rows={3}
+                            required={isRequired}
+                            value={currentVal}
+                            onChange={(e) => updateDraft(e.target.value)}
+                            placeholder={customPlaceholder || 'Your answer...'}
+                            className="w-full p-2.5 rounded-xl bg-black/40 border border-white/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 font-sans"
+                          />
+                        ) : isSelect ? (
+                          <select
+                            required={isRequired}
+                            value={currentVal}
+                            onChange={(e) => updateDraft(e.target.value)}
+                            className="w-full p-2.5 rounded-xl bg-[#080d19] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-500 font-sans cursor-pointer"
+                          >
+                            <option value="" className="bg-[#080d19] text-slate-400">
+                              {customPlaceholder || 'Select an option...'}
+                            </option>
+                            {parsedOptions.map((opt: string, i: number) => (
+                              <option key={i} value={opt} className="bg-[#080d19] text-white">
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        ) : isMultiselect ? (
+                          <div className="space-y-2 p-2.5 rounded-xl bg-black/40 border border-white/10">
+                            {parsedOptions.map((opt: string, i: number) => {
+                              const arr: string[] = Array.isArray(currentVal) ? currentVal : [];
+                              const checked = arr.includes(opt);
+                              return (
+                                <label key={i} className="flex items-center gap-2 text-slate-200 cursor-pointer text-xs">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={(e) =>
+                                      updateDraft(e.target.checked ? [...arr, opt] : arr.filter((x) => x !== opt))
+                                    }
+                                    className="w-4 h-4 rounded border-white/30 bg-black/40 text-cyan-500 focus:ring-0 cursor-pointer"
+                                  />
+                                  <span>{opt}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        ) : isYesNo ? (
+                          <div className="flex items-center gap-6 pt-1">
+                            {['Yes', 'No'].map((opt) => (
+                              <label key={opt} className="flex items-center gap-2 cursor-pointer text-slate-200 text-xs">
+                                <input
+                                  type="radio"
+                                  name={`new_q_${q.id || idx}`}
+                                  value={opt}
+                                  checked={currentVal === opt}
+                                  onChange={(e) => updateDraft(e.target.value)}
+                                  className="w-4 h-4 text-cyan-500 bg-black/40 border-white/30 focus:ring-0 cursor-pointer"
+                                />
+                                <span>{opt}</span>
+                              </label>
+                            ))}
+                          </div>
+                        ) : (
+                          <input
+                            type={
+                              rawType === 'number' || rawType === 'numeric'
+                                ? 'number'
+                                : rawType === 'email'
+                                ? 'email'
+                                : rawType === 'phone' || rawType === 'tel'
+                                ? 'tel'
+                                : rawType === 'date'
+                                ? 'date'
+                                : 'text'
+                            }
+                            required={isRequired}
+                            value={currentVal}
+                            onChange={(e) => updateDraft(e.target.value)}
+                            placeholder={customPlaceholder || 'Your answer...'}
+                            className="w-full p-2.5 rounded-xl bg-black/40 border border-white/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 font-sans"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-2 flex items-center justify-end gap-3 border-t border-white/10">
+                  <button
+                    type="button"
+                    disabled={isSavingNewAnswers}
+                    onClick={() => setAnsweringContext(null)}
+                    className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-mono font-bold text-white cursor-pointer disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingNewAnswers}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-xs font-mono shadow-lg shadow-amber-500/20 cursor-pointer disabled:opacity-60"
+                  >
+                    {isSavingNewAnswers ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Saving...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Save New {answeringContext.questions.length === 1 ? 'Response' : 'Responses'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
             </motion.div>
           </div>
         )}

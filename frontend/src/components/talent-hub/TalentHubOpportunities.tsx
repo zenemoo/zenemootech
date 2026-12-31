@@ -48,6 +48,7 @@ import { getWorkGuideShareUrl } from '../WorkGuideRenderer';
 import { emitAdminToast } from '../../lib/adminToastBus';
 import { renderTextWithLinks } from '../../utils/renderTextWithLinks';
 import { QuestionInfoTooltip } from '../QuestionInfoTooltip';
+import { getUnansweredQuestions } from '../../utils/applicationQuestionsHelper';
 
 export const TalentHubOpportunities: React.FC = () => {
   const { talentProfile, token, opportunities, applications, isDataLoading, mutateApplications } = useTalentHubAuth();
@@ -505,12 +506,24 @@ export const TalentHubOpportunities: React.FC = () => {
                   </div>
 
                   {/* Already Applied Pill (Bottom-Right) */}
-                  {alreadyApplied && (
-                    <div className="absolute bottom-3 right-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/80 backdrop-blur-md border border-emerald-500/40 text-emerald-300 text-[10px] font-mono font-bold shadow-md">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                      <span>Applied</span>
-                    </div>
-                  )}
+                  {alreadyApplied && (() => {
+                    const existingApp = getExistingApplicationForOpp(opp.id);
+                    const pendingCount = getUnansweredQuestions(opp.custom_questions, existingApp?.answers).length;
+                    return (
+                      <div className="absolute bottom-3 right-3 flex items-center gap-1.5">
+                        {pendingCount > 0 && (
+                          <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-amber-500/90 text-slate-950 text-[10px] font-mono font-extrabold shadow-md">
+                            <AlertCircle className="w-3 h-3" />
+                            <span>+{pendingCount} New Q</span>
+                          </div>
+                        )}
+                        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/80 backdrop-blur-md border border-emerald-500/40 text-emerald-300 text-[10px] font-mono font-bold shadow-md">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                          <span>Applied</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Body Content */}
@@ -754,6 +767,35 @@ export const TalentHubOpportunities: React.FC = () => {
                 {/* Unlocked WhatsApp Group & Work Guide for Applied Candidates */}
                 {isAlreadyApplied(selectedOppForDetail.id) ? (
                   <div className="space-y-3">
+                    {(() => {
+                      const existingApp = getExistingApplicationForOpp(selectedOppForDetail.id);
+                      const pendingQs = getUnansweredQuestions(selectedOppForDetail.custom_questions, existingApp?.answers);
+                      if (pendingQs.length === 0) return null;
+                      return (
+                        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div>
+                            <span className="text-[10px] font-mono font-bold text-amber-300 uppercase tracking-wider block">
+                              +{pendingQs.length} New {pendingQs.length === 1 ? 'Question' : 'Questions'} Added
+                            </span>
+                            <p className="text-xs text-slate-200 mt-0.5 leading-relaxed">
+                              Please open <strong>My Applications</strong> in Talent Hub to submit only the newly added question(s).
+                            </p>
+                          </div>
+                          <a
+                            href="/talent-hub/applications"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              window.history.pushState(null, '', '/talent-hub/applications');
+                              window.dispatchEvent(new PopStateEvent('popstate'));
+                              setSelectedOppForDetail(null);
+                            }}
+                            className="shrink-0 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-mono font-extrabold text-xs cursor-pointer text-center"
+                          >
+                            Answer in My Applications →
+                          </a>
+                        </div>
+                      );
+                    })()}
                     {selectedOppForDetail.whatsapp_group_url &&
                     !getExistingApplicationForOpp(selectedOppForDetail.id)?.whatsapp_group_disabled ? (
                       <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/15 to-emerald-500/15 border border-emerald-500/40 space-y-2 shadow-lg shadow-emerald-500/5">

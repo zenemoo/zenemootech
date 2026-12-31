@@ -126,6 +126,26 @@ export const talentHubApi = {
   },
 
   /**
+   * Append answers ONLY for newly added questions on an existing application.
+   */
+  async submitMissingApplicationAnswers(
+    applicationId: string,
+    answers: Record<string, any>,
+    token: string
+  ) {
+    if (isInvalidToken(token)) {
+      return { success: false, message: 'Missing or empty auth token' };
+    }
+    const baseUrl = getApiBaseUrl();
+    const response = await axios.patch(
+      `${baseUrl}/talent-hub/applications/${applicationId}/answers`,
+      { answers },
+      createAuthHeaders(token)
+    );
+    return response.data;
+  },
+
+  /**
    * Submit an application for an active opportunity.
    */
   async submitApplication(
