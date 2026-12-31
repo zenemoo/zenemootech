@@ -212,11 +212,13 @@ export const AdminBrandLogoSettings: React.FC = () => {
 
   const combinedSchedules = useMemo(() => {
     const statusOrder: Record<string, number> = { live: 0, upcoming: 1, paused: 2, ended: 3 };
-    return [...schedules, ...wordmarkSchedules].sort((a, b) => {
-      const diff = (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9);
-      if (diff !== 0) return diff;
-      return Date.parse(a.scheduleStartAt || '') - Date.parse(b.scheduleStartAt || '');
-    });
+    return [...schedules, ...wordmarkSchedules]
+      .filter((item) => item.status !== 'ended')
+      .sort((a, b) => {
+        const diff = (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9);
+        if (diff !== 0) return diff;
+        return Date.parse(a.scheduleStartAt || '') - Date.parse(b.scheduleStartAt || '');
+      });
   }, [schedules, wordmarkSchedules]);
 
   // Live overlap detection for the Schedule Campaign form

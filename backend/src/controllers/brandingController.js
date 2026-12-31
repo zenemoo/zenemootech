@@ -103,12 +103,12 @@ export const normalizeIsoTimestamp = (rawInput) => {
 };
 
 export const computeScheduleStatus = (startAt, endAt, isEnabled = true, nowMs = Date.now()) => {
-  if (!isEnabled) return 'paused';
   const startMs = Date.parse(startAt);
   const endMs = Date.parse(endAt);
-  if (Number.isNaN(startMs) || Number.isNaN(endMs)) return 'paused';
-  if (nowMs < startMs) return 'upcoming';
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) return isEnabled ? 'paused' : 'paused';
   if (nowMs > endMs) return 'ended';
+  if (!isEnabled) return 'paused';
+  if (nowMs < startMs) return 'upcoming';
   return 'live';
 };
 
@@ -261,6 +261,7 @@ let brandingStateCache = {
   hasLoadedFromDb: false,
 };
 const BRANDING_CACHE_TTL = 30 * 60 * 1000; // 30 minutes
+let endedPurgeInFlight = null;
 
 export const invalidateBrandingCache = () => {
   brandingStateCache = {
@@ -273,6 +274,75 @@ export const invalidateBrandingCache = () => {
   };
 };
 
+/**
+ * Permanently deletes any ended scheduled logo/wordmark rows from Supabase (site_branding)
+ * AND removes their unused images from Cloudinary so storage & UI only retain live/upcoming campaigns.
+ */
+const purgeEndedSchedulesFromRows = async (rawList, nowMs = Date.now()) => {
+  if (!Array.isArray(rawList) || rawList.length === 0) return { purgedCount: 0, remainingRows: rawList || [] };
+
+  const endedRows = [];
+  const remainingRows = [];
+  const protectedPubIds = new Set();
+
+  for (const r of rawList) {
+    const isSched =
+      r && (r.asset_type === ASSET_TYPE_SCHEDULED || r.asset_type === ASSET_TYPE_WORDMARK_SCHEDULED);
+    if (!isSched) {
+      remainingRows.push(r);
+      const basePub = r?.cloudinary_public_id || r?.public_id;
+      if (basePub) protectedPubIds.add(String(basePub).trim());
+      continue;
+    }
+
+    const norm = normalizeScheduledRecord(r, nowMs);
+    if (norm && norm.status === 'ended') {
+      endedRows.push(r);
+    } else {
+      remainingRows.push(r);
+      const schedPub = r?.cloudinary_public_id || r?.public_id;
+      if (schedPub) protectedPubIds.add(String(schedPub).trim());
+    }
+  }
+
+  if (endedRows.length === 0) {
+    return { purgedCount: 0, remainingRows };
+  }
+
+  if (!endedPurgeInFlight) {
+    endedPurgeInFlight = (async () => {
+      let deletedCount = 0;
+      for (const r of endedRows) {
+        const pubId = String(r.cloudinary_public_id || r.public_id || '').trim();
+        if (pubId && !protectedPubIds.has(pubId)) {
+          try {
+            await cloudinaryService.deleteMedia(pubId);
+          } catch (cloudErr) {
+            console.warn(`Cloudinary ended-schedule cleanup warning (${pubId}):`, cloudErr.message);
+          }
+        }
+        if (r.id) {
+          try {
+            await supabaseService.delete('site_branding', r.id);
+            deletedCount++;
+          } catch (dbErr) {
+            console.warn(`Supabase ended-schedule delete warning (${r.id}):`, dbErr.message);
+          }
+        }
+      }
+      if (deletedCount > 0) {
+        console.log(`[Branding Cleanup] Auto-deleted ${deletedCount} ended scheduled campaign(s) & Cloudinary image(s).`);
+      }
+      return deletedCount;
+    })().finally(() => {
+      endedPurgeInFlight = null;
+    });
+  }
+
+  const purgedCount = await endedPurgeInFlight;
+  return { purgedCount, remainingRows };
+};
+
 const loadBrandingState = async (forceRefresh = false) => {
   const nowMs = Date.now();
   if (
@@ -280,18 +350,26 @@ const loadBrandingState = async (forceRefresh = false) => {
     brandingStateCache.hasLoadedFromDb &&
     nowMs - brandingStateCache.loadedAt < BRANDING_CACHE_TTL
   ) {
-    return {
-      baseLogo: brandingStateCache.baseLogo,
-      schedules: brandingStateCache.schedules,
-      baseWordmark: brandingStateCache.baseWordmark,
-      wordmarkSchedules: brandingStateCache.wordmarkSchedules,
-      cached: true,
-    };
+    // Even on warm RAM cache hits, detect if any cached schedule just expired
+    const hasNewlyEnded =
+      brandingStateCache.schedules.some((s) => computeScheduleStatus(s.scheduleStartAt, s.scheduleEndAt, s.isEnabled, nowMs) === 'ended') ||
+      brandingStateCache.wordmarkSchedules.some((s) => computeScheduleStatus(s.scheduleStartAt, s.scheduleEndAt, s.isEnabled, nowMs) === 'ended');
+
+    if (!hasNewlyEnded) {
+      return {
+        baseLogo: brandingStateCache.baseLogo,
+        schedules: brandingStateCache.schedules,
+        baseWordmark: brandingStateCache.baseWordmark,
+        wordmarkSchedules: brandingStateCache.wordmarkSchedules,
+        cached: true,
+      };
+    }
+    // Fall through once to purge newly-ended campaigns from Supabase & Cloudinary cleanly
   }
 
   try {
     const records = await supabaseService.selectAll('site_branding', 'updated_at', false);
-    const list = Array.isArray(records) ? records : [];
+    const { remainingRows: list } = await purgeEndedSchedulesFromRows(Array.isArray(records) ? records : [], nowMs);
 
     const activeBaseRow =
       list.find((r) => r.asset_type === ASSET_TYPE_BASE && (r.is_active === true || r.is_active === 'true')) || null;
@@ -300,7 +378,7 @@ const loadBrandingState = async (forceRefresh = false) => {
     const schedules = list
       .filter((r) => r.asset_type === ASSET_TYPE_SCHEDULED)
       .map((r) => normalizeScheduledRecord(r, nowMs))
-      .filter(Boolean);
+      .filter((s) => s && s.status !== 'ended');
 
     const activeWordmarkRow =
       list.find((r) => r.asset_type === ASSET_TYPE_WORDMARK_BASE && (r.is_active === true || r.is_active === 'true')) || null;
@@ -309,7 +387,7 @@ const loadBrandingState = async (forceRefresh = false) => {
     const wordmarkSchedules = list
       .filter((r) => r.asset_type === ASSET_TYPE_WORDMARK_SCHEDULED)
       .map((r) => normalizeScheduledRecord(r, nowMs))
-      .filter(Boolean);
+      .filter((s) => s && s.status !== 'ended');
 
     brandingStateCache = {
       loadedAt: nowMs,
