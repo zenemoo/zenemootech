@@ -46,6 +46,7 @@ import { parseQuestionOptions } from '../../lib/opportunityStore';
 import { invalidateReferralSessionCache } from './TalentHubReferrals';
 import { getWorkGuideShareUrl } from '../WorkGuideRenderer';
 import { emitAdminToast } from '../../lib/adminToastBus';
+import { renderTextWithLinks } from '../../utils/renderTextWithLinks';
 
 export const TalentHubOpportunities: React.FC = () => {
   const { talentProfile, token, opportunities, applications, isDataLoading, mutateApplications } = useTalentHubAuth();
@@ -1145,10 +1146,10 @@ export const TalentHubOpportunities: React.FC = () => {
               className="relative w-full max-w-xl bg-[#080d19]/98 backdrop-blur-2xl border border-cyan-500/30 rounded-3xl shadow-2xl overflow-hidden z-10 my-6 max-h-[90vh] flex flex-col"
             >
               {/* Header */}
-              <div className="sticky top-0 bg-[#080d19]/95 backdrop-blur-md px-6 py-4 border-b border-white/10 flex items-center justify-between z-20">
-                <div>
-                  <span className="text-[10px] font-mono font-bold text-cyan-400 uppercase tracking-wider">Opportunity Application</span>
-                  <h3 className="text-base font-bold text-white truncate max-w-sm font-display">{selectedOppForApply.title}</h3>
+              <div className="sticky top-0 bg-[#080d19]/95 backdrop-blur-md px-4 sm:px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3 z-20">
+                <div className="flex-1 min-w-0">
+                  <span className="text-[10px] font-mono font-bold text-cyan-400 uppercase tracking-wider block">Opportunity Application</span>
+                  <h3 className="text-base font-bold text-white truncate font-display">{selectedOppForApply.title}</h3>
                 </div>
                 {!isSubmitting && (
                   <button
@@ -1160,7 +1161,7 @@ export const TalentHubOpportunities: React.FC = () => {
                         setApplicantPhone('');
                       }
                     }}
-                    className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer transition-colors"
+                    className="shrink-0 p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer transition-colors"
                     title="Close Window"
                     aria-label="Close Window"
                   >
@@ -1413,29 +1414,37 @@ export const TalentHubOpportunities: React.FC = () => {
                           rawType === 'radio' ||
                           (!isTextarea && !isMultiselect && !isYesNo && !isCheckbox && parsedOptions.length > 0);
 
+                        const customPlaceholder = (q.placeholder || '').trim();
+                        const customHelperText = (q.helper_text || '').trim();
+
                         if (isTextarea) {
                           return (
-                            <div key={qLabel} className="space-y-1.5">
-                              <label className="text-xs font-medium text-slate-300 block">
-                                {q.label || qLabel} {isRequired && <span className="text-rose-400">*</span>}
+                            <div key={qLabel} className="space-y-1.5 min-w-0">
+                              <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
+                                {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
                               </label>
                               <textarea
                                 rows={3}
                                 required={isRequired}
                                 value={currentVal}
                                 onChange={(e) => handleFieldChange(qLabel, e.target.value)}
-                                placeholder="Your answer..."
+                                placeholder={customPlaceholder || 'Your answer...'}
                                 className="w-full p-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 transition-colors font-sans"
                               />
+                              {customHelperText && (
+                                <p className="text-[11px] text-slate-400 leading-relaxed break-words font-sans">
+                                  {renderTextWithLinks(customHelperText)}
+                                </p>
+                              )}
                             </div>
                           );
                         }
 
                         if (isSelect) {
                           return (
-                            <div key={qLabel} className="space-y-1.5">
-                              <label className="text-xs font-medium text-slate-300 block">
-                                {q.label || qLabel} {isRequired && <span className="text-rose-400">*</span>}
+                            <div key={qLabel} className="space-y-1.5 min-w-0">
+                              <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
+                                {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
                               </label>
                               <select
                                 required={isRequired}
@@ -1443,13 +1452,18 @@ export const TalentHubOpportunities: React.FC = () => {
                                 onChange={(e) => handleFieldChange(qLabel, e.target.value)}
                                 className="w-full p-2.5 rounded-2xl bg-[#080d19] border border-white/10 text-xs text-white focus:outline-none focus:border-cyan-500 transition-colors font-sans cursor-pointer"
                               >
-                                <option value="" className="bg-[#080d19] text-slate-400">Select an option...</option>
+                                <option value="" className="bg-[#080d19] text-slate-400">{customPlaceholder || 'Select an option...'}</option>
                                 {parsedOptions.map((opt: string, i: number) => (
                                   <option key={i} value={opt} className="bg-[#080d19] text-white">
                                     {opt}
                                   </option>
                                 ))}
                               </select>
+                              {customHelperText && (
+                                <p className="text-[11px] text-slate-400 leading-relaxed break-words font-sans">
+                                  {renderTextWithLinks(customHelperText)}
+                                </p>
+                              )}
                             </div>
                           );
                         }
@@ -1461,9 +1475,9 @@ export const TalentHubOpportunities: React.FC = () => {
                             ? [String(currentVal)]
                             : [];
                           return (
-                            <div key={qLabel} className="space-y-1.5">
-                              <label className="text-xs font-medium text-slate-300 block">
-                                {q.label || qLabel} {isRequired && <span className="text-rose-400">*</span>}
+                            <div key={qLabel} className="space-y-1.5 min-w-0">
+                              <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
+                                {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
                               </label>
                               <div className="space-y-2 p-3 rounded-2xl bg-white/[0.03] border border-white/10">
                                 {parsedOptions.map((opt: string, i: number) => {
@@ -1486,15 +1500,20 @@ export const TalentHubOpportunities: React.FC = () => {
                                   );
                                 })}
                               </div>
+                              {customHelperText && (
+                                <p className="text-[11px] text-slate-400 leading-relaxed break-words font-sans">
+                                  {renderTextWithLinks(customHelperText)}
+                                </p>
+                              )}
                             </div>
                           );
                         }
 
                         if (isYesNo) {
                           return (
-                            <div key={qLabel} className="space-y-1.5">
-                              <label className="text-xs font-medium text-slate-300 block">
-                                {q.label || qLabel} {isRequired && <span className="text-rose-400">*</span>}
+                            <div key={qLabel} className="space-y-1.5 min-w-0">
+                              <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
+                                {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
                               </label>
                               <div className="flex items-center gap-6 pt-1">
                                 <label className="flex items-center gap-2 cursor-pointer text-slate-200 text-xs font-sans">
@@ -1526,24 +1545,24 @@ export const TalentHubOpportunities: React.FC = () => {
 
                         if (isCheckbox) {
                           return (
-                            <div key={qLabel} className="pt-1">
-                              <label className="flex items-center gap-2.5 text-slate-200 cursor-pointer text-xs font-sans">
+                            <div key={qLabel} className="pt-1 min-w-0">
+                              <label className="flex items-start gap-2.5 text-slate-200 cursor-pointer text-xs font-sans break-words min-w-0">
                                 <input
                                   type="checkbox"
                                   checked={!!currentVal}
                                   onChange={(e) => handleFieldChange(qLabel, e.target.checked)}
-                                  className="w-4 h-4 rounded border-white/30 bg-black/40 text-cyan-500 focus:ring-0 cursor-pointer"
+                                  className="w-4 h-4 mt-0.5 shrink-0 rounded border-white/30 bg-black/40 text-cyan-500 focus:ring-0 cursor-pointer"
                                 />
-                                <span>{q.label || qLabel} {isRequired && <span className="text-rose-400">*</span>}</span>
+                                <span className="min-w-0 break-words">{renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}</span>
                               </label>
                             </div>
                           );
                         }
 
                         return (
-                          <div key={qLabel} className="space-y-1.5">
-                            <label className="text-xs font-medium text-slate-300 block">
-                              {q.label || qLabel} {isRequired && <span className="text-rose-400">*</span>}
+                          <div key={qLabel} className="space-y-1.5 min-w-0">
+                            <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
+                              {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
                             </label>
                             <input
                               type={
@@ -1560,9 +1579,14 @@ export const TalentHubOpportunities: React.FC = () => {
                               required={isRequired}
                               value={currentVal}
                               onChange={(e) => handleFieldChange(qLabel, e.target.value)}
-                              placeholder="Your answer..."
+                              placeholder={customPlaceholder || 'Your answer...'}
                               className="w-full p-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 transition-colors font-sans"
                             />
+                            {customHelperText && (
+                              <p className="text-[11px] text-slate-400 leading-relaxed break-words font-sans">
+                                {renderTextWithLinks(customHelperText)}
+                              </p>
+                            )}
                           </div>
                         );
                       })

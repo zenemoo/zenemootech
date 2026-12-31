@@ -45,6 +45,7 @@ import { useActiveLogo } from '../lib/useActiveLogo';
 import { SeoImage } from '../seo/components/SeoImage';
 import { Navbar } from './Navbar';
 import { toBrandedCdnUrl, toCloudinaryDirectUrl } from '../lib/cdnHelper';
+import { renderTextWithLinks } from '../utils/renderTextWithLinks';
 
 interface OpportunityDetailPageProps {
   opportunityId: string;
@@ -1103,11 +1104,11 @@ ${opportunity.payment_info ? `💰 Compensation: ${opportunity.payment_info}\n` 
                     </div>
                   )}
 
-                  <div>
-                    <div className="text-[10px] font-mono text-cyan-400 uppercase tracking-widest font-bold">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10px] font-mono text-cyan-400 uppercase tracking-widest font-bold truncate">
                       {opportunity.partner_name}
                     </div>
-                    <h3 className="text-base sm:text-lg font-bold font-display text-white leading-snug line-clamp-1">
+                    <h3 className="text-base sm:text-lg font-bold font-display text-white leading-snug truncate">
                       {opportunity.title}
                     </h3>
                   </div>
@@ -1447,16 +1448,16 @@ ${opportunity.payment_info ? `💰 Compensation: ${opportunity.payment_info}\n` 
                             const parsedOptions = parseQuestionOptions(q.options);
 
                             return (
-                              <div key={q.id} className="space-y-1.5 p-4 rounded-xl bg-slate-950/90 border border-white/15 shadow-inner">
-                                <label className="block text-slate-200 mb-1 font-bold leading-snug">
-                                  {q.label} {q.required && <span className="text-red-400">*</span>}
+                              <div key={q.id} className="space-y-1.5 p-4 rounded-xl bg-slate-950/90 border border-white/15 shadow-inner min-w-0">
+                                <label className="block text-slate-200 mb-1 font-bold leading-snug break-words min-w-0">
+                                  {renderTextWithLinks(q.label)} {q.required && <span className="text-red-400">*</span>}
                                 </label>
 
                                 {q.type === 'textarea' ? (
                                   <textarea
                                     required={q.required}
                                     rows={3}
-                                    placeholder="Enter your detailed answer..."
+                                    placeholder={(q.placeholder || '').trim() || 'Enter your detailed answer...'}
                                     value={customAnswers[q.label] || ''}
                                     onChange={(e) => setCustomAnswers({ ...customAnswers, [q.label]: e.target.value })}
                                     className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-white/20 text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 font-sans text-sm"
@@ -1468,7 +1469,7 @@ ${opportunity.payment_info ? `💰 Compensation: ${opportunity.payment_info}\n` 
                                     onChange={(e) => setCustomAnswers({ ...customAnswers, [q.label]: e.target.value })}
                                     className="w-full px-3 py-3 rounded-xl bg-[#0d1220] border border-white/20 text-white font-mono font-bold text-sm focus:outline-none focus:border-cyan-400 cursor-pointer"
                                   >
-                                    <option value="" className="bg-[#0d1220] text-slate-300">-- Select Option --</option>
+                                    <option value="" className="bg-[#0d1220] text-slate-300">{(q.placeholder || '').trim() || '-- Select Option --'}</option>
                                     {parsedOptions.map((opt, optIdx) => (
                                       <option key={optIdx} value={opt} className="bg-[#0d1220] text-white">
                                         {opt}
@@ -1547,11 +1548,16 @@ ${opportunity.payment_info ? `💰 Compensation: ${opportunity.payment_info}\n` 
                                         : 'text'
                                     }
                                     required={q.required}
-                                    placeholder="Your answer..."
+                                    placeholder={(q.placeholder || '').trim() || 'Your answer...'}
                                     value={customAnswers[q.label] || ''}
                                     onChange={(e) => setCustomAnswers({ ...customAnswers, [q.label]: e.target.value })}
                                     className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-white/20 text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400 font-sans text-sm"
                                   />
+                                )}
+                                {Boolean(q.helper_text?.trim()) && (
+                                  <p className="text-[11px] text-slate-400 leading-relaxed break-words pt-0.5 font-sans">
+                                    {renderTextWithLinks(q.helper_text!.trim())}
+                                  </p>
                                 )}
                               </div>
                             );
@@ -1588,9 +1594,9 @@ ${opportunity.payment_info ? `💰 Compensation: ${opportunity.payment_info}\n` 
                               </div>
                             )}
                             {Object.entries(customAnswers).map(([k, v]) => (
-                              <div key={k} className="flex justify-between border-b border-white/5 pb-1">
-                                <span className="text-slate-400">{k}:</span>
-                                <span className="text-emerald-300 font-bold">{formatApplicationAnswer(v)}</span>
+                              <div key={k} className="flex flex-col sm:flex-row sm:justify-between gap-1 border-b border-white/5 pb-1.5">
+                                <span className="text-slate-400 break-words min-w-0">{renderTextWithLinks(k)}:</span>
+                                <span className="text-emerald-300 font-bold break-words sm:text-right shrink-0">{formatApplicationAnswer(v)}</span>
                               </div>
                             ))}
                           </div>

@@ -335,6 +335,8 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
       type: 'text',
       required: true,
       options: [],
+      placeholder: '',
+      helper_text: '',
     };
     setCustomQuestions([...customQuestions, newQ]);
   };
@@ -1567,6 +1569,54 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
                           </select>
                         </div>
                       </div>
+
+                      {/* Optional Placeholder & Helper Guidance (Zero DB Migration — Stored in custom_questions JSON) */}
+                      {q.type !== 'yesno' && q.type !== 'checkbox' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
+                          {q.type !== 'multiselect' && (
+                            <div className="sm:col-span-6 space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="text-[10px] font-mono text-slate-400 uppercase font-bold">
+                                  {q.type === 'select' ? 'Dropdown Default Text (Optional)' : 'Placeholder / Example (Optional)'}
+                                </label>
+                                {Boolean(q.placeholder?.trim()) && (
+                                  <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-[9px] font-mono font-bold text-cyan-300 uppercase">
+                                    Live in Form
+                                  </span>
+                                )}
+                              </div>
+                              <input
+                                type="text"
+                                value={q.placeholder || ''}
+                                onChange={(e) => handleUpdateQuestion(q.id, { placeholder: e.target.value })}
+                                placeholder={
+                                  q.type === 'select'
+                                    ? 'e.g. -- Select your language --'
+                                    : q.type === 'email'
+                                    ? 'e.g. name@gmail.com'
+                                    : q.type === 'phone'
+                                    ? 'e.g. +91 98XXXXXXXX'
+                                    : 'e.g. 123@upi'
+                                }
+                                className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/15 text-cyan-200 placeholder:text-slate-500 font-mono text-xs focus:outline-none focus:border-cyan-400"
+                              />
+                            </div>
+                          )}
+
+                          <div className={`${q.type === 'multiselect' ? 'sm:col-span-12' : 'sm:col-span-6'} space-y-1`}>
+                            <label className="text-[10px] font-mono text-slate-400 uppercase font-bold">
+                              Helper Note Below Input (Optional)
+                            </label>
+                            <input
+                              type="text"
+                              value={q.helper_text || ''}
+                              onChange={(e) => handleUpdateQuestion(q.id, { helper_text: e.target.value })}
+                              placeholder="e.g. Enter active GPay / PhonePe / Paytm UPI ID"
+                              className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/15 text-slate-200 placeholder:text-slate-500 font-mono text-xs focus:outline-none focus:border-cyan-400"
+                            />
+                          </div>
+                        </div>
+                      )}
 
                       {/* DEDICATED OPTION BUILDER (For Dropdown & Multi Select) */}
                       {(q.type === 'select' || q.type === 'multiselect') && (

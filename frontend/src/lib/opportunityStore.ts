@@ -7,6 +7,8 @@ export interface CustomQuestion {
   type: 'text' | 'textarea' | 'number' | 'select' | 'multiselect' | 'yesno' | 'email' | 'phone' | 'date' | 'checkbox';
   options?: string[];
   required: boolean;
+  placeholder?: string;
+  helper_text?: string;
 }
 
 export interface OpportunityContactDetails {
