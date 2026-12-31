@@ -2532,14 +2532,17 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
                                 {idx + 1}. {q.label || 'Untitled Question'} {q.required && <span className="text-red-400">*</span>}
                               </label>
                               {q.type === 'textarea' ? (
-                                <textarea readOnly rows={2} placeholder="Candidate answer..." className="w-full px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-slate-400" />
+                                <textarea readOnly rows={2} placeholder={(q.placeholder || '').trim() || 'Candidate answer...'} className="w-full px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-slate-400" />
                               ) : q.type === 'select' ? (
                                 <select disabled className="w-full px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-slate-400">
-                                  <option>Select an option...</option>
+                                  <option>{(q.placeholder || '').trim() || 'Select an option...'}</option>
                                   {q.options?.map((opt, oIdx) => <option key={oIdx}>{opt}</option>)}
                                 </select>
                               ) : (
-                                <input type="text" readOnly placeholder="Enter answer..." className="w-full px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-slate-400" />
+                                <input type="text" readOnly placeholder={(q.placeholder || '').trim() || 'Enter answer...'} className="w-full px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-slate-400" />
+                              )}
+                              {Boolean(q.helper_text?.trim()) && (
+                                <p className="text-[10px] text-slate-400 leading-snug">{q.helper_text?.trim()}</p>
                               )}
                             </div>
                           ))

@@ -156,12 +156,17 @@ export const normalizeQuestion = (q: any, idx: number): CustomQuestion => {
     finalType = 'select';
   }
 
+  const cleanPlaceholder = typeof q.placeholder === 'string' ? q.placeholder.trim() : '';
+  const cleanHelperText = typeof q.helper_text === 'string' ? q.helper_text.trim() : '';
+
   return {
     id: q.id || `q_${Date.now()}_${idx}`,
     label: (q.label || q.question || q.text || `Question ${idx + 1}`).trim(),
     type: finalType,
     options: parsedOptions,
     required: q.required === true || q.is_required === true,
+    ...(cleanPlaceholder ? { placeholder: cleanPlaceholder } : {}),
+    ...(cleanHelperText ? { helper_text: cleanHelperText } : {}),
   };
 };
 
