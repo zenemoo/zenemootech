@@ -37,7 +37,7 @@ import {
   resyncOpportunityApplicationsBulk,
   resendCandidateAcceptanceEmail
 } from '../lib/opportunityApplicationStore';
-import { OpportunityProgram } from '../lib/opportunityStore';
+import { OpportunityProgram, getAdminOpportunityById } from '../lib/opportunityStore';
 import { ExportButton } from './ExportButton';
 import { formatApplicationAnswer } from '../lib/formatApplicationAnswer';
 import {
@@ -541,6 +541,8 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [scopedOppApps, setScopedOppApps] = useState<CandidateApplication[] | null>(null);
+  const [loadedFullOpp, setLoadedFullOpp] = useState<OpportunityProgram | null>(null);
+  const [isLoadingOppQuestions, setIsLoadingOppQuestions] = useState(false);
   const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
   const [viewDetailApp, setViewDetailApp] = useState<CandidateApplication | null>(null);
   const [isEditingAnswers, setIsEditingAnswers] = useState(false);
@@ -553,6 +555,13 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
   useEffect(() => {
     setCurrentPage(1);
   }, [deferredSearchQuery, statusFilter, dateFilter, startDate, endDate, pageSize, selectedOpp]);
+
+  const effectiveOpp = useMemo(() => {
+    if (loadedFullOpp && loadedFullOpp.id === selectedOpp?.id) {
+      return loadedFullOpp;
+    }
+    return selectedOpp;
+  }, [loadedFullOpp, selectedOpp]);
 
   // 3. ALL useMemo HOOKS
   const programApps = useMemo(() => {
@@ -733,14 +742,24 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
     }
   }, [isRefreshing, selectedOpp, applyScopedUpdate, showToast]);
 
-  // Automatically fetch complete, untruncated applications for the selected opportunity whenever modal opens
+  // Automatically fetch complete, untruncated applications AND full opportunity custom_questions when modal opens
   useEffect(() => {
     if (!isOpen || !selectedOpp?.id) {
       setScopedOppApps(null);
+      setLoadedFullOpp(null);
+      setIsLoadingOppQuestions(false);
       return;
     }
     let active = true;
     setScopedOppApps(null);
+    setLoadedFullOpp(null);
+
+    const hasCachedQuestions =
+      Array.isArray(selectedOpp.custom_questions) && selectedOpp.custom_questions.length > 0;
+    if (!hasCachedQuestions) {
+      setIsLoadingOppQuestions(true);
+    }
+
     getStoredCandidateApplications(selectedOpp.id, true)
       .then((list) => {
         if (!active) return;
@@ -748,6 +767,20 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
         setScopedOppApps(scopedForOpp);
       })
       .catch(() => {});
+
+    // Always hydrate full opportunity schema on-demand (paginated lists omit custom_questions to save egress)
+    getAdminOpportunityById(selectedOpp.id)
+      .then((fullOpp) => {
+        if (!active) return;
+        if (fullOpp) {
+          setLoadedFullOpp(fullOpp);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsLoadingOppQuestions(false);
+      });
+
     return () => {
       active = false;
     };
@@ -803,12 +836,28 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
     }
   }, []);
 
-  const handleStartEditAnswers = useCallback(() => {
+  const handleStartEditAnswers = useCallback(async () => {
     if (!viewDetailApp) return;
+    let targetOpp = effectiveOpp;
+
+    if ((!Array.isArray(targetOpp?.custom_questions) || targetOpp.custom_questions.length === 0) && selectedOpp?.id) {
+      try {
+        setIsLoadingOppQuestions(true);
+        const fullOpp = await getAdminOpportunityById(selectedOpp.id);
+        if (fullOpp) {
+          setLoadedFullOpp(fullOpp);
+          targetOpp = fullOpp;
+        }
+      } catch (_) {
+      } finally {
+        setIsLoadingOppQuestions(false);
+      }
+    }
+
     const rawAnswers = viewDetailApp.answers || {};
     const draft: Record<string, any> = {};
     const consumedKeys = new Set<string>();
-    const questions = Array.isArray(selectedOpp?.custom_questions) ? selectedOpp.custom_questions : [];
+    const questions = Array.isArray(targetOpp?.custom_questions) ? targetOpp.custom_questions : [];
 
     questions.forEach((q: any, idx: number) => {
       if (!q) return;
@@ -863,7 +912,7 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
 
     setEditedAnswersDraft(draft);
     setIsEditingAnswers(true);
-  }, [viewDetailApp, selectedOpp]);
+  }, [viewDetailApp, effectiveOpp, selectedOpp?.id]);
 
   const handleSaveEditedAnswers = useCallback(async () => {
     if (!viewDetailApp || isSavingAnswers) return;
@@ -1354,7 +1403,7 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
                     <CandidateTableRow
                       key={app.id}
                       app={app}
-                      customQuestions={selectedOpp?.custom_questions}
+                      customQuestions={effectiveOpp?.custom_questions}
                       resyncingId={resyncingId}
                       resendingEmailId={resendingEmailId}
                       onView={handleView}
@@ -1393,7 +1442,7 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
               <CandidateMobileCard
                 key={app.id}
                 app={app}
-                customQuestions={selectedOpp?.custom_questions}
+                customQuestions={effectiveOpp?.custom_questions}
                 resyncingId={resyncingId}
                 resendingEmailId={resendingEmailId}
                 onView={handleView}
@@ -1708,12 +1757,12 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
                   <button
                     type="button"
                     onClick={handleStartEditAnswers}
-                    disabled={loadingDetailId === viewDetailApp.id}
+                    disabled={loadingDetailId === viewDetailApp.id || isLoadingOppQuestions}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-200 text-xs font-mono font-bold transition-colors disabled:opacity-50 cursor-pointer"
                     title="Authority edit: fix wrong applicant answers (personal details remain locked)"
                   >
                     <Edit className="w-3.5 h-3.5" />
-                    <span>Edit Answers</span>
+                    <span>{isLoadingOppQuestions ? 'Loading fields...' : 'Edit Answers'}</span>
                   </button>
                 ) : (
                   <div className="flex items-center gap-2">
@@ -1747,7 +1796,7 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
 
                   <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
                     {(() => {
-                      const questions = Array.isArray(selectedOpp?.custom_questions) ? selectedOpp.custom_questions : [];
+                      const questions = Array.isArray(effectiveOpp?.custom_questions) ? effectiveOpp.custom_questions : [];
                       const consumedKeys = new Set<string>();
                       const renderedItems: React.ReactNode[] = [];
 
@@ -1834,23 +1883,29 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
                               </select>
                             ) : isMultiselect ? (
                               <div className="space-y-1.5 p-2.5 rounded-xl bg-black/40 border border-white/10">
-                                {parsedOptions.map((opt, optIdx) => {
+                                {(() => {
                                   const arr: string[] = Array.isArray(currentVal) ? currentVal : [];
-                                  const checked = arr.includes(opt);
-                                  return (
-                                    <label key={optIdx} className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
-                                      <input
-                                        type="checkbox"
-                                        checked={checked}
-                                        onChange={(e) =>
-                                          updateDraftField(e.target.checked ? [...arr, opt] : arr.filter((x) => x !== opt))
-                                        }
-                                        className="w-4 h-4 rounded border-white/30 bg-black/40 text-cyan-500 focus:ring-0 cursor-pointer"
-                                      />
-                                      <span>{opt}</span>
-                                    </label>
-                                  );
-                                })}
+                                  const allOpts = [...parsedOptions];
+                                  arr.forEach((v) => {
+                                    if (v && !allOpts.includes(v)) allOpts.push(v);
+                                  });
+                                  return allOpts.map((opt, optIdx) => {
+                                    const checked = arr.includes(opt);
+                                    return (
+                                      <label key={optIdx} className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                                        <input
+                                          type="checkbox"
+                                          checked={checked}
+                                          onChange={(e) =>
+                                            updateDraftField(e.target.checked ? [...arr, opt] : arr.filter((x) => x !== opt))
+                                          }
+                                          className="w-4 h-4 rounded border-white/30 bg-black/40 text-cyan-500 focus:ring-0 cursor-pointer"
+                                        />
+                                        <span>{opt}</span>
+                                      </label>
+                                    );
+                                  });
+                                })()}
                               </div>
                             ) : isTextarea ? (
                               <textarea
@@ -1909,7 +1964,7 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
                 <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                   {(() => {
                     const rawAnswers = viewDetailApp.answers || {};
-                    const questions = Array.isArray(selectedOpp?.custom_questions) ? selectedOpp.custom_questions : [];
+                    const questions = Array.isArray(effectiveOpp?.custom_questions) ? effectiveOpp.custom_questions : [];
                     const consumedKeys = new Set<string>();
                     const rows: Array<{ key: string; label: string; value: any; missing: boolean }> = [];
 
