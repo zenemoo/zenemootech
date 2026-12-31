@@ -46,6 +46,7 @@ import { SeoImage } from '../seo/components/SeoImage';
 import { Navbar } from './Navbar';
 import { toBrandedCdnUrl, toCloudinaryDirectUrl } from '../lib/cdnHelper';
 import { renderTextWithLinks } from '../utils/renderTextWithLinks';
+import { QuestionInfoTooltip } from './QuestionInfoTooltip';
 
 interface OpportunityDetailPageProps {
   opportunityId: string;
@@ -1449,9 +1450,12 @@ ${opportunity.payment_info ? `💰 Compensation: ${opportunity.payment_info}\n` 
 
                             return (
                               <div key={q.id} className="space-y-1.5 p-4 rounded-xl bg-slate-950/90 border border-white/15 shadow-inner min-w-0">
-                                <label className="block text-slate-200 mb-1 font-bold leading-snug break-words min-w-0">
-                                  {renderTextWithLinks(q.label)} {q.required && <span className="text-red-400">*</span>}
-                                </label>
+                                <div className="flex items-start justify-between gap-2.5 min-w-0 mb-1">
+                                  <label className="block text-slate-200 font-bold leading-snug break-words min-w-0">
+                                    {renderTextWithLinks(q.label)} {q.required && <span className="text-red-400">*</span>}
+                                  </label>
+                                  <QuestionInfoTooltip helperText={q.helper_text} />
+                                </div>
 
                                 {q.type === 'textarea' ? (
                                   <textarea
@@ -1553,11 +1557,6 @@ ${opportunity.payment_info ? `💰 Compensation: ${opportunity.payment_info}\n` 
                                     onChange={(e) => setCustomAnswers({ ...customAnswers, [q.label]: e.target.value })}
                                     className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-white/20 text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400 font-sans text-sm"
                                   />
-                                )}
-                                {Boolean(q.helper_text?.trim()) && (
-                                  <p className="text-[11px] text-slate-400 leading-relaxed break-words pt-0.5 font-sans">
-                                    {renderTextWithLinks(q.helper_text!.trim())}
-                                  </p>
                                 )}
                               </div>
                             );

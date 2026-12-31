@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { AdminSeoImageUploader } from './AdminSeoImageUploader';
+import { QuestionInfoTooltip } from './QuestionInfoTooltip';
 import {
   Briefcase,
   Sparkles,
@@ -1570,53 +1571,58 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
                         </div>
                       </div>
 
-                      {/* Optional Placeholder & Helper Guidance (Zero DB Migration — Stored in custom_questions JSON) */}
-                      {q.type !== 'yesno' && q.type !== 'checkbox' && (
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
-                          {q.type !== 'multiselect' && (
-                            <div className="sm:col-span-6 space-y-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <label className="text-[10px] font-mono text-slate-400 uppercase font-bold">
-                                  {q.type === 'select' ? 'Dropdown Default Text (Optional)' : 'Placeholder / Example (Optional)'}
-                                </label>
-                                {Boolean(q.placeholder?.trim()) && (
-                                  <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-[9px] font-mono font-bold text-cyan-300 uppercase">
-                                    Live in Form
-                                  </span>
-                                )}
-                              </div>
-                              <input
-                                type="text"
-                                value={q.placeholder || ''}
-                                onChange={(e) => handleUpdateQuestion(q.id, { placeholder: e.target.value })}
-                                placeholder={
-                                  q.type === 'select'
-                                    ? 'e.g. -- Select your language --'
-                                    : q.type === 'email'
-                                    ? 'e.g. name@gmail.com'
-                                    : q.type === 'phone'
-                                    ? 'e.g. +91 98XXXXXXXX'
-                                    : 'e.g. 123@upi'
-                                }
-                                className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/15 text-cyan-200 placeholder:text-slate-500 font-mono text-xs focus:outline-none focus:border-cyan-400"
-                              />
+                      {/* Optional Placeholder & Info Tooltip Guidance (Zero DB Migration — Stored in custom_questions JSON) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
+                        {!['yesno', 'checkbox', 'multiselect'].includes(q.type) && (
+                          <div className="sm:col-span-6 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <label className="text-[10px] font-mono text-slate-400 uppercase font-bold">
+                                {q.type === 'select' ? 'Dropdown Default Text (Optional)' : 'Placeholder / Example (Optional)'}
+                              </label>
+                              {Boolean(q.placeholder?.trim()) && (
+                                <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-[9px] font-mono font-bold text-cyan-300 uppercase">
+                                  Live in Form
+                                </span>
+                              )}
                             </div>
-                          )}
-
-                          <div className={`${q.type === 'multiselect' ? 'sm:col-span-12' : 'sm:col-span-6'} space-y-1`}>
-                            <label className="text-[10px] font-mono text-slate-400 uppercase font-bold">
-                              Helper Note Below Input (Optional)
-                            </label>
                             <input
                               type="text"
-                              value={q.helper_text || ''}
-                              onChange={(e) => handleUpdateQuestion(q.id, { helper_text: e.target.value })}
-                              placeholder="e.g. Enter active GPay / PhonePe / Paytm UPI ID"
-                              className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/15 text-slate-200 placeholder:text-slate-500 font-mono text-xs focus:outline-none focus:border-cyan-400"
+                              value={q.placeholder || ''}
+                              onChange={(e) => handleUpdateQuestion(q.id, { placeholder: e.target.value })}
+                              placeholder={
+                                q.type === 'select'
+                                  ? 'e.g. -- Select your language --'
+                                  : q.type === 'email'
+                                  ? 'e.g. name@gmail.com'
+                                  : q.type === 'phone'
+                                  ? 'e.g. +91 98XXXXXXXX'
+                                  : 'e.g. 123@upi'
+                              }
+                              className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/15 text-cyan-200 placeholder:text-slate-500 font-mono text-xs focus:outline-none focus:border-cyan-400"
                             />
                           </div>
+                        )}
+
+                        <div className={`${['yesno', 'checkbox', 'multiselect'].includes(q.type) ? 'sm:col-span-12' : 'sm:col-span-6'} space-y-1`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="text-[10px] font-mono text-slate-400 uppercase font-bold">
+                              Info Tooltip (i Icon, Optional)
+                            </label>
+                            {Boolean(q.helper_text?.trim()) && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[9px] font-mono font-bold text-emerald-300 uppercase">
+                                Shows on (i)
+                              </span>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={q.helper_text || ''}
+                            onChange={(e) => handleUpdateQuestion(q.id, { helper_text: e.target.value })}
+                            placeholder="e.g. Enter active GPay / PhonePe / Paytm UPI ID"
+                            className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/15 text-slate-200 placeholder:text-slate-500 font-mono text-xs focus:outline-none focus:border-cyan-400"
+                          />
                         </div>
-                      )}
+                      </div>
 
                       {/* DEDICATED OPTION BUILDER (For Dropdown & Multi Select) */}
                       {(q.type === 'select' || q.type === 'multiselect') && (
@@ -2528,9 +2534,12 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
                         ) : (
                           customQuestions.map((q, idx) => (
                             <div key={q.id} className="space-y-1 p-2 rounded-xl bg-white/[0.02] border border-white/5">
-                              <label className="text-[11px] font-semibold text-slate-200 block">
-                                {idx + 1}. {q.label || 'Untitled Question'} {q.required && <span className="text-red-400">*</span>}
-                              </label>
+                              <div className="flex items-start justify-between gap-2 min-w-0">
+                                <label className="text-[11px] font-semibold text-slate-200 block break-words min-w-0">
+                                  {idx + 1}. {q.label || 'Untitled Question'} {q.required && <span className="text-red-400">*</span>}
+                                </label>
+                                <QuestionInfoTooltip helperText={q.helper_text} />
+                              </div>
                               {q.type === 'textarea' ? (
                                 <textarea readOnly rows={2} placeholder={(q.placeholder || '').trim() || 'Candidate answer...'} className="w-full px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-slate-400" />
                               ) : q.type === 'select' ? (
@@ -2540,9 +2549,6 @@ export const EnterpriseOpportunityEditorModal: React.FC<EnterpriseOpportunityEdi
                                 </select>
                               ) : (
                                 <input type="text" readOnly placeholder={(q.placeholder || '').trim() || 'Enter answer...'} className="w-full px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-slate-400" />
-                              )}
-                              {Boolean(q.helper_text?.trim()) && (
-                                <p className="text-[10px] text-slate-400 leading-snug">{q.helper_text?.trim()}</p>
                               )}
                             </div>
                           ))

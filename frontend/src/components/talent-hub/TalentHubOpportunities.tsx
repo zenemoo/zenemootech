@@ -47,6 +47,7 @@ import { invalidateReferralSessionCache } from './TalentHubReferrals';
 import { getWorkGuideShareUrl } from '../WorkGuideRenderer';
 import { emitAdminToast } from '../../lib/adminToastBus';
 import { renderTextWithLinks } from '../../utils/renderTextWithLinks';
+import { QuestionInfoTooltip } from '../QuestionInfoTooltip';
 
 export const TalentHubOpportunities: React.FC = () => {
   const { talentProfile, token, opportunities, applications, isDataLoading, mutateApplications } = useTalentHubAuth();
@@ -1420,9 +1421,12 @@ export const TalentHubOpportunities: React.FC = () => {
                         if (isTextarea) {
                           return (
                             <div key={qLabel} className="space-y-1.5 min-w-0">
-                              <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
-                                {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
-                              </label>
+                              <div className="flex items-start justify-between gap-2.5 min-w-0">
+                                <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
+                                  {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
+                                </label>
+                                <QuestionInfoTooltip helperText={customHelperText} />
+                              </div>
                               <textarea
                                 rows={3}
                                 required={isRequired}
@@ -1431,11 +1435,6 @@ export const TalentHubOpportunities: React.FC = () => {
                                 placeholder={customPlaceholder || 'Your answer...'}
                                 className="w-full p-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 transition-colors font-sans"
                               />
-                              {customHelperText && (
-                                <p className="text-[11px] text-slate-400 leading-relaxed break-words font-sans">
-                                  {renderTextWithLinks(customHelperText)}
-                                </p>
-                              )}
                             </div>
                           );
                         }
@@ -1443,9 +1442,12 @@ export const TalentHubOpportunities: React.FC = () => {
                         if (isSelect) {
                           return (
                             <div key={qLabel} className="space-y-1.5 min-w-0">
-                              <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
-                                {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
-                              </label>
+                              <div className="flex items-start justify-between gap-2.5 min-w-0">
+                                <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
+                                  {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
+                                </label>
+                                <QuestionInfoTooltip helperText={customHelperText} />
+                              </div>
                               <select
                                 required={isRequired}
                                 value={currentVal}
@@ -1459,11 +1461,6 @@ export const TalentHubOpportunities: React.FC = () => {
                                   </option>
                                 ))}
                               </select>
-                              {customHelperText && (
-                                <p className="text-[11px] text-slate-400 leading-relaxed break-words font-sans">
-                                  {renderTextWithLinks(customHelperText)}
-                                </p>
-                              )}
                             </div>
                           );
                         }
@@ -1476,9 +1473,12 @@ export const TalentHubOpportunities: React.FC = () => {
                             : [];
                           return (
                             <div key={qLabel} className="space-y-1.5 min-w-0">
-                              <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
-                                {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
-                              </label>
+                              <div className="flex items-start justify-between gap-2.5 min-w-0">
+                                <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
+                                  {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
+                                </label>
+                                <QuestionInfoTooltip helperText={customHelperText} />
+                              </div>
                               <div className="space-y-2 p-3 rounded-2xl bg-white/[0.03] border border-white/10">
                                 {parsedOptions.map((opt: string, i: number) => {
                                   const isChecked = selectedArr.includes(opt);
@@ -1500,11 +1500,6 @@ export const TalentHubOpportunities: React.FC = () => {
                                   );
                                 })}
                               </div>
-                              {customHelperText && (
-                                <p className="text-[11px] text-slate-400 leading-relaxed break-words font-sans">
-                                  {renderTextWithLinks(customHelperText)}
-                                </p>
-                              )}
                             </div>
                           );
                         }
@@ -1512,9 +1507,12 @@ export const TalentHubOpportunities: React.FC = () => {
                         if (isYesNo) {
                           return (
                             <div key={qLabel} className="space-y-1.5 min-w-0">
-                              <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
-                                {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
-                              </label>
+                              <div className="flex items-start justify-between gap-2.5 min-w-0">
+                                <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
+                                  {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
+                                </label>
+                                <QuestionInfoTooltip helperText={customHelperText} />
+                              </div>
                               <div className="flex items-center gap-6 pt-1">
                                 <label className="flex items-center gap-2 cursor-pointer text-slate-200 text-xs font-sans">
                                   <input
@@ -1546,24 +1544,30 @@ export const TalentHubOpportunities: React.FC = () => {
                         if (isCheckbox) {
                           return (
                             <div key={qLabel} className="pt-1 min-w-0">
-                              <label className="flex items-start gap-2.5 text-slate-200 cursor-pointer text-xs font-sans break-words min-w-0">
-                                <input
-                                  type="checkbox"
-                                  checked={!!currentVal}
-                                  onChange={(e) => handleFieldChange(qLabel, e.target.checked)}
-                                  className="w-4 h-4 mt-0.5 shrink-0 rounded border-white/30 bg-black/40 text-cyan-500 focus:ring-0 cursor-pointer"
-                                />
-                                <span className="min-w-0 break-words">{renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}</span>
-                              </label>
+                              <div className="flex items-start justify-between gap-2.5 min-w-0">
+                                <label className="flex items-start gap-2.5 text-slate-200 cursor-pointer text-xs font-sans break-words min-w-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={!!currentVal}
+                                    onChange={(e) => handleFieldChange(qLabel, e.target.checked)}
+                                    className="w-4 h-4 mt-0.5 shrink-0 rounded border-white/30 bg-black/40 text-cyan-500 focus:ring-0 cursor-pointer"
+                                  />
+                                  <span className="min-w-0 break-words">{renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}</span>
+                                </label>
+                                <QuestionInfoTooltip helperText={customHelperText} />
+                              </div>
                             </div>
                           );
                         }
 
                         return (
                           <div key={qLabel} className="space-y-1.5 min-w-0">
-                            <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
-                              {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
-                            </label>
+                            <div className="flex items-start justify-between gap-2.5 min-w-0">
+                              <label className="text-xs font-medium text-slate-300 block break-words min-w-0">
+                                {renderTextWithLinks(q.label || qLabel)} {isRequired && <span className="text-rose-400">*</span>}
+                              </label>
+                              <QuestionInfoTooltip helperText={customHelperText} />
+                            </div>
                             <input
                               type={
                                 rawType === 'number' || rawType === 'numeric'
@@ -1582,11 +1586,6 @@ export const TalentHubOpportunities: React.FC = () => {
                               placeholder={customPlaceholder || 'Your answer...'}
                               className="w-full p-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 transition-colors font-sans"
                             />
-                            {customHelperText && (
-                              <p className="text-[11px] text-slate-400 leading-relaxed break-words font-sans">
-                                {renderTextWithLinks(customHelperText)}
-                              </p>
-                            )}
                           </div>
                         );
                       })

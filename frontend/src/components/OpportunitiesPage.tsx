@@ -29,6 +29,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { OpportunityProgram, getPublicOpportunities, parseQuestionOptions } from '../lib/opportunityStore';
 import { submitCandidateApplication, checkExistingApplication, CandidateApplication, extractAndStoreReferralCode, clearActiveReferralCode } from '../lib/opportunityApplicationStore';
 import { renderTextWithLinks } from '../utils/renderTextWithLinks';
+import { QuestionInfoTooltip } from './QuestionInfoTooltip';
 import { formatApplicationAnswer } from '../lib/formatApplicationAnswer';
 import { OpportunityStatusModal } from './OpportunityStatusModal';
 import { TurnstileWidget } from './TurnstileWidget';
@@ -817,9 +818,12 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
 
                             return (
                               <div key={q.id} className="space-y-1.5 p-4 rounded-xl bg-slate-950/90 border border-white/15 shadow-inner min-w-0">
-                                <label className="block text-slate-200 mb-1 font-bold leading-snug break-words min-w-0">
-                                  {renderTextWithLinks(q.label)} {q.required && <span className="text-red-400">*</span>}
-                                </label>
+                                <div className="flex items-start justify-between gap-2.5 min-w-0 mb-1">
+                                  <label className="block text-slate-200 font-bold leading-snug break-words min-w-0">
+                                    {renderTextWithLinks(q.label)} {q.required && <span className="text-red-400">*</span>}
+                                  </label>
+                                  <QuestionInfoTooltip helperText={q.helper_text} />
+                                </div>
 
                                 {q.type === 'textarea' ? (
                                   <textarea
@@ -921,11 +925,6 @@ export const OpportunitiesPage: React.FC<OpportunitiesPageProps> = ({ onBack, on
                                     onChange={(e) => setCustomAnswers({ ...customAnswers, [q.label]: e.target.value })}
                                     className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-white/20 text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400 font-sans text-sm"
                                   />
-                                )}
-                                {Boolean(q.helper_text?.trim()) && (
-                                  <p className="text-[11px] text-slate-400 leading-relaxed break-words pt-0.5 font-sans">
-                                    {renderTextWithLinks(q.helper_text!.trim())}
-                                  </p>
                                 )}
                               </div>
                             );
