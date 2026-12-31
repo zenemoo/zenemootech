@@ -5,6 +5,7 @@ import {
   checkDuplicateApplication,
   submitApplication,
   updateApplication,
+  updateApplicationAnswers,
   deleteApplication,
   resyncApplication,
   resyncOpportunityApplications,
@@ -32,6 +33,7 @@ router.post('/send-confirmation', sendConfirmationEmailEndpoint);
 router.get('/', verifyToken, requireRole(ASSIGNED_PROJECT_ROLES), getApplications);
 router.get('/:id', verifyToken, requireRole(ASSIGNED_PROJECT_ROLES), getApplicationById);
 router.put('/:id', verifyToken, requireRole(ASSIGNED_PROJECT_ROLES), updateApplication);
+router.patch('/:id/answers', verifyToken, requireRole(ASSIGNED_PROJECT_ROLES), updateApplicationAnswers);
 router.post('/:id/resend-acceptance', verifyToken, requireRole(ASSIGNED_PROJECT_ROLES), resendAcceptanceEmailEndpoint);
 
 // Administrative & Assigned Project Deletion and Sheet Resync

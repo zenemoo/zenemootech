@@ -138,6 +138,9 @@ const buildUpdatedStatusHistory = (existingHistory, actor, meta) => {
     action: meta.action,
     status: meta.status,
     note_updated: Boolean(meta.note_updated),
+    ...(Array.isArray(meta.edited_fields) && meta.edited_fields.length > 0
+      ? { edited_fields: meta.edited_fields }
+      : {}),
     at: new Date().toISOString(),
   });
 
@@ -1106,10 +1109,13 @@ export const resendAcceptanceEmailEndpoint = async (req, res) => {
 };
 
 // 5. UPDATE APPLICATION STATUS OR ADMIN NOTES WITH TRANSITION-BASED ACCEPTANCE EMAIL DISPATCH
+// Strictly whitelists status/admin_notes so personal identity fields remain immutable.
 export const updateApplication = async (req, res) => {
   try {
     const { id } = req.params;
-    const updates = { ...req.body, updated_at: new Date().toISOString() };
+    const updates = { updated_at: new Date().toISOString() };
+    if (req.body.status !== undefined) updates.status = req.body.status;
+    if (req.body.admin_notes !== undefined) updates.admin_notes = req.body.admin_notes;
 
     // Fetch existing application record before applying update to detect status transition
     const { data: existingData } = await supabase.from('opportunity_applications').select('*').eq('id', id);
@@ -1375,5 +1381,191 @@ export const getSheetsDiagnostics = async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+const normalizeAdminAnswerKey = (raw) =>
+  String(raw || '')
+    .trim()
+    .replace(/^[\s.\-•*]+/, '')
+    .replace(/^\d+[.)]\s*/, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+
+const answersValuesEqual = (a, b) => {
+  if (a === b) return true;
+  if (a === undefined || a === null) return b === undefined || b === null || String(b).trim() === '';
+  if (b === undefined || b === null) return String(a).trim() === '';
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return JSON.stringify(a || []) === JSON.stringify(b || []);
+  }
+  return String(a).trim() === String(b).trim();
+};
+
+// 9. AUTHORITY-ONLY ANSWER EDITING (ADMIN OR ASSIGNED TEAM/PROJECT STAFF)
+// Candidates cannot edit already-submitted answers; only authorized staff can fix mistakes
+// (e.g. mistyped UPI ID or wrong choice) while personal identity details remain strictly locked.
+export const updateApplicationAnswers = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const incomingAnswers = req.body?.answers;
+
+    if (!incomingAnswers || typeof incomingAnswers !== 'object' || Array.isArray(incomingAnswers)) {
+      return res.status(400).json({ error: 'Invalid answers payload.' });
+    }
+
+    const { data: existingData, error: fetchError } = await supabase
+      .from('opportunity_applications')
+      .select('*')
+      .eq('id', id)
+      .limit(1);
+
+    if (fetchError) {
+      return res.status(500).json({ error: fetchError.message });
+    }
+
+    const existingRecord = existingData && existingData.length > 0 ? existingData[0] : null;
+    if (!existingRecord) {
+      return res.status(404).json({ error: 'Application record not found.' });
+    }
+
+    if (!isAdminRole(req.user?.role)) {
+      const allowed = await isUserAssignedToOpportunity(req.user, existingRecord.opportunity_id);
+      if (!allowed) {
+        return res.status(403).json({ error: '403 Access Denied: You are not assigned to manage this project.' });
+      }
+    }
+
+    // Load opportunity custom_questions so edited keys resolve to canonical labels
+    let customQuestions = [];
+    if (existingRecord.opportunity_id) {
+      const { data: oppRow } = await supabase
+        .from('opportunities')
+        .select('custom_questions')
+        .eq('id', existingRecord.opportunity_id)
+        .maybeSingle();
+      if (Array.isArray(oppRow?.custom_questions)) {
+        customQuestions = oppRow.custom_questions;
+      }
+    }
+
+    const mergedAnswers = { ...(existingRecord.answers || {}) };
+    const editedFields = [];
+
+    for (const [rawKey, rawVal] of Object.entries(incomingAnswers)) {
+      const cleanKey = String(rawKey || '').trim();
+      if (!cleanKey) continue;
+
+      // Resolve canonical label if question exists in custom_questions
+      let targetKey = cleanKey;
+      const matchedQ = customQuestions.find(
+        (q) =>
+          q &&
+          (q.id === cleanKey ||
+            q.key === cleanKey ||
+            (q.label && q.label.trim() === cleanKey) ||
+            (q.label && normalizeAdminAnswerKey(q.label) === normalizeAdminAnswerKey(cleanKey)))
+      );
+      if (matchedQ && matchedQ.label && String(matchedQ.label).trim()) {
+        targetKey = String(matchedQ.label).trim();
+      }
+
+      // Find any pre-existing key in mergedAnswers matching targetKey (exact, id/key, or normalized)
+      const normTarget = normalizeAdminAnswerKey(targetKey);
+      const duplicateKeys = Object.keys(mergedAnswers).filter((existingK) => {
+        if (existingK === targetKey) return true;
+        if (matchedQ && (existingK === matchedQ.id || existingK === matchedQ.key)) return true;
+        return normTarget && normalizeAdminAnswerKey(existingK) === normTarget;
+      });
+
+      const previousVal =
+        duplicateKeys.length > 0 ? mergedAnswers[duplicateKeys[0]] : mergedAnswers[targetKey];
+
+      let normalizedVal = rawVal;
+      if (typeof rawVal === 'string') {
+        normalizedVal = rawVal.trim();
+      } else if (Array.isArray(rawVal)) {
+        normalizedVal = rawVal.map((item) => String(item).trim()).filter(Boolean);
+      }
+
+      if (!answersValuesEqual(previousVal, normalizedVal)) {
+        editedFields.push(targetKey);
+      }
+
+      // Remove stale alias keys so JSONB stays deduplicated under targetKey
+      for (const oldKey of duplicateKeys) {
+        if (oldKey !== targetKey) {
+          delete mergedAnswers[oldKey];
+        }
+      }
+      mergedAnswers[targetKey] = normalizedVal;
+    }
+
+    if (editedFields.length === 0) {
+      return res.json({
+        status: 'success',
+        unchanged: true,
+        changedFields: [],
+        data: existingRecord,
+        message: 'No answer changes detected.',
+      });
+    }
+
+    const actor = await resolveActorSummary(req.user);
+    const updatedHistory = buildUpdatedStatusHistory(existingRecord.status_history, actor, {
+      action: 'answers_edited',
+      status: (existingRecord.status || 'pending').toLowerCase(),
+      note_updated: false,
+      edited_fields: editedFields.slice(0, 8),
+    });
+
+    const updates = {
+      answers: mergedAnswers,
+      updated_at: new Date().toISOString(),
+      status_history: updatedHistory,
+    };
+
+    let { data, error } = await supabase
+      .from('opportunity_applications')
+      .update(updates)
+      .eq('id', id)
+      .select();
+
+    if (
+      error &&
+      updates.status_history !== undefined &&
+      String(error.message || '').toLowerCase().includes('status_history')
+    ) {
+      const retryUpdates = { answers: mergedAnswers, updated_at: updates.updated_at };
+      const retryRes = await supabase
+        .from('opportunity_applications')
+        .update(retryUpdates)
+        .eq('id', id)
+        .select();
+      data = retryRes.data;
+      error = retryRes.error;
+    }
+
+    if (error) {
+      return res.status(500).json({ error: error.message });
+    }
+
+    const updatedRecord = (data && data[0]) || { ...existingRecord, ...updates };
+
+    // Sync corrected answers to Google Sheets row asynchronously (in-place by Applicant ID)
+    syncApplicationToGoogleSheet(updatedRecord).catch((err) => {
+      console.warn('[Google Sheets Authority Answer Edit Sync Note]:', err.message);
+    });
+
+    return res.json({
+      status: 'success',
+      unchanged: false,
+      changedFields: editedFields,
+      data: updatedRecord,
+      message: 'Applicant answers updated and synced.',
+    });
+  } catch (err) {
+    console.error('updateApplicationAnswers controller exception:', err.message);
+    return res.status(500).json({ error: err.message });
   }
 };

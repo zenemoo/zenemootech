@@ -6,9 +6,10 @@ export interface ApplicationStatusHistoryEntry {
   name: string;
   email?: string;
   role?: string;
-  action?: 'status' | 'notes' | 'status_and_notes' | string;
+  action?: 'status' | 'notes' | 'status_and_notes' | 'answers_edited' | string;
   status?: string;
   note_updated?: boolean;
+  edited_fields?: string[];
   at?: string;
 }
 
@@ -408,6 +409,38 @@ export const updateCandidateApplicationStatus = async (
 
   // Fetch live applications scoped to the opportunity when provided (avoids global 1,000-row cap & cuts egress)
   return await getStoredCandidateApplications(opportunityId, Boolean(opportunityId));
+};
+
+// Authority-only answer update (updates answers JSONB in-place & local cache with zero extra refetch)
+export const updateCandidateApplicationAnswers = async (
+  id: string,
+  answers: Record<string, any>
+): Promise<{
+  record: CandidateApplication | null;
+  changedFields: string[];
+  unchanged?: boolean;
+  message?: string;
+}> => {
+  const res = await opportunityApplicationApi.updateAnswers(id, answers);
+  const updatedRecord = (res.data?.data || null) as CandidateApplication | null;
+  const changedFields = Array.isArray(res.data?.changedFields) ? (res.data.changedFields as string[]) : [];
+  const unchanged = Boolean(res.data?.unchanged);
+
+  if (updatedRecord) {
+    let localList = getLocalApplications();
+    const exists = localList.some((app) => app.id === id);
+    localList = exists
+      ? localList.map((app) => (app.id === id ? { ...app, ...updatedRecord } : app))
+      : [updatedRecord, ...localList];
+    saveLocalApplications(localList);
+  }
+
+  return {
+    record: updatedRecord,
+    changedFields,
+    unchanged,
+    message: res.data?.message,
+  };
 };
 
 // Delete application via Backend API

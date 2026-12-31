@@ -22,13 +22,16 @@ import {
   ChevronRight,
   AlertCircle,
   Calendar,
-  RotateCcw
+  RotateCcw,
+  Lock,
+  Save
 } from 'lucide-react';
 import {
   CandidateApplication,
   getStoredCandidateApplications,
   getSingleCandidateApplicationById,
   updateCandidateApplicationStatus,
+  updateCandidateApplicationAnswers,
   deleteCandidateApplication,
   resyncSingleCandidateApplication,
   resyncOpportunityApplicationsBulk,
@@ -37,6 +40,13 @@ import {
 import { OpportunityProgram } from '../lib/opportunityStore';
 import { ExportButton } from './ExportButton';
 import { formatApplicationAnswer } from '../lib/formatApplicationAnswer';
+import {
+  findAnswerForQuestion,
+  normalizeQuestionKey,
+  isAnswerPresent,
+} from '../utils/applicationQuestionsHelper';
+import { QuestionInfoTooltip } from './QuestionInfoTooltip';
+import { renderTextWithLinks } from '../utils/renderTextWithLinks';
 
 export interface CandidateApplicationsModalProps {
   isOpen: boolean;
@@ -533,6 +543,9 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
   const [scopedOppApps, setScopedOppApps] = useState<CandidateApplication[] | null>(null);
   const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
   const [viewDetailApp, setViewDetailApp] = useState<CandidateApplication | null>(null);
+  const [isEditingAnswers, setIsEditingAnswers] = useState(false);
+  const [editedAnswersDraft, setEditedAnswersDraft] = useState<Record<string, any>>({});
+  const [isSavingAnswers, setIsSavingAnswers] = useState(false);
   const [editNotesApp, setEditNotesApp] = useState<CandidateApplication | null>(null);
   const [adminNoteText, setAdminNoteText] = useState('');
 
@@ -775,6 +788,8 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
   }, [showToast]);
 
   const handleView = useCallback(async (app: CandidateApplication) => {
+    setIsEditingAnswers(false);
+    setEditedAnswersDraft({});
     setViewDetailApp(app);
     try {
       setLoadingDetailId(app.id);
@@ -787,6 +802,111 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
       setLoadingDetailId(null);
     }
   }, []);
+
+  const handleStartEditAnswers = useCallback(() => {
+    if (!viewDetailApp) return;
+    const rawAnswers = viewDetailApp.answers || {};
+    const draft: Record<string, any> = {};
+    const consumedKeys = new Set<string>();
+    const questions = Array.isArray(selectedOpp?.custom_questions) ? selectedOpp.custom_questions : [];
+
+    questions.forEach((q: any, idx: number) => {
+      if (!q) return;
+      const qLabel = (q.label && String(q.label).trim()) || q.id || q.key || `Question #${idx + 1}`;
+      const match = findAnswerForQuestion(rawAnswers, q, idx);
+      if (match.matchedKey) {
+        consumedKeys.add(match.matchedKey);
+      }
+      const normTarget = normalizeQuestionKey(qLabel);
+      if (normTarget) {
+        Object.keys(rawAnswers).forEach((k) => {
+          if (normalizeQuestionKey(k) === normTarget) consumedKeys.add(k);
+        });
+      }
+
+      const rawType = String(q.type || 'text').toLowerCase().trim();
+      const isMultiselect = ['multiselect', 'multi_select', 'multiple_choice', 'multiple-choice', 'checkboxes'].includes(rawType);
+      const isCheckbox = rawType === 'checkbox';
+
+      if (isMultiselect) {
+        if (Array.isArray(match.value)) {
+          draft[qLabel] = match.value.map((v: any) => String(v));
+        } else if (typeof match.value === 'string' && match.value.trim()) {
+          try {
+            const parsed = JSON.parse(match.value);
+            draft[qLabel] = Array.isArray(parsed)
+              ? parsed.map((v: any) => String(v))
+              : match.value.split(',').map((s) => s.trim()).filter(Boolean);
+          } catch {
+            draft[qLabel] = match.value.split(',').map((s) => s.trim()).filter(Boolean);
+          }
+        } else {
+          draft[qLabel] = [];
+        }
+      } else if (isCheckbox) {
+        draft[qLabel] = Boolean(
+          match.value === true ||
+          String(match.value || '').toLowerCase() === 'true' ||
+          String(match.value || '').toLowerCase() === 'yes'
+        );
+      } else {
+        draft[qLabel] = match.value !== undefined && match.value !== null ? String(match.value) : '';
+      }
+    });
+
+    // Preserve any legacy answer keys not present in current custom_questions
+    Object.entries(rawAnswers).forEach(([k, v]) => {
+      if (!consumedKeys.has(k)) {
+        draft[k] = v !== undefined && v !== null ? (typeof v === 'object' ? JSON.stringify(v) : String(v)) : '';
+      }
+    });
+
+    setEditedAnswersDraft(draft);
+    setIsEditingAnswers(true);
+  }, [viewDetailApp, selectedOpp]);
+
+  const handleSaveEditedAnswers = useCallback(async () => {
+    if (!viewDetailApp || isSavingAnswers) return;
+    try {
+      setIsSavingAnswers(true);
+      const res = await updateCandidateApplicationAnswers(viewDetailApp.id, editedAnswersDraft);
+
+      if (res.unchanged) {
+        showToast('No answer changes were made.', 'info');
+        setIsEditingAnswers(false);
+        return;
+      }
+
+      const updatedRecord: CandidateApplication = res.record || {
+        ...viewDetailApp,
+        answers: { ...(viewDetailApp.answers || {}), ...editedAnswersDraft },
+        updated_at: new Date().toISOString(),
+      };
+
+      setViewDetailApp(updatedRecord);
+      setIsEditingAnswers(false);
+
+      if (selectedOpp) {
+        const currentScoped = (scopedOppApps !== null ? scopedOppApps : allCandidateApps || []).filter(
+          (a) => a.opportunity_id === selectedOpp.id
+        );
+        const nextScoped = currentScoped.map((a) => (a.id === updatedRecord.id ? { ...a, ...updatedRecord } : a));
+        applyScopedUpdate(selectedOpp.id, nextScoped);
+      } else {
+        const nextAll = (allCandidateApps || []).map((a) => (a.id === updatedRecord.id ? { ...a, ...updatedRecord } : a));
+        onUpdateApps(nextAll);
+      }
+
+      showToast(
+        `Updated ${res.changedFields.length || 1} answer(s) for ${viewDetailApp.applicant_name} & synced to Google Sheets.`,
+        'success'
+      );
+    } catch (err: any) {
+      showToast(err?.response?.data?.error || err?.message || 'Failed to update answers.', 'error');
+    } finally {
+      setIsSavingAnswers(false);
+    }
+  }, [viewDetailApp, isSavingAnswers, editedAnswersDraft, selectedOpp, scopedOppApps, allCandidateApps, applyScopedUpdate, onUpdateApps, showToast]);
 
   const handleEditNotes = useCallback((app: CandidateApplication) => {
     setEditNotesApp(app);
@@ -1478,7 +1598,10 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
               </div>
               <button
                 type="button"
-                onClick={() => setViewDetailApp(null)}
+                onClick={() => {
+                  setIsEditingAnswers(false);
+                  setViewDetailApp(null);
+                }}
                 className="p-2 rounded-xl text-slate-400 hover:text-white bg-white/5 cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -1535,7 +1658,9 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {viewDetailApp.status_history.slice(-2).map((entry, idx, arr) => {
                       const actionText =
-                        entry.action === 'notes'
+                        entry.action === 'answers_edited'
+                          ? 'Answers edited'
+                          : entry.action === 'notes'
                           ? 'Notes edited'
                           : entry.action === 'status_and_notes'
                           ? `${(entry.status || '').toUpperCase()} + Notes`
@@ -1543,11 +1668,15 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
                       const timeText = entry.at
                         ? new Date(entry.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })
                         : '';
+                      const fieldsHint =
+                        Array.isArray(entry.edited_fields) && entry.edited_fields.length > 0
+                          ? ` • Edited: ${entry.edited_fields.join(', ')}`
+                          : '';
                       return (
                         <React.Fragment key={`${entry.email || entry.name}_${idx}`}>
                           <span
                             className="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-200 border border-purple-500/30 font-semibold text-[11px] flex items-center gap-1.5"
-                            title={`${entry.name}${entry.email ? ` (${entry.email})` : ''} • ${actionText}${timeText ? ` • ${timeText}` : ''}`}
+                            title={`${entry.name}${entry.email ? ` (${entry.email})` : ''} • ${actionText}${fieldsHint}${timeText ? ` • ${timeText}` : ''}`}
                           >
                             <span>{entry.name}</span>
                             <span className="text-[10px] text-purple-300/80 font-normal">
@@ -1571,32 +1700,265 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
 
             {/* Custom Form Answers */}
             <div className="space-y-3">
-              <h4 className="text-sm font-bold font-mono text-cyan-300 flex items-center gap-2">
-                <FileText className="w-4 h-4" /> Custom Form Answers
-              </h4>
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                {Object.entries(viewDetailApp.answers || {}).length === 0 ? (
-                  <p className="text-xs font-mono text-slate-500 italic">No custom form responses recorded.</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-bold font-mono text-cyan-300 flex items-center gap-2">
+                  <FileText className="w-4 h-4" /> Custom Form Answers
+                </h4>
+                {!isEditingAnswers ? (
+                  <button
+                    type="button"
+                    onClick={handleStartEditAnswers}
+                    disabled={loadingDetailId === viewDetailApp.id}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-200 text-xs font-mono font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                    title="Authority edit: fix wrong applicant answers (personal details remain locked)"
+                  >
+                    <Edit className="w-3.5 h-3.5" />
+                    <span>Edit Answers</span>
+                  </button>
                 ) : (
-                  Object.entries(viewDetailApp.answers || {}).map(([key, val]) => {
-                    let displayKey = key;
-                    if (selectedOpp?.custom_questions && Array.isArray(selectedOpp.custom_questions)) {
-                      const matched = selectedOpp.custom_questions.find(
-                        (cq: any) => cq && (cq.id === key || cq.key === key)
-                      );
-                      if (matched && matched.label) displayKey = matched.label.trim();
-                    }
-                    return (
-                      <div key={key} className="bg-white/[0.03] p-3 rounded-xl border border-white/10 space-y-1">
-                        <div className="text-xs font-mono text-slate-400 font-bold">{displayKey}</div>
-                        <div className="text-xs font-sans text-emerald-300 font-medium whitespace-pre-wrap">
-                          {formatApplicationAnswer(val)}
-                        </div>
-                      </div>
-                    );
-                  })
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingAnswers(false)}
+                      disabled={isSavingAnswers}
+                      className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-mono border border-white/10 cursor-pointer disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveEditedAnswers}
+                      disabled={isSavingAnswers}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-bold shadow-lg shadow-emerald-500/20 cursor-pointer disabled:opacity-50"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{isSavingAnswers ? 'Saving...' : 'Save Answers'}</span>
+                    </button>
+                  </div>
                 )}
               </div>
+
+              {isEditingAnswers ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] font-mono text-amber-200">
+                    <Lock className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                    <span>Authority Edit Mode: Personal identity details above are locked. Saved edits are audited and synced to Google Sheets.</span>
+                  </div>
+
+                  <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                    {(() => {
+                      const questions = Array.isArray(selectedOpp?.custom_questions) ? selectedOpp.custom_questions : [];
+                      const consumedKeys = new Set<string>();
+                      const renderedItems: React.ReactNode[] = [];
+
+                      questions.forEach((q: any, idx: number) => {
+                        if (!q) return;
+                        const qLabel = (q.label && String(q.label).trim()) || q.id || q.key || `Question #${idx + 1}`;
+                        consumedKeys.add(qLabel);
+                        if (q.id) consumedKeys.add(String(q.id));
+                        if (q.key) consumedKeys.add(String(q.key));
+                        const normTarget = normalizeQuestionKey(qLabel);
+                        Object.keys(editedAnswersDraft).forEach((dk) => {
+                          if (normalizeQuestionKey(dk) === normTarget) consumedKeys.add(dk);
+                        });
+
+                        const currentVal = editedAnswersDraft[qLabel] ?? '';
+                        const rawType = String(q.type || 'text').toLowerCase().trim();
+                        const parsedOptions: string[] = Array.isArray(q.options)
+                          ? q.options.map((o: any) => String(o).trim()).filter(Boolean)
+                          : typeof q.options === 'string' && q.options.trim()
+                          ? q.options.split(',').map((o: string) => o.trim()).filter(Boolean)
+                          : [];
+
+                        const isTextarea = rawType === 'textarea' || rawType === 'longtext' || rawType === 'paragraph';
+                        const isMultiselect = ['multiselect', 'multi_select', 'multiple_choice', 'multiple-choice', 'checkboxes'].includes(rawType);
+                        const isYesNo = ['yesno', 'yes_no', 'boolean'].includes(rawType);
+                        const isCheckbox = rawType === 'checkbox';
+                        const isSelect =
+                          ['select', 'single_choice', 'single-choice', 'choice', 'dropdown', 'radio'].includes(rawType) ||
+                          (!isTextarea && !isMultiselect && !isYesNo && !isCheckbox && parsedOptions.length > 0);
+
+                        const customPlaceholder = (q.placeholder || '').trim();
+                        const customHelperText = (q.helper_text || '').trim();
+
+                        const updateDraftField = (val: any) =>
+                          setEditedAnswersDraft((prev) => ({ ...prev, [qLabel]: val }));
+
+                        renderedItems.push(
+                          <div key={`edit_q_${idx}_${qLabel}`} className="bg-white/[0.04] p-3 rounded-xl border border-amber-500/20 space-y-2">
+                            <div className="flex items-start justify-between gap-2 min-w-0">
+                              <label className="text-xs font-mono text-slate-300 font-bold break-words min-w-0">
+                                {renderTextWithLinks(qLabel)}
+                              </label>
+                              <QuestionInfoTooltip helperText={customHelperText} />
+                            </div>
+
+                            {isCheckbox ? (
+                              <label className="flex items-center gap-2 text-xs font-sans text-slate-200 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(currentVal)}
+                                  onChange={(e) => updateDraftField(e.target.checked)}
+                                  className="w-4 h-4 rounded border-white/30 bg-black/40 text-cyan-500 focus:ring-0 cursor-pointer"
+                                />
+                                <span>{currentVal ? 'Checked (Yes)' : 'Unchecked (No)'}</span>
+                              </label>
+                            ) : isYesNo ? (
+                              <select
+                                value={String(currentVal)}
+                                onChange={(e) => updateDraftField(e.target.value)}
+                                className="w-full p-2.5 rounded-xl bg-[#080d19] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-500 font-sans"
+                              >
+                                <option value="">Select...</option>
+                                <option value="Yes">Yes</option>
+                                <option value="No">No</option>
+                                {currentVal && currentVal !== 'Yes' && currentVal !== 'No' && (
+                                  <option value={String(currentVal)}>{String(currentVal)}</option>
+                                )}
+                              </select>
+                            ) : isSelect ? (
+                              <select
+                                value={String(currentVal)}
+                                onChange={(e) => updateDraftField(e.target.value)}
+                                className="w-full p-2.5 rounded-xl bg-[#080d19] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-500 font-sans"
+                              >
+                                <option value="">{customPlaceholder || 'Select an option...'}</option>
+                                {parsedOptions.map((opt, optIdx) => (
+                                  <option key={optIdx} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                                {currentVal && !parsedOptions.includes(String(currentVal)) && (
+                                  <option value={String(currentVal)}>{String(currentVal)}</option>
+                                )}
+                              </select>
+                            ) : isMultiselect ? (
+                              <div className="space-y-1.5 p-2.5 rounded-xl bg-black/40 border border-white/10">
+                                {parsedOptions.map((opt, optIdx) => {
+                                  const arr: string[] = Array.isArray(currentVal) ? currentVal : [];
+                                  const checked = arr.includes(opt);
+                                  return (
+                                    <label key={optIdx} className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={(e) =>
+                                          updateDraftField(e.target.checked ? [...arr, opt] : arr.filter((x) => x !== opt))
+                                        }
+                                        className="w-4 h-4 rounded border-white/30 bg-black/40 text-cyan-500 focus:ring-0 cursor-pointer"
+                                      />
+                                      <span>{opt}</span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            ) : isTextarea ? (
+                              <textarea
+                                rows={3}
+                                value={String(currentVal)}
+                                onChange={(e) => updateDraftField(e.target.value)}
+                                placeholder={customPlaceholder || 'Enter answer...'}
+                                className="w-full p-2.5 rounded-xl bg-black/40 border border-white/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 font-sans"
+                              />
+                            ) : (
+                              <input
+                                type="text"
+                                value={String(currentVal)}
+                                onChange={(e) => updateDraftField(e.target.value)}
+                                placeholder={customPlaceholder || 'Enter answer...'}
+                                className="w-full p-2.5 rounded-xl bg-black/40 border border-white/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 font-sans"
+                              />
+                            )}
+                          </div>
+                        );
+                      });
+
+                      // Legacy extra keys not currently in selectedOpp.custom_questions
+                      Object.entries(editedAnswersDraft).forEach(([k, val]) => {
+                        if (consumedKeys.has(k)) return;
+                        renderedItems.push(
+                          <div key={`edit_legacy_${k}`} className="bg-white/[0.04] p-3 rounded-xl border border-amber-500/20 space-y-2">
+                            <label className="text-xs font-mono text-slate-300 font-bold block break-words">
+                              {renderTextWithLinks(k)}
+                            </label>
+                            <input
+                              type="text"
+                              value={typeof val === 'object' ? JSON.stringify(val) : String(val ?? '')}
+                              onChange={(e) =>
+                                setEditedAnswersDraft((prev) => ({ ...prev, [k]: e.target.value }))
+                              }
+                              className="w-full p-2.5 rounded-xl bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-500 font-sans"
+                            />
+                          </div>
+                        );
+                      });
+
+                      if (renderedItems.length === 0) {
+                        return (
+                          <p className="text-xs font-mono text-slate-500 italic">
+                            No questions configured for this opportunity.
+                          </p>
+                        );
+                      }
+
+                      return renderedItems;
+                    })()}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {(() => {
+                    const rawAnswers = viewDetailApp.answers || {};
+                    const questions = Array.isArray(selectedOpp?.custom_questions) ? selectedOpp.custom_questions : [];
+                    const consumedKeys = new Set<string>();
+                    const rows: Array<{ key: string; label: string; value: any; missing: boolean }> = [];
+
+                    questions.forEach((q: any, idx: number) => {
+                      if (!q) return;
+                      const label = (q.label && String(q.label).trim()) || q.id || q.key || `Question #${idx + 1}`;
+                      const match = findAnswerForQuestion(rawAnswers, q, idx);
+                      if (match.matchedKey) consumedKeys.add(match.matchedKey);
+                      const normTarget = normalizeQuestionKey(label);
+                      if (normTarget) {
+                        Object.keys(rawAnswers).forEach((k) => {
+                          if (normalizeQuestionKey(k) === normTarget) consumedKeys.add(k);
+                        });
+                      }
+                      const hasVal = isAnswerPresent(match.value);
+                      rows.push({
+                        key: `q_${idx}_${label}`,
+                        label,
+                        value: match.value,
+                        missing: !hasVal,
+                      });
+                    });
+
+                    Object.entries(rawAnswers).forEach(([k, val]) => {
+                      if (!consumedKeys.has(k)) {
+                        rows.push({
+                          key: `extra_${k}`,
+                          label: k,
+                          value: val,
+                          missing: !isAnswerPresent(val),
+                        });
+                      }
+                    });
+
+                    if (rows.length === 0) {
+                      return <p className="text-xs font-mono text-slate-500 italic">No custom form responses recorded.</p>;
+                    }
+
+                    return rows.map((row) => (
+                      <div key={row.key} className="bg-white/[0.03] p-3 rounded-xl border border-white/10 space-y-1">
+                        <div className="text-xs font-mono text-slate-400 font-bold break-words">{renderTextWithLinks(row.label)}</div>
+                        <div className={`text-xs font-sans font-medium whitespace-pre-wrap break-words ${row.missing ? 'text-amber-300/80 italic' : 'text-emerald-300'}`}>
+                          {row.missing ? 'Not Answered (Added Later)' : formatApplicationAnswer(row.value)}
+                        </div>
+                      </div>
+                    ));
+                  })()}
+                </div>
+              )}
             </div>
 
             {/* Admin Notes */}
@@ -1610,7 +1972,10 @@ export const CandidateApplicationsModal: React.FC<CandidateApplicationsModalProp
             <div className="flex justify-end pt-2 border-t border-white/10">
               <button
                 type="button"
-                onClick={() => setViewDetailApp(null)}
+                onClick={() => {
+                  setIsEditingAnswers(false);
+                  setViewDetailApp(null);
+                }}
                 className="px-6 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white font-bold text-xs font-mono cursor-pointer"
               >
                 Close

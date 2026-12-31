@@ -244,6 +244,8 @@ export const opportunityApplicationApi = {
   sendConfirmation: (data: any) => api.post('/opportunity-applications/send-confirmation', data),
   resendAcceptance: (id: string) => api.post(`/opportunity-applications/${id}/resend-acceptance`),
   update: (id: string, data: any) => api.put(`/opportunity-applications/${id}`, data),
+  updateAnswers: (id: string, answers: Record<string, any>) =>
+    api.patch(`/opportunity-applications/${id}/answers`, { answers }),
   delete: (id: string) => api.delete(`/opportunity-applications/${id}`),
   resyncSingle: (id: string) => api.post(`/opportunity-applications/${id}/resync`),
   resyncAll: (opportunityId: string) => api.post(`/opportunity-applications/opportunity/${opportunityId}/resync-all`, {}, { timeout: 120000 }),
