@@ -97,7 +97,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAiDrawer
             <span className="text-[10px] font-mono tracking-tight">Home</span>
           </button>
 
-          {/* 2. Talent Registration */}
+          {/* 2. Register (/talent-registration) */}
           <button
             onClick={() =>
               handleNavClick('talent', () => {
@@ -109,13 +109,13 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAiDrawer
                 ? 'text-cyan-400 font-bold scale-105'
                 : 'text-slate-400 hover:text-cyan-300'
             }`}
-            aria-label="Talent Registration"
+            aria-label="Register"
           >
             <UserPlus className={`w-5 h-5 transition-all group-hover:scale-110 ${activeTab === 'talent' ? 'drop-shadow-[0_0_8px_rgba(34,211,238,0.6)]' : 'group-hover:drop-shadow-[0_0_6px_rgba(34,211,238,0.4)]'}`} />
-            <span className="text-[10px] font-mono tracking-tight">Talent</span>
+            <span className="text-[10px] font-mono tracking-tight">Register</span>
           </button>
 
-          {/* 3. AI Solutions */}
+          {/* 3. Zenemoo AI */}
           <button
             onClick={() =>
               handleNavClick('ai', () => {
@@ -131,13 +131,13 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenAiDrawer
                 ? 'text-cyan-400 font-bold scale-105'
                 : 'text-slate-400 hover:text-cyan-300'
             }`}
-            aria-label="AI Solutions"
+            aria-label="Zenemoo AI"
           >
             <div className="relative">
               <Sparkles className={`w-5 h-5 transition-all group-hover:scale-110 ${activeTab === 'ai' ? 'text-cyan-300 drop-shadow-[0_0_8px_rgba(34,211,238,0.8)]' : 'text-purple-400 group-hover:drop-shadow-[0_0_6px_rgba(168,85,247,0.6)]'}`} />
               <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
             </div>
-            <span className="text-[10px] font-mono tracking-tight">AI Solutions</span>
+            <span className="text-[10px] font-mono tracking-tight">Zenemoo AI</span>
           </button>
 
           {/* 4. Contact */}
