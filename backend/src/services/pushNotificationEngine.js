@@ -251,10 +251,22 @@ export const sendZenemooNotification = async ({
   });
 
   const inactiveSubIds = [];
+  const sentWebEndpoints = new Set();
+  const sentAndroidTokens = new Set();
 
-  for (const sub of activeSubscriptions) {
+  // Sort subscriptions so canonical app_type entries ('zenemoo' / 'zenemoo_admin') win before stale duplicates
+  const sortedSubs = [...activeSubscriptions].sort((a, b) => {
+    const score = (s) => (s.app_type === 'zenemoo' || s.app_type === 'zenemoo_admin' || s.app_type === 'website' ? 0 : 1);
+    return score(a) - score(b);
+  });
+
+  for (const sub of sortedSubs) {
     try {
       if (sub.platform === 'web' && sub.subscription && sub.subscription.endpoint) {
+        if (sentWebEndpoints.has(sub.subscription.endpoint)) {
+          continue;
+        }
+        sentWebEndpoints.add(sub.subscription.endpoint);
         // Web Push Delivery
         try {
           const endpointHost = new URL(sub.subscription.endpoint).hostname;
@@ -275,12 +287,19 @@ export const sendZenemooNotification = async ({
           }
         }
       } else if (sub.platform === 'android' && sub.token) {
+        if (sentAndroidTokens.has(sub.token)) {
+          continue;
+        }
+        sentAndroidTokens.add(sub.token);
         // Android FCM HTTP v1 Delivery via Firebase Admin SDK
         if (firebaseMessaging) {
           try {
-            const isTeamHrApp = sub.app_type === 'team_hr' || sub.app_type === 'team_portal' || sub.app_type === 'hr_portal' || sub.user_role === 'team_member' || sub.user_role === 'hr';
+            const isTeamHrApp =
+              sub.app_type === 'team_hr' ||
+              sub.app_type === 'team_portal' ||
+              sub.app_type === 'hr_portal';
             const channelId = isTeamHrApp ? 'zenemoo_team_hr_notifications' : 'zenemoo_user_notifications';
-            const icon = isTeamHrApp ? 'ic_notification_team' : 'ic_notification';
+            const icon = 'ic_notification';
             const color = isTeamHrApp ? '#06B6D4' : '#6366F1';
 
             await firebaseMessaging.send({

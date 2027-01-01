@@ -60,7 +60,7 @@
         <!-- FCM Default Notification Small Icon -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@drawable/ic_notification_team" />
+            android:resource="@drawable/ic_notification" />
 
         <!-- FCM Default Notification Accent Color -->
         <meta-data

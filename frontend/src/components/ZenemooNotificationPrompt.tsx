@@ -17,14 +17,17 @@ export const ZenemooNotificationPrompt: React.FC = () => {
   const [isRegistering, setIsRegistering] = useState(false);
   const [showSettingsOption, setShowSettingsOption] = useState(false);
 
-  const isTeamPortal = typeof window !== 'undefined' && (
-    window.location.pathname.includes('/team') ||
-    window.location.pathname.includes('/hr') ||
-    Capacitor.isNativePlatform()
-  );
+  const resolvedAppType = (() => {
+    if (typeof window !== 'undefined') {
+      const path = window.location.pathname.toLowerCase();
+      if (path.includes('/team') || path.includes('/hr')) return 'team_hr';
+      if (path.includes('/portal')) return 'zenemoo_admin';
+    }
+    return 'zenemoo';
+  })();
 
   useEffect(() => {
-    const appType = isTeamPortal ? 'team_hr' : 'zenemoo';
+    const appType = resolvedAppType;
 
     if (Capacitor.isNativePlatform()) {
       initFCMIfGranted(appType);
@@ -71,11 +74,11 @@ export const ZenemooNotificationPrompt: React.FC = () => {
       clearTimeout(timer);
       window.removeEventListener('zenemoo:open-notification-prompt', handleTriggerPrompt);
     };
-  }, [isTeamPortal]);
+  }, [resolvedAppType]);
 
   const handleAllow = async () => {
     setIsRegistering(true);
-    const appType = isTeamPortal ? 'team_hr' : 'zenemoo';
+    const appType = resolvedAppType;
     try {
       if (Capacitor.isNativePlatform()) {
         const result = await requestAndRegisterCapacitorPush(appType);
@@ -139,10 +142,10 @@ export const ZenemooNotificationPrompt: React.FC = () => {
 
           <div className="space-y-1 min-w-0 flex-1">
             <h4 className="font-display font-bold text-xs sm:text-sm text-white flex items-center gap-1.5 leading-snug">
-              {isTeamPortal ? 'Stay Connected with Zenemoo Team & HR' : 'Stay Updated with Zenemoo'}
+              {resolvedAppType === 'team_hr' ? 'Stay Connected with Zenemoo Team & HR' : 'Stay Updated with Zenemoo'}
             </h4>
             <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed font-sans line-clamp-3 sm:line-clamp-none">
-              {isTeamPortal
+              {resolvedAppType === 'team_hr'
                 ? 'Enable notifications to receive important team updates, HR announcements, opportunities, and internal alerts.'
                 : 'Allow Zenemoo to send you important updates, new opportunities, announcements, and program notifications.'}
             </p>

@@ -255,7 +255,12 @@ export const checkAndPromptNotificationPermission = async (
     if (res.data && res.data.success && !res.data.is_subscribed) {
       console.log('[NotificationService]: Device not registered in backend, re-registering...');
       if (Capacitor.isNativePlatform()) {
-        const appType = window.location.pathname.includes('/team') || window.location.pathname.includes('/hr') ? 'team_hr' : 'zenemoo';
+        const path = window.location.pathname.toLowerCase();
+        const appType = path.includes('/team') || path.includes('/hr')
+          ? 'team_hr'
+          : path.includes('/portal')
+          ? 'zenemoo_admin'
+          : 'zenemoo';
         initFCMIfGranted(appType);
       } else {
         initWebPushIfGranted();
@@ -475,8 +480,11 @@ export const getTargetAppType = (requestedAppType?: string): string => {
     if (path.includes('/team') || path.includes('/hr')) {
       return 'team_hr';
     }
+    if (path.includes('/portal')) {
+      return 'zenemoo_admin';
+    }
   }
-  return requestedAppType || 'team_hr';
+  return requestedAppType || 'zenemoo';
 };
 
 /**

@@ -95,23 +95,52 @@ export const registerSubscription = async (req, res, next) => {
 
     if (supabase) {
       try {
-        // Check for existing subscription matching (platform, finalAppType, installation_id)
-        const { data: existingRows } = await supabase
+        // Deduplicate across same platform by installation_id OR matching device token/endpoint
+        // so one physical app install can NEVER accumulate two active rows (e.g. zenemoo + team_hr).
+        const candidateIds = new Set();
+        const orderedExisting = [];
+
+        const { data: byInst } = await supabase
           .from('zenemoo_notifications')
-          .select('id')
+          .select('id, app_type, created_at')
           .eq('record_type', 'subscription')
           .eq('platform', platform)
-          .eq('app_type', finalAppType)
           .eq('installation_id', installation_id)
           .order('created_at', { ascending: false });
 
-        if (existingRows && existingRows.length > 0) {
-          const primaryId = existingRows[0].id;
-          
-          // UPDATE existing primary row — ZERO DUPLICATES!
+        for (const r of byInst || []) {
+          if (r?.id && !candidateIds.has(r.id)) {
+            candidateIds.add(r.id);
+            orderedExisting.push(r);
+          }
+        }
+
+        if (token) {
+          const { data: byToken } = await supabase
+            .from('zenemoo_notifications')
+            .select('id, app_type, created_at')
+            .eq('record_type', 'subscription')
+            .eq('platform', platform)
+            .eq('token', token)
+            .order('created_at', { ascending: false });
+
+          for (const r of byToken || []) {
+            if (r?.id && !candidateIds.has(r.id)) {
+              candidateIds.add(r.id);
+              orderedExisting.push(r);
+            }
+          }
+        }
+
+        if (orderedExisting.length > 0) {
+          const primaryId = orderedExisting[0].id;
+
+          // UPDATE single authoritative primary row (updating app_type too) — ZERO DUPLICATES!
           const { data: updated } = await supabase
             .from('zenemoo_notifications')
             .update({
+              app_type: subRecord.app_type,
+              installation_id: subRecord.installation_id,
               token: subRecord.token,
               subscription: subRecord.subscription,
               user_id: subRecord.user_id,
@@ -127,9 +156,9 @@ export const registerSubscription = async (req, res, next) => {
 
           resultRecord = updated;
 
-          // Clean up any legacy redundant duplicate rows asynchronously
-          if (existingRows.length > 1) {
-            const redundantIds = existingRows.slice(1).map((r) => r.id);
+          // Clean up any redundant duplicate rows sharing this installation_id or token
+          if (orderedExisting.length > 1) {
+            const redundantIds = orderedExisting.slice(1).map((r) => r.id);
             await supabase
               .from('zenemoo_notifications')
               .delete()
