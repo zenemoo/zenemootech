@@ -87,7 +87,7 @@ export const sanitizeZenemooUrl = (rawUrl) => {
     if (host === 'www.zenemoo.in' || host === 'zenemoo.in') {
       return parsed.href;
     }
-  } catch (e) {}
+  } catch (e) { }
 
   return null;
 };
@@ -365,16 +365,37 @@ export const sendZenemooNotification = async ({
     }
   }
 
-  // 5. Construct Delivery Summary
-  const totalTargeted = activeSubscriptions.length;
-  const deliverySummary = {
-    notification_id: savedNotification.id,
-    title,
-    message,
+  // 5. Construct Delivery Summary (deduplicated unique destination count)
+  const totalTargeted = sentAndroidTokens.size + sentWebEndpoints.size;
+  const deliveryCounts = {
     total_targeted: totalTargeted,
     android_count: androidCount,
     web_count: webCount,
     failed_count: failedCount,
+  };
+
+  // Persist delivery counts into the notification row's metadata JSONB for SQL / Admin inspection
+  if (supabase && savedNotification?.id && !String(savedNotification.id).startsWith('notif_')) {
+    const mergedMetadata = {
+      ...(savedNotification.metadata && typeof savedNotification.metadata === 'object' ? savedNotification.metadata : {}),
+      ...deliveryCounts,
+    };
+    try {
+      await supabase
+        .from('zenemoo_notifications')
+        .update({ metadata: mergedMetadata })
+        .eq('id', savedNotification.id);
+      savedNotification.metadata = mergedMetadata;
+    } catch (metaErr) {
+      console.warn('[Notification Engine Metadata Update Warn]:', metaErr.message);
+    }
+  }
+
+  const deliverySummary = {
+    notification_id: savedNotification.id,
+    title,
+    message,
+    ...deliveryCounts,
     formatted_summary: `Sent to ${totalTargeted} active notification destinations (📱 Android: ${androidCount} | 🌐 Web: ${webCount}${failedCount > 0 ? ` | Failed: ${failedCount}` : ''}).`,
   };
 

@@ -338,6 +338,8 @@ export const getAdminNotifications = async (req, res, next) => {
     const category = req.query.category ? String(req.query.category).trim().toLowerCase() : 'all';
     const type = req.query.type ? String(req.query.type).trim() : 'all';
     const status = req.query.status ? String(req.query.status).trim().toLowerCase() : 'all';
+    const targetType = req.query.target_type ? String(req.query.target_type).trim().toLowerCase() : 'all';
+    const dateRange = req.query.dateRange ? String(req.query.dateRange).trim().toLowerCase() : 'all';
 
     let notifsList = [];
     let totalCount = 0;
@@ -368,6 +370,43 @@ export const getAdminNotifications = async (req, res, next) => {
             query = query.ilike('notification_type', '%email%');
           } else if (category === 'system') {
             query = query.in('notification_type', ['system', 'security', 'login', 'app_update', 'cloudinary']);
+          }
+        }
+
+        // Target Audience Filter
+        if (targetType !== 'all') {
+          if (targetType === 'broadcast') {
+            query = query.eq('target_type', 'broadcast');
+          } else if (targetType === 'individual') {
+            query = query.eq('target_type', 'individual');
+          } else if (targetType === 'admin') {
+            query = query.eq('target_type', 'admin');
+          } else if (targetType === 'team_member' || targetType === 'team') {
+            query = query.in('target_type', ['team', 'team_member', 'role']);
+          } else if (targetType === 'hr') {
+            query = query.in('target_type', ['hr', 'role']);
+          }
+        }
+
+        // Date Range Filter (IST UTC+5:30 boundaries converted to UTC ISO)
+        if (dateRange !== 'all') {
+          const istOffsetMs = 5.5 * 60 * 60 * 1000;
+          const nowIst = new Date(Date.now() + istOffsetMs);
+          const todayStartIstUtcMs =
+            Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate()) - istOffsetMs;
+
+          if (dateRange === 'today') {
+            query = query.gte('created_at', new Date(todayStartIstUtcMs).toISOString());
+          } else if (dateRange === 'yesterday') {
+            query = query
+              .gte('created_at', new Date(todayStartIstUtcMs - 86400000).toISOString())
+              .lt('created_at', new Date(todayStartIstUtcMs).toISOString());
+          } else if (dateRange === 'last7days') {
+            query = query.gte('created_at', new Date(todayStartIstUtcMs - 7 * 86400000).toISOString());
+          } else if (dateRange === 'thismonth') {
+            const monthStartUtcMs =
+              Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), 1) - istOffsetMs;
+            query = query.gte('created_at', new Date(monthStartUtcMs).toISOString());
           }
         }
 

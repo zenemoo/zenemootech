@@ -791,6 +791,8 @@ export const notificationApi = {
   getAdminNotifications: (params?: {
     category?: string;
     type?: string;
+    target_type?: string;
+    dateRange?: string;
     search?: string;
     status?: string;
     page?: number;
